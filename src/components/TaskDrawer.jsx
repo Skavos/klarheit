@@ -60,7 +60,7 @@ export default function TaskDrawer({
           <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
             Aufgabe bearbeiten
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             {form.status !== 'done' && (
               <button
                 type="button"
@@ -79,17 +79,6 @@ export default function TaskDrawer({
                 />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onDelete(task);
-                onClose();
-              }}
-              aria-label="Löschen"
-              className="p-1.5 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-            >
-              <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-            </button>
             <button
               type="button"
               onClick={onClose}
@@ -244,6 +233,28 @@ export default function TaskDrawer({
             />
           </div>
         )}
+
+        {/* Räumlich getrennt vom Schließen-Button (Poka-Yoke / Fitts's Law) */}
+        <div className="pt-3 border-t border-paper-border dark:border-obsidian-border flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              onDelete(task);
+              onClose();
+            }}
+            className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+            Aufgabe löschen
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+          >
+            Fertig
+          </button>
+        </div>
       </div>
     </div>
   );

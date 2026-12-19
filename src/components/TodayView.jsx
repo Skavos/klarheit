@@ -17,6 +17,7 @@ export default function TodayView({
   tasks,
   events,
   nextcloud,
+  focusDoneTodayIds = [],
   onToggleCalendarVisibility,
   onOpenSyncSettings,
   onOpenEventModal,
@@ -66,7 +67,21 @@ export default function TodayView({
     [events, hiddenCalendars, today]
   );
 
+  const tomorrowEvents = useMemo(
+    () =>
+      events.filter(
+        (e) => e.date === tomorrow && !hiddenCalendars.includes(e.calendarHref)
+      ),
+    [events, hiddenCalendars, tomorrow]
+  );
+
   const bookedMinutesToday = useMemo(() => calcBookedMinutes(todayEvents), [todayEvents]);
+  const bookedMinutesTomorrow = useMemo(
+    () => calcBookedMinutes(tomorrowEvents),
+    [tomorrowEvents]
+  );
+  const activeBookedMinutes =
+    range === 'today' ? bookedMinutesToday : range === 'tomorrow' ? bookedMinutesTomorrow : 0;
   const isHeavyCalendarDay = bookedMinutesToday >= 300; // >= 5 Std. verplant
 
   const matchesContext = (task) =>
@@ -87,13 +102,15 @@ export default function TodayView({
     [allFocusToday, contextFilter]
   );
 
-  const doneFocusTodayCount = useMemo(
-    () =>
-      tasks.filter(
-        (t) => t.status === 'done' && t.completedAt === today && t.focusDate === today
-      ).length,
-    [tasks, today]
-  );
+  const doneFocusTodayCount = useMemo(() => {
+    const idSet = new Set(focusDoneTodayIds);
+    for (const t of tasks) {
+      if (t.status === 'done' && t.completedAt === today && t.focusDate === today) {
+        idSet.add(t.id);
+      }
+    }
+    return idSet.size;
+  }, [tasks, today, focusDoneTodayIds]);
 
   const tomorrowTasks = useMemo(
     () =>
@@ -207,65 +224,68 @@ export default function TodayView({
         </section>
       )}
 
-      {/* Kalender-Block (Read-Only aus Nextcloud + Kapazitäts-Realitätscheck) */}
+      {/* Kalender-Block (stabile 2-Zeilen-Struktur: null Layout-Shift beim Tab-Wechsel) */}
       <section>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
-              Kalender
-            </h2>
-            <div className="inline-flex items-center gap-1 text-xs">
-              {[
-                ['today', 'Heute'],
-                ['tomorrow', 'Morgen'],
-                ['week', '7 Tage']
-              ].map(([key, label]) => (
+        <div className="space-y-2.5 mb-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary shrink-0">
+                Kalender
+              </h2>
+              {activeBookedMinutes > 0 && (
+                <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted truncate">
+                  · {formatDurationHours(activeBookedMinutes)} belegt
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {calendars.length > 1 && (
                 <button
-                  key={key}
                   type="button"
-                  onClick={() => setRange(key)}
-                  className={`px-2 py-0.5 rounded transition-colors ${
-                    range === key
-                      ? 'bg-ink text-paper dark:bg-chalk dark:text-obsidian font-medium'
+                  onClick={() => setShowCalFilters((v) => !v)}
+                  aria-label="Nextcloud-Kalender filtern"
+                  className={`p-1.5 rounded transition-colors ${
+                    showCalFilters || hiddenCalendars.length > 0
+                      ? 'text-accent dark:text-accent-dark'
                       : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
                   }`}
                 >
-                  {label}
+                  <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
                 </button>
-              ))}
+              )}
+              {onOpenEventModal && (
+                <button
+                  type="button"
+                  onClick={() => onOpenEventModal(range === 'tomorrow' ? tomorrow : today)}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink dark:text-chalk border border-paper-border dark:border-obsidian-border rounded hover:bg-paper-subtle dark:hover:bg-obsidian-subtle transition-colors"
+                >
+                  <Plus className="h-3 w-3" strokeWidth={1.9} />
+                  Termin
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {range === 'today' && bookedMinutesToday > 0 && (
-              <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted mr-1">
-                {formatDurationHours(bookedMinutesToday)} belegt
-              </span>
-            )}
-            {calendars.length > 1 && (
+          <div className="inline-flex items-center gap-1 text-xs">
+            {[
+              ['today', 'Heute'],
+              ['tomorrow', 'Morgen'],
+              ['week', '7 Tage']
+            ].map(([key, label]) => (
               <button
+                key={key}
                 type="button"
-                onClick={() => setShowCalFilters((v) => !v)}
-                aria-label="Nextcloud-Kalender filtern"
-                className={`p-1.5 rounded transition-colors ${
-                  showCalFilters || hiddenCalendars.length > 0
-                    ? 'text-accent dark:text-accent-dark'
+                onClick={() => setRange(key)}
+                className={`px-2.5 py-1 rounded transition-colors ${
+                  range === key
+                    ? 'bg-ink text-paper dark:bg-chalk dark:text-obsidian font-medium'
                     : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
                 }`}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
+                {label}
               </button>
-            )}
-            {onOpenEventModal && (
-              <button
-                type="button"
-                onClick={() => onOpenEventModal(range === 'tomorrow' ? tomorrow : today)}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink dark:text-chalk border border-paper-border dark:border-obsidian-border rounded hover:bg-paper-subtle dark:hover:bg-obsidian-subtle transition-colors"
-              >
-                <Plus className="h-3 w-3" strokeWidth={1.9} />
-                Termin
-              </button>
-            )}
+            ))}
           </div>
         </div>
 
@@ -427,7 +447,9 @@ export default function TodayView({
           </div>
           <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
             {doneFocusTodayCount > 0
-              ? `${doneFocusTodayCount} / ${doneFocusTodayCount + allFocusToday.length} erledigt`
+              ? allFocusToday.length > 0
+                ? `${doneFocusTodayCount} erledigt · ${allFocusToday.length} offen`
+                : `${doneFocusTodayCount} erledigt`
               : `${allFocusToday.length} / 3`}
           </span>
         </div>
@@ -437,7 +459,7 @@ export default function TodayView({
             <p className="py-5 text-sm text-ink-muted dark:text-chalk-muted">
               {contextFilter
                 ? 'Keine Fokus-Aufgabe mit diesem Filter.'
-                : doneFocusTodayCount > 0 || doneTodayTasks.length > 0
+                : doneFocusTodayCount > 0
                   ? 'Tagesfokus geschafft. Kopf frei.'
                   : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
             </p>

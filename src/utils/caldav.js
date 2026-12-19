@@ -646,7 +646,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     dueDate,
     startDate,
     isFocus: isCompleted ? false : isFocus,
-    focusDate: isCompleted ? focusDate : isFocus ? focusDate || updatedAt || today : '',
+    focusDate: focusDate || (isFocus ? completedAt || updatedAt || today : ''),
     contexts,
     otherCategories,
     waitingFor,

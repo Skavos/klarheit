@@ -181,29 +181,14 @@ export default function EventModal({
           <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
             {isExisting ? 'Termin bearbeiten' : 'Neuer Termin'}
           </span>
-          <div className="flex items-center gap-1">
-            {isExisting && event?.deletable && onDeleteEvent && (
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteEvent(event);
-                  onClose();
-                }}
-                aria-label="Termin löschen"
-                className="p-1.5 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-              >
-                <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Schließen"
-              className="p-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
-            >
-              <X className="h-4 w-4" strokeWidth={1.8} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Schließen"
+            className="p-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+          >
+            <X className="h-4 w-4" strokeWidth={1.8} />
+          </button>
         </div>
 
         <input
@@ -314,12 +299,27 @@ export default function EventModal({
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
-            {nextcloudConnected
-              ? `Nextcloud · ${event?.calendarName || defaultCal?.name || 'Kalender'}`
-              : 'Lokal gespeichert'}
-          </span>
+        {/* Räumlich getrennt vom Schließen-Button (Poka-Yoke / Fitts's Law) */}
+        <div className="pt-3 border-t border-paper-border dark:border-obsidian-border flex items-center justify-between gap-3">
+          {isExisting && event?.deletable && onDeleteEvent ? (
+            <button
+              type="button"
+              onClick={() => {
+                onDeleteEvent(event);
+                onClose();
+              }}
+              className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark transition-colors"
+            >
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              Termin löschen
+            </button>
+          ) : (
+            <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
+              {nextcloudConnected
+                ? `Nextcloud · ${event?.calendarName || defaultCal?.name || 'Kalender'}`
+                : 'Lokal gespeichert'}
+            </span>
+          )}
           <button
             type="submit"
             className="px-4 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"

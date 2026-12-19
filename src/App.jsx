@@ -165,6 +165,7 @@ export default function App() {
     if (!wasDone && task.hasRecurrence) {
       const nextRec = computeNextRecurrence(task, today);
       if (nextRec && !nextRec.donePermanently) {
+        const wasFocusTask = Boolean(task.isFocus);
         const res = store.updateTask(task.id, {
           status: task.originList || 'next',
           startDate: nextRec.startDate,
@@ -173,9 +174,13 @@ export default function App() {
           focusDate: '',
           deferCount: 0
         });
+        if (wasFocusTask) store.recordFocusDoneToday(task.id, true);
         if (res) {
           showToast(`Erledigt · Nächster Termin: ${formatShortDate(nextRec.nextDate)}`, {
-            undoAction: () => store.restoreTask(res.previous)
+            undoAction: () => {
+              if (wasFocusTask) store.recordFocusDoneToday(task.id, false);
+              store.restoreTask(res.previous);
+            }
           });
         }
         return;
@@ -183,9 +188,11 @@ export default function App() {
     }
 
     const nextStatus = wasDone ? task.originList || 'next' : 'done';
+    const restoreAsFocus = wasDone && task.focusDate === today;
     const res = store.updateTask(task.id, {
       status: nextStatus,
-      isFocus: wasDone ? task.isFocus : false
+      isFocus: restoreAsFocus ? true : false,
+      ...(restoreAsFocus ? { focusDate: today } : {})
     });
     if (!res) return;
 
@@ -636,6 +643,11 @@ export default function App() {
               tasks={data.tasks}
               events={data.events}
               nextcloud={data.settings.nextcloud}
+              focusDoneTodayIds={
+                data.settings.focusDoneToday?.date === today
+                  ? data.settings.focusDoneToday.ids || []
+                  : []
+              }
               onToggleCalendarVisibility={handleToggleCalendarVisibility}
               onOpenSyncSettings={() => setSyncOpen(true)}
               onOpenEventModal={handleOpenEventModal}

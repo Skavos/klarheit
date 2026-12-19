@@ -90,6 +90,10 @@ function loadState() {
         darkMode: Boolean(prevSettings.darkMode),
         lastBackupAt: prevSettings.lastBackupAt || '',
         lastReviewAt: prevSettings.lastReviewAt || '',
+        focusDoneToday:
+          prevSettings.focusDoneToday?.date === toISODate()
+            ? prevSettings.focusDoneToday
+            : { date: toISODate(), ids: [] },
         nextcloud: {
           ...DEFAULT_NEXTCLOUD_SETTINGS,
           ...(prevSettings.nextcloud || {}),
@@ -545,10 +549,27 @@ export function useLocalStore() {
         ? { ...updated, listHref: targetListHref }
         : { ...updated, listHref: targetListHref || updated.listHref };
 
-      setData((prev) => ({
-        ...prev,
-        tasks: prev.tasks.map((t) => (t.id === id ? finalTask : t))
-      }));
+      setData((prev) => {
+        const curDone =
+          prev.settings.focusDoneToday?.date === today
+            ? prev.settings.focusDoneToday.ids || []
+            : [];
+        let nextDoneIds = curDone;
+        if (existing.status !== 'done' && nextStatus === 'done' && existing.isFocus) {
+          if (!curDone.includes(id)) nextDoneIds = [...curDone, id];
+        } else if (existing.status === 'done' && nextStatus !== 'done') {
+          nextDoneIds = curDone.filter((x) => x !== id);
+        }
+
+        return {
+          ...prev,
+          tasks: prev.tasks.map((t) => (t.id === id ? finalTask : t)),
+          settings:
+            nextDoneIds !== curDone
+              ? { ...prev.settings, focusDoneToday: { date: today, ids: nextDoneIds } }
+              : prev.settings
+        };
+      });
 
       if (nc?.enabled && targetListHref) {
         if (needsMove) {
@@ -596,19 +617,54 @@ export function useLocalStore() {
     [enqueueAndPush]
   );
 
+  const recordFocusDoneToday = useCallback((taskId, add = true) => {
+    const today = toISODate();
+    setData((prev) => {
+      const curIds =
+        prev.settings.focusDoneToday?.date === today
+          ? prev.settings.focusDoneToday.ids || []
+          : [];
+      const nextIds = add
+        ? curIds.includes(taskId)
+          ? curIds
+          : [...curIds, taskId]
+        : curIds.filter((x) => x !== taskId);
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          focusDoneToday: { date: today, ids: nextIds }
+        }
+      };
+    });
+  }, []);
+
   const restoreTask = useCallback(
     (snapshot) => {
       if (!snapshot) return;
       const nc = dataRef.current.settings.nextcloud;
       const current = dataRef.current.tasks.find((t) => t.id === snapshot.id);
+      const today = toISODate();
 
       setData((prev) => {
         const exists = prev.tasks.some((t) => t.id === snapshot.id);
+        const curDone =
+          prev.settings.focusDoneToday?.date === today
+            ? prev.settings.focusDoneToday.ids || []
+            : [];
+        const nextDoneIds =
+          snapshot.status !== 'done'
+            ? curDone.filter((x) => x !== snapshot.id)
+            : curDone;
         return {
           ...prev,
           tasks: exists
             ? prev.tasks.map((t) => (t.id === snapshot.id ? snapshot : t))
-            : [snapshot, ...prev.tasks]
+            : [snapshot, ...prev.tasks],
+          settings:
+            nextDoneIds !== curDone
+              ? { ...prev.settings, focusDoneToday: { date: today, ids: nextDoneIds } }
+              : prev.settings
         };
       });
 
@@ -882,6 +938,7 @@ export function useLocalStore() {
     updateTask,
     deleteTask,
     restoreTask,
+    recordFocusDoneToday,
     addEvent,
     updateEvent,
     deleteEvent,

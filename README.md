@@ -2,8 +2,9 @@
 
 Ruhige, verhaltensorientierte PWA als Tages-Cockpit über deine bestehende Nextcloud-Infrastruktur:
 
-- **Kalender (Read-Only aus Nextcloud):** Zeigt deine Termine inkl. wiederkehrender Serien + Kapazitäts-Check (`Std. belegt`). Termine pflegst du weiterhin in Fossify Calendar / Nextcloud.
-- **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & Wiederholungen).
+- **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien + Kapazitäts-Check (`Std. belegt`). Schnelle Einzeltermine lassen sich direkt per `+ Termin` anlegen (synchron mit Fossify Calendar / Nextcloud).
+- **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & direkt einstellbaren Wiederholungen).
+- **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
 - **Verhaltenspsychologische Leitplanken:** WIP-Limit von 3 Fokus-Aufgaben, Morgen-Fokus-Check-In, Prokrastinations-Unterbrecher ab 2× Verschieben, 3 klare Modi (`Deep`, `Leicht`, `Unterwegs`), Projekt-Verknüpfung, 5-Sekunden-Undo und geführter 5-Schritte-Wochencheck.
 
@@ -20,4 +21,4 @@ npm install
 npm run dev
 ```
 
-Desktop-Shortcuts: `N` = Schnellerfassung, `R` = Sync, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Modal schließen.
+Desktop-Shortcuts: `N` = Schnellerfassung, `E` = Neuer Termin, `R` = Sync, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Modal schließen.

@@ -8,6 +8,7 @@ import {
   Plus,
   Cloud,
   CloudOff,
+  WifiOff,
   RefreshCw,
   CheckCircle2,
   RotateCcw
@@ -27,6 +28,7 @@ import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
 import TaskDrawer from './components/TaskDrawer';
 import QuickCaptureModal from './components/QuickCaptureModal';
+import EventModal from './components/EventModal';
 import WeeklyReviewModal from './components/WeeklyReviewModal';
 import SyncSettingsModal from './components/SyncSettingsModal';
 
@@ -44,6 +46,8 @@ export default function App() {
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
+  const [eventModalDate, setEventModalDate] = useState('');
+  const [eventModalOpen, setEventModalOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
@@ -70,6 +74,7 @@ export default function App() {
       if (e.key === 'Escape') {
         if (selectedTaskId) setSelectedTaskId(null);
         else if (captureOpen) setCaptureOpen(false);
+        else if (eventModalOpen) setEventModalOpen(false);
         else if (reviewOpen) setReviewOpen(false);
         else if (syncOpen) setSyncOpen(false);
         else if (focusNudgeTask) setFocusNudgeTask(null);
@@ -83,13 +88,17 @@ export default function App() {
         tag === 'SELECT' ||
         document.activeElement?.isContentEditable;
       if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (selectedTaskId || captureOpen || reviewOpen || syncOpen) return;
+      if (selectedTaskId || captureOpen || eventModalOpen || reviewOpen || syncOpen) return;
 
       if (e.key === 'n') {
         e.preventDefault();
         setCapturePreset(null);
         setCaptureOpen(true);
-      } else if (e.key === 'r' && syncStatus.connected) {
+      } else if (e.key === 'e') {
+        e.preventDefault();
+        setEventModalDate(toISODate());
+        setEventModalOpen(true);
+      } else if (e.key === 'r' && syncStatus.connected && !syncStatus.offline) {
         e.preventDefault();
         store.syncNow();
       } else if (e.key === '1') {
@@ -106,10 +115,12 @@ export default function App() {
   }, [
     selectedTaskId,
     captureOpen,
+    eventModalOpen,
     reviewOpen,
     syncOpen,
     focusNudgeTask,
     syncStatus.connected,
+    syncStatus.offline,
     store
   ]);
 
@@ -286,6 +297,19 @@ export default function App() {
     });
   };
 
+  const handleDeleteEvent = (ev) => {
+    const deleted = store.deleteEvent(ev);
+    if (!deleted) return;
+    showToast('Termin entfernt', {
+      undoAction: () => store.restoreEvent(deleted)
+    });
+  };
+
+  const handleOpenEventModal = (dateIso = today) => {
+    setEventModalDate(dateIso);
+    setEventModalOpen(true);
+  };
+
   const pageTitle = {
     today: 'Heute',
     inbox: 'Inbox',
@@ -294,13 +318,17 @@ export default function App() {
 
   const syncLabel = !syncStatus.connected
     ? 'Lokal'
-    : syncStatus.syncing
-      ? 'Synct …'
-      : syncStatus.pendingCount > 0
-        ? `${syncStatus.pendingCount} offen`
-        : data.settings.nextcloud?.lastSyncAt
-          ? formatRelativeTime(data.settings.nextcloud.lastSyncAt)
-          : 'Verbunden';
+    : syncStatus.offline
+      ? syncStatus.pendingCount > 0
+        ? `Offline · ${syncStatus.pendingCount}`
+        : 'Offline'
+      : syncStatus.syncing
+        ? 'Synct …'
+        : syncStatus.pendingCount > 0
+          ? `${syncStatus.pendingCount} offen`
+          : data.settings.nextcloud?.lastSyncAt
+            ? formatRelativeTime(data.settings.nextcloud.lastSyncAt)
+            : 'Verbunden';
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-obsidian dark:text-chalk flex flex-col sm:flex-row">
@@ -389,7 +417,9 @@ export default function App() {
             className="w-full flex items-center justify-between px-2 py-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
           >
             <span className="flex items-center gap-2">
-              {syncStatus.connected ? (
+              {syncStatus.offline ? (
+                <WifiOff className="h-3.5 w-3.5" strokeWidth={1.6} />
+              ) : syncStatus.connected ? (
                 <Cloud className="h-3.5 w-3.5" strokeWidth={1.6} />
               ) : (
                 <CloudOff className="h-3.5 w-3.5" strokeWidth={1.6} />
@@ -470,7 +500,9 @@ export default function App() {
                     : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
                 }`}
               >
-                {syncStatus.connected ? (
+                {syncStatus.offline ? (
+                  <WifiOff className="h-4 w-4" strokeWidth={1.6} />
+                ) : syncStatus.connected ? (
                   <Cloud className="h-4 w-4" strokeWidth={1.6} />
                 ) : (
                   <CloudOff className="h-4 w-4" strokeWidth={1.6} />
@@ -493,8 +525,23 @@ export default function App() {
             </div>
           </header>
 
-          {/* Ruhige Sync-Fehlerzeile (nur bei Bedarf) */}
-          {syncStatus.error && (
+          {/* Ruhiger Offline-Status (kein greller Fehler, volle Nutzbarkeit lokal) */}
+          {syncStatus.offline && syncStatus.connected && (
+            <div className="mb-5 px-3 py-2 rounded border border-paper-border dark:border-obsidian-border bg-paper-surface dark:bg-obsidian-surface flex items-center justify-between gap-2 text-xs text-ink-secondary dark:text-chalk-secondary">
+              <span className="inline-flex items-center gap-2">
+                <WifiOff className="h-3.5 w-3.5 shrink-0 text-ink-muted dark:text-chalk-muted" strokeWidth={1.6} />
+                Offline — alles bleibt lokal nutzbar und synct automatisch wieder
+              </span>
+              {syncStatus.pendingCount > 0 && (
+                <span className="shrink-0 tabular-nums text-ink-muted dark:text-chalk-muted">
+                  {syncStatus.pendingCount} wartend
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Ruhige Sync-Fehlerzeile (nur online bei echtem Problem) */}
+          {!syncStatus.offline && syncStatus.error && (
             <div className="mb-5 px-3 py-2 rounded border border-accent/30 bg-paper-surface dark:bg-obsidian-surface flex items-center justify-between gap-2 text-xs">
               <span className="text-accent dark:text-accent-dark">{syncStatus.error}</span>
               <button
@@ -572,6 +619,8 @@ export default function App() {
               nextcloud={data.settings.nextcloud}
               onToggleCalendarVisibility={handleToggleCalendarVisibility}
               onOpenSyncSettings={() => setSyncOpen(true)}
+              onOpenEventModal={handleOpenEventModal}
+              onDeleteEvent={handleDeleteEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onConfirmStaleFocus={handleConfirmStaleFocus}
@@ -704,6 +753,18 @@ export default function App() {
         onAddTask={store.addTask}
         projects={openProjects}
         preset={capturePreset}
+      />
+
+      <EventModal
+        open={eventModalOpen}
+        onClose={() => setEventModalOpen(false)}
+        onAddEvent={(ev) => {
+          store.addEvent(ev);
+          showToast('Termin gespeichert');
+        }}
+        calendars={data.settings.nextcloud?.calendars || []}
+        defaultDate={eventModalDate}
+        nextcloudConnected={syncStatus.connected}
       />
 
       <WeeklyReviewModal

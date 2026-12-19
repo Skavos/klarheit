@@ -9,7 +9,10 @@ import {
   pullAllFromNextcloud,
   putTaskToNextcloud,
   moveTaskInNextcloud,
-  deleteTaskFromNextcloud
+  deleteTaskFromNextcloud,
+  putEventToNextcloud,
+  deleteEventFromNextcloud,
+  getDefaultWritableCalendar
 } from '../utils/caldav';
 
 const STORAGE_KEY = 'klarheit_gtd_v2';
@@ -113,20 +116,31 @@ function getTargetListHref(nc, statusKey, fallbackHref = '') {
 }
 
 /**
- * Coalesces queued offline mutations for the same taskId so rapid offline edits/deletes
+ * Coalesces queued offline mutations for the same entity (task or event) so rapid offline edits/deletes
  * never send stale/conflicting operations to Nextcloud once back online.
  */
 function coalesceQueue(prevQueue, newOp) {
-  const key = newOp.taskId || newOp.task?.id;
+  const key = newOp.entityKey || newOp.taskId || newOp.task?.id;
   if (!key) return [...prevQueue, newOp];
 
   const existingIdx = prevQueue.findIndex(
-    (item) => (item.taskId || item.task?.id) === key
+    (item) => (item.entityKey || item.taskId || item.task?.id) === key
   );
   if (existingIdx === -1) return [...prevQueue, newOp];
 
   const prev = prevQueue[existingIdx];
   const rest = prevQueue.filter((_, idx) => idx !== existingIdx);
+
+  // Event ops
+  if (newOp.type === 'deleteEvent') {
+    if (prev.type === 'putEvent' && !prev.event?.href) return rest;
+    const serverHref = prev.event?.href || newOp.href;
+    if (!serverHref) return rest;
+    return [...rest, { ...newOp, href: serverHref }];
+  }
+  if (newOp.type === 'putEvent') {
+    return [...rest, newOp];
+  }
 
   // Created offline (never synced) and deleted offline -> cancel both
   if (newOp.type === 'delete' && prev.type === 'put' && !prev.task?.href) {
@@ -160,6 +174,9 @@ function coalesceQueue(prevQueue, newOp) {
 export function useLocalStore() {
   const [data, setData] = useState(loadState);
   const [queue, setQueue] = useState(loadQueue);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
   const [syncStatus, setSyncStatus] = useState({
     syncing: false,
     error: ''
@@ -209,6 +226,13 @@ export function useLocalStore() {
     if (op.type === 'move') {
       return moveTaskInNextcloud(nc, op.task, op.oldHref, op.targetListHref);
     }
+    if (op.type === 'putEvent') {
+      return putEventToNextcloud(nc, op.event, op.calendarHref);
+    }
+    if (op.type === 'deleteEvent') {
+      await deleteEventFromNextcloud(nc, op.href);
+      return null;
+    }
     return putTaskToNextcloud(nc, op.task, op.targetListHref);
   }, []);
 
@@ -217,8 +241,16 @@ export function useLocalStore() {
       const nc = dataRef.current.settings.nextcloud;
       if (!nc?.enabled) return;
 
-      const opWithId = { ...op, taskId: op.taskId || op.task?.id || '', opId: generateUid() };
+      const entityKey =
+        op.entityKey ||
+        (op.eventId ? `event:${op.eventId}` : op.taskId || op.task?.id || '');
+      const opWithId = { ...op, entityKey, taskId: op.taskId || op.task?.id || '', opId: generateUid() };
       setQueue((prev) => coalesceQueue(prev, opWithId));
+
+      // If offline, leave cleanly queued without attempting a failing network call
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return;
+      }
 
       // Serialize network writes so rapid edits/moves never race with each other or syncNow()
       syncChainRef.current = syncChainRef.current.then(async () => {
@@ -227,10 +259,14 @@ export function useLocalStore() {
 
         const latestNc = dataRef.current.settings.nextcloud;
         if (!latestNc?.enabled) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
-        // Refresh href/rawIcs from latest task state in case an earlier create just completed
+        // Refresh href/rawIcs from latest state in case an earlier create just completed
         let opToRun = activeOp;
-        if (activeOp.taskId && activeOp.type !== 'delete') {
+        if (activeOp.type === 'deleteEvent' && activeOp.eventId && !activeOp.href) {
+          const latestEv = dataRef.current.events.find((e) => e.id === activeOp.eventId);
+          if (latestEv?.href) opToRun = { ...activeOp, href: latestEv.href };
+        } else if (activeOp.taskId && activeOp.type !== 'delete' && activeOp.type !== 'putEvent' && activeOp.type !== 'deleteEvent') {
           const latestTask = dataRef.current.tasks.find((t) => t.id === activeOp.taskId);
           if (latestTask && latestTask.href && !activeOp.task?.href) {
             opToRun = {
@@ -248,7 +284,16 @@ export function useLocalStore() {
         try {
           const result = await executeOpOnNextcloud(latestNc, opToRun);
           setQueue((prev) => prev.filter((item) => item.opId !== opWithId.opId));
-          if (result && opToRun.task?.id) {
+          if (result && opToRun.type === 'putEvent' && opToRun.event?.id) {
+            setData((prev) => ({
+              ...prev,
+              events: prev.events.map((e) =>
+                e.id === opToRun.event.id
+                  ? { ...e, href: result.href, calendarHref: result.calendarHref, deletable: true }
+                  : e
+              )
+            }));
+          } else if (result && opToRun.task?.id) {
             setData((prev) => ({
               ...prev,
               tasks: prev.tasks.map((t) =>
@@ -266,11 +311,13 @@ export function useLocalStore() {
           }
           setSyncStatus((s) => (s.error ? { ...s, error: '' } : s));
         } catch (err) {
-          // Keep in queue for automatic retry once online
-          setSyncStatus((s) => ({
-            ...s,
-            error: err?.message || 'Änderung zwischengespeichert (Offline).'
-          }));
+          // Only show error banner if genuinely online; when offline, stay calm and queued
+          if (typeof navigator === 'undefined' || navigator.onLine) {
+            setSyncStatus((s) => ({
+              ...s,
+              error: err?.message || 'Synchronisation fehlgeschlagen.'
+            }));
+          }
         }
       });
     },
@@ -281,6 +328,7 @@ export function useLocalStore() {
     async (overrideNcConfig = null) => {
       const nc = overrideNcConfig || dataRef.current.settings.nextcloud;
       if (!nc?.enabled || syncingRef.current) return false;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
 
       syncingRef.current = true;
       setSyncStatus({ syncing: true, error: '' });
@@ -326,10 +374,14 @@ export function useLocalStore() {
         setSyncStatus({ syncing: false, error: '' });
         return true;
       } catch (err) {
-        setSyncStatus({
-          syncing: false,
-          error: err?.message || 'Synchronisation fehlgeschlagen.'
-        });
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          setSyncStatus({ syncing: false, error: '' });
+        } else {
+          setSyncStatus({
+            syncing: false,
+            error: err?.message || 'Synchronisation fehlgeschlagen.'
+          });
+        }
         return false;
       } finally {
         syncingRef.current = false;
@@ -345,10 +397,16 @@ export function useLocalStore() {
     }
 
     const handleOnline = () => {
+      setIsOnline(true);
       if (dataRef.current.settings.nextcloud?.enabled) syncNow();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setSyncStatus((s) => ({ ...s, error: '' }));
     };
     const handleVisibility = () => {
       if (document.visibilityState !== 'visible') return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
       const nc = dataRef.current.settings.nextcloud;
       if (!nc?.enabled) return;
       const last = nc.lastSyncAt ? new Date(nc.lastSyncAt).getTime() : 0;
@@ -358,9 +416,11 @@ export function useLocalStore() {
     };
 
     window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [syncNow]);
@@ -390,6 +450,8 @@ export function useLocalStore() {
         contexts: partial.contexts || [],
         waitingFor: partial.waitingFor || '',
         projectId: partial.projectId || '',
+        hasRecurrence: Boolean(partial.rrule),
+        rrule: partial.rrule || '',
         deferCount: 0,
         createdAt: today,
         updatedAt: today
@@ -561,6 +623,100 @@ export function useLocalStore() {
     [enqueueAndPush]
   );
 
+  // --- Calendar Event CRUD (Single Events -> Nextcloud CalDAV) ---
+
+  const addEvent = useCallback(
+    (partial) => {
+      const uid = generateUid();
+      const nc = dataRef.current.settings.nextcloud;
+      const defaultCal = getDefaultWritableCalendar(nc?.calendars || []);
+      const targetCal =
+        (nc?.calendars || []).find((c) => c.href === partial.calendarHref) || defaultCal;
+
+      const newEvent = {
+        id: uid,
+        uid,
+        href: '',
+        isRecurring: false,
+        deletable: true,
+        title: (partial.title || '').trim() || 'Neuer Termin',
+        date: partial.date || toISODate(),
+        startTime: partial.allDay ? '' : partial.startTime || '10:00',
+        endTime: partial.allDay ? '' : partial.endTime || '11:00',
+        allDay: Boolean(partial.allDay),
+        location: (partial.location || '').trim(),
+        calendarHref: targetCal?.href || 'local-personal',
+        calendarName: targetCal?.name || 'Personal',
+        calendarColor: targetCal?.color || ''
+      };
+
+      setData((prev) => ({ ...prev, events: [...prev.events, newEvent] }));
+
+      if (nc?.enabled && targetCal?.href) {
+        enqueueAndPush({
+          type: 'putEvent',
+          eventId: newEvent.id,
+          event: newEvent,
+          calendarHref: targetCal.href
+        });
+      }
+
+      return newEvent;
+    },
+    [enqueueAndPush]
+  );
+
+  const deleteEvent = useCallback(
+    (event) => {
+      if (!event?.id || event.isRecurring) return null;
+      const existing = dataRef.current.events.find((e) => e.id === event.id);
+      if (!existing) return null;
+
+      setData((prev) => ({
+        ...prev,
+        events: prev.events.filter((e) => e.id !== event.id)
+      }));
+
+      const nc = dataRef.current.settings.nextcloud;
+      if (
+        nc?.enabled &&
+        (existing.href || queueRef.current.some((q) => q.eventId === existing.id))
+      ) {
+        enqueueAndPush({
+          type: 'deleteEvent',
+          eventId: existing.id,
+          href: existing.href
+        });
+      }
+
+      return existing;
+    },
+    [enqueueAndPush]
+  );
+
+  const restoreEvent = useCallback(
+    (snapshot) => {
+      if (!snapshot) return;
+      setData((prev) => ({
+        ...prev,
+        events: prev.events.some((e) => e.id === snapshot.id)
+          ? prev.events
+          : [...prev.events, snapshot]
+      }));
+
+      const nc = dataRef.current.settings.nextcloud;
+      if (nc?.enabled && snapshot.calendarHref) {
+        enqueueAndPush({
+          type: 'putEvent',
+          eventId: snapshot.id,
+          event: snapshot,
+          calendarHref: snapshot.calendarHref
+        });
+      }
+    },
+    [enqueueAndPush]
+  );
+
   // --- Settings & Backup ---
 
   const updateSettings = useCallback((patch) => {
@@ -663,6 +819,7 @@ export function useLocalStore() {
     data,
     syncStatus: {
       ...syncStatus,
+      offline: !isOnline,
       pendingCount: queue.length,
       connected: Boolean(data.settings.nextcloud?.enabled)
     },
@@ -671,6 +828,9 @@ export function useLocalStore() {
     updateTask,
     deleteTask,
     restoreTask,
+    addEvent,
+    deleteEvent,
+    restoreEvent,
     updateSettings,
     updateNextcloudSettings,
     exportBackup,

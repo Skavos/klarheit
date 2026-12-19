@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, Star, Repeat } from 'lucide-react';
-import { CONTEXT_TAGS } from '../utils/caldav';
+import { X, Trash2, Star } from 'lucide-react';
+import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
+import { toISODate } from '../utils/dates';
 
 export default function TaskDrawer({
   task,
@@ -28,6 +29,22 @@ export default function TaskDrawer({
     const cur = form.contexts || [];
     const next = cur.includes(ctxId) ? cur.filter((c) => c !== ctxId) : [...cur, ctxId];
     save({ contexts: next });
+  };
+
+  const presetValues = new Set(RECURRENCE_OPTIONS.map((o) => o.value));
+  const currentRrule = form.rrule || '';
+  const isCustomRrule = Boolean(currentRrule && !presetValues.has(currentRrule));
+
+  const handleRecurrenceChange = (nextRrule) => {
+    const patch = {
+      rrule: nextRrule,
+      hasRecurrence: Boolean(nextRrule)
+    };
+    // Ensure recurring task has an anchor date for Nextcloud & Tasks.org
+    if (nextRrule && !form.startDate && !form.dueDate) {
+      patch.startDate = toISODate();
+    }
+    save(patch);
   };
 
   return (
@@ -187,6 +204,30 @@ export default function TaskDrawer({
               className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
             />
           </div>
+
+          {form.status !== 'projects' && (
+            <div className="col-span-2">
+              <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
+                Wiederholung
+              </label>
+              <select
+                value={currentRrule}
+                onChange={(e) => handleRecurrenceChange(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+              >
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <option key={opt.value || 'none'} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                {isCustomRrule && (
+                  <option value={currentRrule}>
+                    Benutzerdefiniert (Tasks.org)
+                  </option>
+                )}
+              </select>
+            </div>
+          )}
         </div>
 
         {form.status === 'waiting' && (
@@ -202,13 +243,6 @@ export default function TaskDrawer({
               className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
             />
           </div>
-        )}
-
-        {form.hasRecurrence && (
-          <p className="flex items-center gap-1.5 text-xs text-ink-muted dark:text-chalk-muted pt-1">
-            <Repeat className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-            Wiederkehrende Aufgabe — Tasks.org-Regel & Erinnerungen bleiben beim Speichern erhalten.
-          </p>
         )}
       </div>
     </div>

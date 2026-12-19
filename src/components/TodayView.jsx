@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { SlidersHorizontal, Cloud, Check, X } from 'lucide-react';
+import { SlidersHorizontal, Cloud, Check, X, Plus, Trash2 } from 'lucide-react';
 import TaskRow from './TaskRow';
 import {
   toISODate,
@@ -19,6 +19,8 @@ export default function TodayView({
   nextcloud,
   onToggleCalendarVisibility,
   onOpenSyncSettings,
+  onOpenEventModal,
+  onDeleteEvent,
   onToggleDone,
   onToggleFocus,
   onConfirmStaleFocus,
@@ -209,9 +211,9 @@ export default function TodayView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {range === 'today' && bookedMinutesToday > 0 && (
-              <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted">
+              <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted mr-1">
                 {formatDurationHours(bookedMinutesToday)} belegt
               </span>
             )}
@@ -227,6 +229,16 @@ export default function TodayView({
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
+              </button>
+            )}
+            {onOpenEventModal && (
+              <button
+                type="button"
+                onClick={() => onOpenEventModal(range === 'tomorrow' ? tomorrow : today)}
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink dark:text-chalk border border-paper-border dark:border-obsidian-border rounded hover:bg-paper-subtle dark:hover:bg-obsidian-subtle transition-colors"
+              >
+                <Plus className="h-3 w-3" strokeWidth={1.9} />
+                Termin
               </button>
             )}
           </div>
@@ -274,7 +286,7 @@ export default function TodayView({
               return (
                 <div
                   key={ev.id}
-                  className="flex items-baseline justify-between gap-3 py-2.5 text-sm"
+                  className="group flex items-baseline justify-between gap-3 py-2.5 text-sm"
                 >
                   <div className="flex items-baseline gap-3 min-w-0">
                     <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
@@ -298,6 +310,17 @@ export default function TodayView({
                       )}
                     </div>
                   </div>
+                  {ev.deletable && onDeleteEvent && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteEvent(ev)}
+                      title="Einzeltermin löschen"
+                      aria-label="Einzeltermin löschen"
+                      className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark shrink-0 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    </button>
+                  )}
                 </div>
               );
             })}

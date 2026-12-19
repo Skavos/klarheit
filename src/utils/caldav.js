@@ -6,6 +6,15 @@ export const CONTEXT_TAGS = [
   { id: '@unterwegs', label: 'Unterwegs', hint: 'Außer Haus erledigen' }
 ];
 
+export const RECURRENCE_OPTIONS = [
+  { value: '', label: 'Keine' },
+  { value: 'FREQ=DAILY', label: 'Täglich' },
+  { value: 'FREQ=WEEKLY', label: 'Wöchentlich' },
+  { value: 'FREQ=WEEKLY;INTERVAL=2', label: 'Alle 2 Wochen' },
+  { value: 'FREQ=MONTHLY', label: 'Monatlich' },
+  { value: 'FREQ=YEARLY', label: 'Jährlich' }
+];
+
 export const FOCUS_CATEGORY = 'Fokus';
 
 const LEGACY_CONTEXT_MAP = {
@@ -400,10 +409,12 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
   const events = [];
 
   for (const resp of responses) {
+    const respHref = firstText(resp, 'href');
     const icsData = firstText(resp, 'calendar-data');
     if (!icsData) continue;
 
     const vevents = extractComponents(icsData, 'VEVENT');
+    const isBirthdayCal = /contact_birthdays/i.test(calendar.href);
     for (const lines of vevents) {
       let uid = '';
       let summary = '';
@@ -412,6 +423,7 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
       let dtend = null;
       let durationMs = 0;
       let recurrenceId = '';
+      let hasRrule = false;
       let status = '';
 
       for (const line of lines) {
@@ -424,10 +436,13 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
         else if (prop.name === 'DTEND') dtend = parseIcsDateTime(prop.value, prop.params);
         else if (prop.name === 'DURATION') durationMs = parseDurationMs(prop.value);
         else if (prop.name === 'RECURRENCE-ID') recurrenceId = prop.value.trim();
+        else if (prop.name === 'RRULE') hasRrule = true;
         else if (prop.name === 'STATUS') status = prop.value.trim().toUpperCase();
       }
 
       if (!dtstart || status === 'CANCELLED') continue;
+      const isRecurring = Boolean(recurrenceId || hasRrule || vevents.length > 1);
+      const deletable = !isRecurring && !isBirthdayCal && Boolean(respHref);
 
       if (dtstart.allDay) {
         // Expand multi-day all-day events cleanly across the visible window
@@ -438,6 +453,10 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
           if (cur >= rangeStartIso && cur <= rangeEndIso) {
             events.push({
               id: `nc-${calendar.href}-${uid}-${recurrenceId || cur}`,
+              uid,
+              href: respHref,
+              isRecurring,
+              deletable,
               title: summary || '(Ohne Titel)',
               date: cur,
               startTime: '',
@@ -461,6 +480,10 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
         if (dtstart.date >= rangeStartIso && dtstart.date <= rangeEndIso) {
           events.push({
             id: `nc-${calendar.href}-${uid}-${recurrenceId || dtstart.date + dtstart.time}`,
+            uid,
+            href: respHref,
+            isRecurring,
+            deletable,
             title: summary || '(Ohne Titel)',
             date: dtstart.date,
             startTime: dtstart.time,
@@ -672,6 +695,7 @@ const MANAGED_VTODO_PROPS = new Set([
   'DTSTART',
   'DUE',
   'CATEGORIES',
+  'RRULE',
   'LAST-MODIFIED',
   'DTSTAMP',
   'X-KLARHEIT-FOCUS-DATE',
@@ -731,6 +755,9 @@ function buildManagedLines(task) {
   }
   if (task.waitingFor && task.waitingFor.trim()) {
     lines.push(`X-KLARHEIT-WAITING-FOR:${escapeIcsText(task.waitingFor.trim())}`);
+  }
+  if (task.rrule && task.rrule.trim()) {
+    lines.push(`RRULE:${task.rrule.trim()}`);
   }
 
   return lines;
@@ -851,6 +878,91 @@ export async function moveTaskInNextcloud(config, task, oldHref, targetListHref)
     await deleteTaskFromNextcloud(config, oldHref);
   }
   return result;
+}
+
+// --- CalDAV VEVENT Write Operations (Single Events -> Nextcloud Calendar) ---
+
+export function getWritableCalendars(calendars = []) {
+  return calendars.filter((c) => !/contact_birthdays/i.test(c.href || ''));
+}
+
+export function getDefaultWritableCalendar(calendars = []) {
+  const writable = getWritableCalendars(calendars);
+  if (writable.length === 0) return null;
+  return (
+    writable.find((c) => /^(personal|persönlich|privat)$/i.test((c.name || '').trim())) ||
+    writable[0]
+  );
+}
+
+export function serializeEventToVeventIcs(ev) {
+  const uid = ev.uid || ev.id;
+  const nowStamp = toCalDavUtcStamp(new Date());
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Klarheit//GTD Cockpit PWA//DE',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${nowStamp}`,
+    `CREATED:${nowStamp}`,
+    `LAST-MODIFIED:${nowStamp}`,
+    `SUMMARY:${escapeIcsText(ev.title || '(Ohne Titel)')}`
+  ];
+
+  if (ev.allDay) {
+    lines.push(`DTSTART;VALUE=DATE:${ev.date.replace(/-/g, '')}`);
+    lines.push(`DTEND;VALUE=DATE:${addDays(ev.date, 1).replace(/-/g, '')}`);
+  } else {
+    const startTime = ev.startTime || '09:00';
+    const [y, m, d] = ev.date.split('-').map(Number);
+    const [sh, sm] = startTime.split(':').map(Number);
+    const startDt = new Date(y, m - 1, d, sh || 0, sm || 0, 0);
+
+    let endDt;
+    if (ev.endTime && ev.endTime.includes(':')) {
+      const [eh, em] = ev.endTime.split(':').map(Number);
+      endDt = new Date(y, m - 1, d, eh || 0, em || 0, 0);
+      if (endDt <= startDt) endDt = new Date(startDt.getTime() + 60 * 60 * 1000);
+    } else {
+      endDt = new Date(startDt.getTime() + 60 * 60 * 1000);
+    }
+
+    lines.push(`DTSTART:${toCalDavUtcStamp(startDt)}`);
+    lines.push(`DTEND:${toCalDavUtcStamp(endDt)}`);
+  }
+
+  if (ev.location && ev.location.trim()) {
+    lines.push(`LOCATION:${escapeIcsText(ev.location.trim())}`);
+  }
+
+  lines.push('END:VEVENT', 'END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+export async function putEventToNextcloud(config, ev, calendarHref) {
+  const uid = ev.uid || ev.id;
+  const calBase = calendarHref.endsWith('/') ? calendarHref : `${calendarHref}/`;
+  const targetHref = ev.href || `${calBase}${encodeURIComponent(uid)}.ics`;
+  const icsBody = serializeEventToVeventIcs(ev);
+
+  await davRequest(config, targetHref, {
+    method: 'PUT',
+    contentType: 'text/calendar; charset=utf-8',
+    body: icsBody
+  });
+
+  return { href: targetHref, calendarHref: calBase };
+}
+
+export async function deleteEventFromNextcloud(config, href) {
+  if (!href) return;
+  try {
+    await davRequest(config, href, { method: 'DELETE' });
+  } catch (err) {
+    if (String(err.message).includes('(404)')) return;
+    throw err;
+  }
 }
 
 // --- Full Sync Pull ---

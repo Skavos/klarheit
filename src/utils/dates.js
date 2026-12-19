@@ -40,6 +40,38 @@ export function formatShortDate(isoDate) {
   });
 }
 
+export function formatCompactDate(isoDate) {
+  if (!isoDate) return '';
+  const clean = isoDate.slice(0, 10);
+  const today = toISODate();
+  const diff = daysBetween(today, clean);
+  if (diff === 0) return 'Heute';
+  if (diff === 1) return 'Morgen';
+  if (diff === -1) return 'Gestern';
+  const [y, m, d] = clean.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const showYear = Math.abs(diff) > 180 && y !== new Date().getFullYear();
+  return dt
+    .toLocaleDateString('de-DE', {
+      day: 'numeric',
+      month: 'short',
+      ...(showYear ? { year: '2-digit' } : {})
+    })
+    .replace(/\.$/, '');
+}
+
+export function formatDaysAgo(days) {
+  if (days === null || days === undefined || Number.isNaN(days)) return '';
+  if (days <= 0) return 'heute';
+  if (days === 1) return 'gestern';
+  return `vor ${days} Tagen`;
+}
+
+export function formatDayCount(days) {
+  const n = Math.max(0, Number(days) || 0);
+  return `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+}
+
 export function formatHeaderDate(date = new Date()) {
   return date.toLocaleDateString('de-DE', {
     weekday: 'long',
@@ -116,12 +148,12 @@ export function calcBookedMinutes(eventsForDay) {
   return merged.reduce((sum, [s, e]) => sum + (e - s), 0);
 }
 
-export function formatDurationHours(minutes) {
+export function formatDurationHours(minutes, { approx = false } = {}) {
   if (!minutes || minutes <= 0) return '';
   if (minutes < 60) return `${minutes} Min.`;
   const hours = minutes / 60;
-  const rounded = Math.round(hours * 2) / 2;
-  return `${String(rounded).replace('.', ',')} Std.`;
+  const rounded = approx ? Math.round(hours) : Math.round(hours * 2) / 2;
+  return `${approx ? 'ca. ' : ''}${String(rounded).replace('.', ',')} Std.`;
 }
 
 export function toCalDavUtcStamp(date = new Date()) {

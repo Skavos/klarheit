@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { SlidersHorizontal, Cloud, Check, X, Plus } from 'lucide-react';
+import { Cloud, Check, X, Plus } from 'lucide-react';
 import TaskRow from './TaskRow';
 import {
   toISODate,
@@ -18,9 +18,8 @@ export default function TodayView({
   events,
   nextcloud,
   focusDoneTodayIds = [],
-  onToggleCalendarVisibility,
   onOpenSyncSettings,
-  onOpenEventModal,
+  onOpenFocusPicker,
   onSelectEvent,
   onToggleDone,
   onToggleFocus,
@@ -32,7 +31,6 @@ export default function TodayView({
   onUpdateTask
 }) {
   const [range, setRange] = useState('today'); // today | tomorrow | week
-  const [showCalFilters, setShowCalFilters] = useState(false);
   const [contextFilter, setContextFilter] = useState('');
   const [showDoneToday, setShowDoneToday] = useState(false);
 
@@ -43,9 +41,13 @@ export default function TodayView({
   const calendars = nextcloud?.calendars || [];
   const hiddenCalendars = nextcloud?.hiddenCalendars || [];
 
+  const filteredEvents = useMemo(
+    () => events.filter((e) => !hiddenCalendars.includes(e.calendarHref)),
+    [events, hiddenCalendars]
+  );
+
   const visibleEvents = useMemo(() => {
-    return events
-      .filter((e) => !hiddenCalendars.includes(e.calendarHref))
+    return filteredEvents
       .filter((e) => {
         if (range === 'today') return e.date === today;
         if (range === 'tomorrow') return e.date === tomorrow;
@@ -57,32 +59,71 @@ export default function TodayView({
         if (!a.allDay && b.allDay) return 1;
         return (a.startTime || '').localeCompare(b.startTime || '');
       });
-  }, [events, hiddenCalendars, range, today, tomorrow, weekEnd]);
+  }, [filteredEvents, range, today, tomorrow, weekEnd]);
 
-  const todayEvents = useMemo(
-    () =>
-      events.filter(
-        (e) => e.date === today && !hiddenCalendars.includes(e.calendarHref)
-      ),
-    [events, hiddenCalendars, today]
+  // Gruppierung nach Tagen für 7-Tage-Ansicht (keine doppelten Datumszeilen!)
+  const groupedWeekEvents = useMemo(() => {
+    if (range !== 'week') return [];
+    const map = new Map();
+    for (const ev of visibleEvents) {
+      if (!map.has(ev.date)) map.set(ev.date, []);
+      map.get(ev.date).push(ev);
+    }
+    return [...map.entries()];
+  }, [range, visibleEvents]);
+
+  // Konsistente Kapazitätsberechnung für ALLE 3 Ansichten (Heute / 8h, Morgen / 8h, 7 Tage / 40h)
+  const bookedMinutesToday = useMemo(
+    () => calcBookedMinutes(filteredEvents.filter((e) => e.date === today)),
+    [filteredEvents, today]
   );
-
-  const tomorrowEvents = useMemo(
-    () =>
-      events.filter(
-        (e) => e.date === tomorrow && !hiddenCalendars.includes(e.calendarHref)
-      ),
-    [events, hiddenCalendars, tomorrow]
-  );
-
-  const bookedMinutesToday = useMemo(() => calcBookedMinutes(todayEvents), [todayEvents]);
   const bookedMinutesTomorrow = useMemo(
-    () => calcBookedMinutes(tomorrowEvents),
-    [tomorrowEvents]
+    () => calcBookedMinutes(filteredEvents.filter((e) => e.date === tomorrow)),
+    [filteredEvents, tomorrow]
   );
-  const activeBookedMinutes =
-    range === 'today' ? bookedMinutesToday : range === 'tomorrow' ? bookedMinutesTomorrow : 0;
-  const isHeavyCalendarDay = bookedMinutesToday >= 300; // >= 5 Std. verplant
+  const bookedMinutesWeek = useMemo(() => {
+    const byDay = new Map();
+    for (const ev of filteredEvents) {
+      if (ev.date >= today && ev.date <= weekEnd) {
+        if (!byDay.has(ev.date)) byDay.set(ev.date, []);
+        byDay.get(ev.date).push(ev);
+      }
+    }
+    let total = 0;
+    for (const dayEvs of byDay.values()) {
+      total += calcBookedMinutes(dayEvs);
+    }
+    return total;
+  }, [filteredEvents, today, weekEnd]);
+
+  const capacityMeta = useMemo(() => {
+    if (range === 'today') {
+      return {
+        minutes: bookedMinutesToday,
+        maxMinutes: 480, // 8h Tag
+        label: bookedMinutesToday > 0 ? `${formatDurationHours(bookedMinutesToday)} belegt` : 'Frei'
+      };
+    }
+    if (range === 'tomorrow') {
+      return {
+        minutes: bookedMinutesTomorrow,
+        maxMinutes: 480,
+        label:
+          bookedMinutesTomorrow > 0 ? `${formatDurationHours(bookedMinutesTomorrow)} belegt` : 'Frei'
+      };
+    }
+    return {
+      minutes: bookedMinutesWeek,
+      maxMinutes: 2400, // 40h Woche
+      label:
+        bookedMinutesWeek > 0
+          ? `${formatDurationHours(bookedMinutesWeek, { approx: true })} belegt`
+          : 'Frei'
+    };
+  }, [range, bookedMinutesToday, bookedMinutesTomorrow, bookedMinutesWeek]);
+
+  const capacityPct = Math.min(100, Math.round((capacityMeta.minutes / capacityMeta.maxMinutes) * 100));
+  const isHeavyCalendarDay = bookedMinutesToday >= 300; // >= 5 Std.
 
   const matchesContext = (task) =>
     !contextFilter || (task.contexts || []).includes(contextFilter);
@@ -174,37 +215,82 @@ export default function TodayView({
     return CONTEXT_TAGS.filter((c) => used.has(c.id));
   }, [tasks, today]);
 
+  // Leere Fokus-Slots (Zeigarnik-Effekt) berechnen
+  const emptySlotNumbers = useMemo(() => {
+    if (contextFilter) return [];
+    if (allFocusToday.length === 0 && doneFocusTodayCount > 0) return [];
+    const remaining = Math.max(0, 3 - allFocusToday.length);
+    return Array.from({ length: remaining }, (_, i) => allFocusToday.length + i + 1);
+  }, [allFocusToday.length, doneFocusTodayCount, contextFilter]);
+
+  const renderEventRow = (ev) => {
+    const isSecondaryCal =
+      calendars.length > 1 &&
+      ev.calendarName &&
+      !/^(personal|persönlich|privat)$/i.test(ev.calendarName.trim());
+    const subLine = [ev.location, isSecondaryCal ? ev.calendarName : '']
+      .filter(Boolean)
+      .join(' · ');
+
+    const timeText = ev.allDay
+      ? 'Ganztägig'
+      : ev.endTime
+        ? `${ev.startTime}–${ev.endTime}`
+        : ev.startTime;
+
+    return (
+      <button
+        key={ev.id}
+        type="button"
+        onClick={() => onSelectEvent && onSelectEvent(ev)}
+        className="w-full min-h-[44px] px-3 py-2.5 rounded-lg text-left grid grid-cols-[92px_1fr] gap-3 items-baseline hover:bg-elevated transition-colors"
+      >
+        <span className="text-xs font-mono tabular-nums text-secondary whitespace-nowrap">
+          {timeText}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm text-primary leading-snug truncate">{ev.title}</p>
+          {subLine && (
+            <p className="text-xs text-secondary truncate mt-0.5">{subLine}</p>
+          )}
+        </div>
+      </button>
+    );
+  };
+
   return (
     <div className="space-y-8">
-      {/* Morgen-Fokus-Check-In: Verhindert still veraltende Fokus-Sterne von gestern */}
+      {/* Morgen-Fokus-Check-In: Fokus-Sterne von gestern bewusst übernehmen oder freigeben */}
       {staleFocusTasks.length > 0 && (
-        <section className="p-4 rounded-md bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
-              Neuer Tag · Fokus von gestern
+        <section className="p-4 rounded-xl bg-surface border border-subtle space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-[13px] font-medium text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-focus" />
+              Fokus von gestern
             </h2>
             <button
               type="button"
               onClick={() => onReleaseAllStaleFocus(staleFocusTasks)}
-              className="text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+              className="text-xs text-muted hover:text-primary py-1 transition-colors"
             >
               Alle freigeben
             </button>
           </div>
-          <p className="text-xs text-ink-secondary dark:text-chalk-secondary leading-relaxed">
-            Wähle bewusst, was heute wirklich zählt — alles andere wandert schuldfrei zurück in „Nächste“.
+          <p className="text-xs text-secondary leading-relaxed">
+            Wähle bewusst, was heute wirklich zählt — alles andere geht schuldfrei zurück in „Nächste“.
           </p>
-          <div className="divide-y divide-paper-border dark:divide-obsidian-border border-t border-paper-border dark:border-obsidian-border">
+          <div className="space-y-2">
             {staleFocusTasks.map((t) => (
-              <div key={t.id} className="py-2.5 flex items-center justify-between gap-3">
-                <span className="text-sm text-ink dark:text-chalk min-w-0 truncate">
-                  {t.title}
-                </span>
-                <div className="flex items-center gap-1.5 shrink-0">
+              <div
+                key={t.id}
+                className="px-3 py-2 rounded-lg bg-canvas border border-subtle flex items-center justify-between gap-3"
+              >
+                <span className="text-sm text-primary min-w-0 truncate">{t.title}</span>
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => onConfirmStaleFocus(t)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+                    className="inline-flex items-center gap-1 px-3 min-h-[36px] text-xs font-medium bg-focus text-on-accent rounded-lg"
                   >
                     <Check className="h-3 w-3" strokeWidth={2} />
                     Heute
@@ -212,8 +298,8 @@ export default function TodayView({
                   <button
                     type="button"
                     onClick={() => onReleaseStaleFocus(t)}
-                    title="Zurück in Nächste"
-                    className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+                    aria-label="Zurück in Nächste"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-primary hover:bg-elevated transition-colors"
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={1.8} />
                   </button>
@@ -224,173 +310,105 @@ export default function TodayView({
         </section>
       )}
 
-      {/* Kalender-Block (stabile 2-Zeilen-Struktur: null Layout-Shift beim Tab-Wechsel) */}
-      <section>
-        <div className="space-y-2.5 mb-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2 min-w-0">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary shrink-0">
-                Kalender
-              </h2>
-              {activeBookedMinutes > 0 && (
-                <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted truncate">
-                  · {formatDurationHours(activeBookedMinutes)} belegt
-                </span>
-              )}
-            </div>
+      {/* Kalender-Sektion (eigene visuelle Karte mit Segmented Control & Mikro-Kapazitätsbalken) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[13px] font-medium text-secondary">Kalender</h2>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              {calendars.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setShowCalFilters((v) => !v)}
-                  aria-label="Nextcloud-Kalender filtern"
-                  className={`p-1.5 rounded transition-colors ${
-                    showCalFilters || hiddenCalendars.length > 0
-                      ? 'text-accent dark:text-accent-dark'
-                      : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
-                  }`}
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
-                </button>
-              )}
-              {onOpenEventModal && (
-                <button
-                  type="button"
-                  onClick={() => onOpenEventModal(range === 'tomorrow' ? tomorrow : today)}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink dark:text-chalk border border-paper-border dark:border-obsidian-border rounded hover:bg-paper-subtle dark:hover:bg-obsidian-subtle transition-colors"
-                >
-                  <Plus className="h-3 w-3" strokeWidth={1.9} />
-                  Termin
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="inline-flex items-center gap-1 text-xs">
-            {[
-              ['today', 'Heute'],
-              ['tomorrow', 'Morgen'],
-              ['week', '7 Tage']
-            ].map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setRange(key)}
-                className={`px-2.5 py-1 rounded transition-colors ${
-                  range === key
-                    ? 'bg-ink text-paper dark:bg-chalk dark:text-obsidian font-medium'
-                    : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
+          {/* Konsistente Kapazitäts-Anzeige + 3px Mikro-Balken in allen 3 Ansichten */}
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs font-mono tabular-nums text-secondary">
+              {capacityMeta.label}
+            </span>
+            <div
+              className="w-14 h-[3px] rounded-full bg-elevated overflow-hidden"
+              aria-hidden="true"
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  capacityPct >= 75 ? 'bg-focus' : 'bg-secondary/60'
                 }`}
-              >
-                {label}
-              </button>
-            ))}
+                style={{ width: `${capacityPct}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        {showCalFilters && calendars.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 pb-2 border-b border-paper-border dark:border-obsidian-border">
-            <span className="text-[11px] text-ink-muted dark:text-chalk-muted mr-1">
-              Sichtbar:
-            </span>
-            {calendars.map((cal) => {
-              const hidden = hiddenCalendars.includes(cal.href);
-              return (
-                <button
-                  key={cal.href}
-                  type="button"
-                  onClick={() => onToggleCalendarVisibility(cal.href)}
-                  className={`px-2 py-0.5 text-xs rounded border transition-colors ${
-                    hidden
-                      ? 'border-paper-border dark:border-obsidian-border text-ink-muted dark:text-chalk-muted line-through'
-                      : 'border-ink/30 dark:border-chalk/30 text-ink dark:text-chalk'
-                  }`}
-                >
-                  {cal.name}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* Zusammenhängendes Segmented Control (kein knallweißes Loch!) */}
+        <div className="grid grid-cols-3 p-1 rounded-xl bg-surface border border-subtle text-xs">
+          {[
+            ['today', 'Heute'],
+            ['tomorrow', 'Morgen'],
+            ['week', '7 Tage']
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setRange(key)}
+              className={`min-h-[36px] rounded-lg transition-colors ${
+                range === key
+                  ? 'bg-elevated text-primary font-medium'
+                  : 'text-secondary hover:text-primary'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {visibleEvents.length === 0 ? (
-          <div className="py-3 text-sm text-ink-muted dark:text-chalk-muted border-t border-paper-border dark:border-obsidian-border">
-            Keine Termine in diesem Zeitraum.
-          </div>
-        ) : (
-          <div className="border-t border-paper-border dark:border-obsidian-border divide-y divide-paper-border dark:divide-obsidian-border">
-            {visibleEvents.map((ev) => {
-              const isSecondaryCal =
-                calendars.length > 1 &&
-                ev.calendarName &&
-                !/^(personal|persönlich|privat)$/i.test(ev.calendarName.trim());
-              const subLine = [ev.location, isSecondaryCal ? ev.calendarName : '']
-                .filter(Boolean)
-                .join(' · ');
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  onClick={() => onSelectEvent && onSelectEvent(ev)}
-                  className="w-full text-left flex items-baseline justify-between gap-3 py-2.5 text-sm hover:opacity-80 transition-opacity"
-                >
-                  <div className="flex items-baseline gap-3 min-w-0">
-                    <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
-                      {range === 'week' && (
-                        <span className="block text-[11px] text-ink-muted dark:text-chalk-muted">
-                          {formatShortDate(ev.date)}
-                        </span>
-                      )}
-                      {ev.allDay
-                        ? 'Ganztägig'
-                        : ev.endTime
-                          ? `${ev.startTime}–${ev.endTime}`
-                          : ev.startTime}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-ink dark:text-chalk truncate">{ev.title}</p>
-                      {subLine && (
-                        <p className="text-xs text-ink-muted dark:text-chalk-muted truncate">
-                          {subLine}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {/* Termin-Liste in ruhiger Surface-Fläche (ohne 1px Trennlinien zwischen jeder Zeile) */}
+        <div className="rounded-xl bg-surface border border-subtle p-1.5">
+          {visibleEvents.length === 0 ? (
+            <p className="px-3 py-4 text-sm text-muted">
+              Keine Termine in diesem Zeitraum.
+            </p>
+          ) : range === 'week' ? (
+            <div className="space-y-3 py-1">
+              {groupedWeekEvents.map(([dateIso, dayEvents]) => (
+                <div key={dateIso} className="space-y-0.5">
+                  <p className="px-3 pt-1 pb-0.5 text-xs font-medium text-secondary">
+                    {formatShortDate(dateIso)}
+                  </p>
+                  {dayEvents.map(renderEventRow)}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-0.5">{visibleEvents.map(renderEventRow)}</div>
+          )}
+        </div>
 
         {!nextcloud?.enabled && (
           <button
             type="button"
             onClick={onOpenSyncSettings}
-            className="mt-2 inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk transition-colors"
+            className="inline-flex items-center gap-1.5 py-1 text-xs text-muted hover:text-primary transition-colors"
           >
             <Cloud className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Beispieldaten aktiv — Nextcloud-Kalender & Aufgaben verbinden
+            Beispieldaten aktiv — Nextcloud in Einstellungen verbinden
           </button>
         )}
 
-        {/* Morgen-Aufgaben-Vorschau (erscheint ruhig direkt beim Klick auf „Morgen“) */}
+        {/* Morgen-Aufgaben-Vorschau beim Klick auf „Morgen“ */}
         {range === 'tomorrow' && tomorrowTasks.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-paper-border dark:border-obsidian-border">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-muted dark:text-chalk-muted mb-1">
-              Morgen anstehend · {tomorrowTasks.length}
+          <div className="pt-1 space-y-2">
+            <p className="text-[13px] font-medium text-secondary">
+              Morgen anstehend{' '}
+              <span className="font-mono tabular-nums text-muted ml-1">
+                {tomorrowTasks.length}
+              </span>
             </p>
-            <div className="divide-y divide-paper-border dark:divide-obsidian-border">
+            <div className="space-y-1.5">
               {tomorrowTasks.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => onSelectTask(t)}
-                  className="w-full py-2 flex items-baseline justify-between gap-3 text-left text-sm hover:opacity-80"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface hover:bg-elevated border border-subtle flex items-baseline justify-between gap-3 text-left text-sm transition-colors"
                 >
-                  <span className="text-ink dark:text-chalk truncate">{t.title}</span>
-                  <span className="text-xs text-ink-muted dark:text-chalk-muted shrink-0">
-                    {t.dueDate === tomorrow ? 'Fällig' : 'Wiedervorlage'}
+                  <span className="text-primary truncate">{t.title}</span>
+                  <span className="text-xs text-muted shrink-0">
+                    {t.dueDate === tomorrow ? 'Fällig' : 'Startet'}
                   </span>
                 </button>
               ))}
@@ -399,16 +417,16 @@ export default function TodayView({
         )}
       </section>
 
-      {/* Kontext-/Energie-Filter (erst sinnvoll ab >= 2 verschiedenen Modi auf Heute) */}
+      {/* Modus-Filter (nur wenn >= 2 verschiedene Modi auf Heute vorkommen) */}
       {availableContextsToday.length >= 2 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto -mt-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto -mt-2">
           <button
             type="button"
             onClick={() => setContextFilter('')}
-            className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+            className={`px-3 min-h-[36px] text-xs rounded-lg whitespace-nowrap transition-colors ${
               !contextFilter
-                ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
-                : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                ? 'bg-elevated text-primary font-medium'
+                : 'bg-surface text-secondary hover:text-primary'
             }`}
           >
             Alle
@@ -417,13 +435,11 @@ export default function TodayView({
             <button
               key={ctx.id}
               type="button"
-              onClick={() =>
-                setContextFilter(contextFilter === ctx.id ? '' : ctx.id)
-              }
-              className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+              onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}
+              className={`px-3 min-h-[36px] text-xs rounded-lg whitespace-nowrap transition-colors ${
                 contextFilter === ctx.id
-                  ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
-                  : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                  ? 'bg-elevated text-primary font-medium'
+                  : 'bg-surface text-secondary hover:text-primary'
               }`}
             >
               {ctx.label}
@@ -432,20 +448,17 @@ export default function TodayView({
         </div>
       )}
 
-      {/* Fokus (WIP-Limit: max. 3 Aufgaben) */}
-      <section>
-        <div className="flex items-baseline justify-between gap-2 mb-2">
-          <div className="flex items-baseline gap-2.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
-              Heute im Fokus
-            </h2>
+      {/* Heute im Fokus (6px Terrakotta-Punkt statt rotem ALL CAPS + interaktive Fokus-Slots) */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-focus shrink-0" />
+            <h2 className="text-[13px] font-medium text-primary">Heute im Fokus</h2>
             {isHeavyCalendarDay && (
-              <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
-                Voller Tag — 1–2 reichen
-              </span>
+              <span className="text-xs text-muted">· Voller Tag</span>
             )}
           </div>
-          <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
+          <span className="text-xs font-mono tabular-nums text-secondary">
             {doneFocusTodayCount > 0
               ? allFocusToday.length > 0
                 ? `${doneFocusTodayCount} erledigt · ${allFocusToday.length} offen`
@@ -454,50 +467,76 @@ export default function TodayView({
           </span>
         </div>
 
-        <div className="border-t border-paper-border dark:border-obsidian-border">
-          {focusTasks.length === 0 ? (
-            <p className="py-5 text-sm text-ink-muted dark:text-chalk-muted">
-              {contextFilter
-                ? 'Keine Fokus-Aufgabe mit diesem Filter.'
-                : doneFocusTodayCount > 0
-                  ? 'Tagesfokus geschafft. Kopf frei.'
-                  : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
-            </p>
-          ) : (
-            focusTasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                projectName={task.projectId ? projectMap[task.projectId] : ''}
-                onToggleDone={onToggleDone}
-                onToggleFocus={onToggleFocus}
-                onSelect={onSelectTask}
-                onDeferTask={onDeferTask}
-                onUpdateTask={onUpdateTask}
-              />
-            ))
+        <div className="space-y-2">
+          {focusTasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              projectName={task.projectId ? projectMap[task.projectId] : ''}
+              onToggleDone={onToggleDone}
+              onToggleFocus={onToggleFocus}
+              onSelect={onSelectTask}
+              onDeferTask={onDeferTask}
+              onUpdateTask={onUpdateTask}
+            />
+          ))}
+
+          {/* Ruhige Abschluss-Bestätigung, wenn alle heutigen Fokus-Aufgaben erledigt sind */}
+          {focusTasks.length === 0 && !contextFilter && doneFocusTodayCount > 0 && (
+            <div className="px-4 py-6 rounded-xl bg-surface border border-subtle text-center space-y-2">
+              <p className="font-serif text-lg text-primary">
+                Tagesfokus geschafft. Kopf frei.
+              </p>
+              <button
+                type="button"
+                onClick={onOpenFocusPicker}
+                className="inline-flex items-center gap-1 px-3 min-h-[36px] text-xs text-secondary hover:text-primary transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.7} />
+                Weiteren Fokus wählen
+              </button>
+            </div>
           )}
+
+          {focusTasks.length === 0 && contextFilter && (
+            <p className="py-4 text-sm text-muted">
+              Keine Fokus-Aufgabe mit diesem Filter.
+            </p>
+          )}
+
+          {/* Interaktive leere Fokus-Slots (Zeigarnik-Effekt) */}
+          {emptySlotNumbers.map((slotNum) => (
+            <button
+              key={slotNum}
+              type="button"
+              onClick={onOpenFocusPicker}
+              className="w-full min-h-[52px] px-4 py-3 rounded-xl border border-dashed border-subtle hover:bg-surface flex items-center gap-3 text-left transition-colors group"
+            >
+              <span className="font-mono tabular-nums text-xs text-muted group-hover:text-focus transition-colors w-4 text-center">
+                {slotNum}
+              </span>
+              <span className="text-sm text-muted group-hover:text-secondary transition-colors">
+                Fokus-Aufgabe wählen
+              </span>
+            </button>
+          ))}
         </div>
       </section>
 
       {/* Projekt-Meilensteine (getrennt von ausführbaren Aufgaben) */}
       {dueProjects.length > 0 && (
-        <section>
-          <div className="flex items-baseline justify-between mb-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
-              Projekt-Meilenstein
-            </h2>
-          </div>
-          <div className="border-t border-paper-border dark:border-obsidian-border divide-y divide-paper-border dark:divide-obsidian-border">
+        <section className="space-y-2.5">
+          <h2 className="text-[13px] font-medium text-secondary">Projekt-Meilenstein</h2>
+          <div className="space-y-2">
             {dueProjects.map((proj) => (
               <button
                 key={proj.id}
                 type="button"
                 onClick={() => onSelectTask(proj)}
-                className="w-full py-2.5 flex items-baseline justify-between gap-3 text-left text-sm hover:opacity-80"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface hover:bg-elevated border border-subtle flex items-baseline justify-between gap-3 text-left text-sm transition-colors"
               >
-                <span className="text-ink dark:text-chalk truncate">{proj.title}</span>
-                <span className="text-xs tabular-nums text-accent dark:text-accent-dark shrink-0">
+                <span className="text-primary truncate">{proj.title}</span>
+                <span className="text-xs font-mono tabular-nums text-focus shrink-0">
                   {formatShortDate(proj.dueDate)}
                 </span>
               </button>
@@ -506,18 +545,16 @@ export default function TodayView({
         </section>
       )}
 
-      {/* Fällig heute / Überfällig (nur ausführbare Aufgaben) */}
+      {/* Fällig heute / Überfällig */}
       {dueTasks.length > 0 && (
-        <section>
-          <div className="flex items-baseline justify-between mb-2">
-            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
-              Fällig
-            </h2>
-            <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted">
+        <section className="space-y-2.5">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[13px] font-medium text-secondary">Fällig</h2>
+            <span className="text-xs font-mono tabular-nums text-muted">
               {dueTasks.length}
             </span>
           </div>
-          <div className="border-t border-paper-border dark:border-obsidian-border">
+          <div className="space-y-2">
             {dueTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -534,18 +571,18 @@ export default function TodayView({
         </section>
       )}
 
-      {/* Heute erledigt (klappbar, sauber über completedAt) */}
+      {/* Heute erledigt (klappbar) */}
       {doneTodayTasks.length > 0 && (
         <div className="pt-1">
           <button
             type="button"
             onClick={() => setShowDoneToday((v) => !v)}
-            className="text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk tabular-nums"
+            className="min-h-[36px] text-xs font-mono tabular-nums text-muted hover:text-secondary transition-colors"
           >
             Heute erledigt: {doneTodayTasks.length}
           </button>
           {showDoneToday && (
-            <div className="mt-2 border-t border-paper-border dark:border-obsidian-border">
+            <div className="mt-2 space-y-2">
               {doneTodayTasks.map((task) => (
                 <TaskRow
                   key={task.id}

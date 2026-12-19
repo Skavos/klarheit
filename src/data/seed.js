@@ -261,7 +261,7 @@ export function createInitialData() {
       }
     ],
     settings: {
-      darkMode: false,
+      darkMode: true,
       lastBackupAt: '',
       lastReviewAt: '',
       nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
@@ -283,7 +283,7 @@ export function createEmptyData(existingSettings = null) {
           }
         }
       : {
-          darkMode: false,
+          darkMode: true,
           lastBackupAt: '',
           lastReviewAt: '',
           nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }

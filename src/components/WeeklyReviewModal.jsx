@@ -1,5 +1,16 @@
-import React, { useState } from 'react';
-import { X, Check, ArrowRight, Plus, Link2 } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import {
+  X,
+  Check,
+  ArrowRight,
+  Plus,
+  Link2,
+  Calendar,
+  Clock,
+  CornerDownRight,
+  ChevronDown,
+  ChevronUp
+} from 'lucide-react';
 import {
   toISODate,
   addDays,
@@ -7,6 +18,9 @@ import {
   isStaleTask,
   taskAgeDays,
   formatShortDate,
+  formatCompactDate,
+  formatDaysAgo,
+  formatDayCount,
   calcBookedMinutes,
   formatDurationHours
 } from '../utils/dates';
@@ -35,39 +49,86 @@ export default function WeeklyReviewModal({
   const [projectDraftId, setProjectDraftId] = useState(null);
   const [nextStepText, setNextStepText] = useState('');
   const [addedStepsFor, setAddedStepsFor] = useState({});
+  const [showHealthyProjects, setShowHealthyProjects] = useState(false);
 
   const today = toISODate();
   const weekEnd = addDays(today, 7);
 
-  if (!open) return null;
-
-  const inbox = tasks.filter((t) => t.status === 'inbox');
-  const staleOrOverdue = tasks.filter(
-    (t) =>
-      t.status !== 'done' &&
-      ((t.dueDate && t.dueDate < today) || isStaleTask(t, today) || (t.deferCount || 0) >= 2)
+  const inbox = useMemo(() => tasks.filter((t) => t.status === 'inbox'), [tasks]);
+  const staleOrOverdue = useMemo(
+    () =>
+      tasks.filter(
+        (t) =>
+          t.status !== 'done' &&
+          t.status !== 'projects' &&
+          ((t.dueDate && t.dueDate < today) ||
+            isStaleTask(t, today) ||
+            (t.deferCount || 0) >= 2)
+      ),
+    [tasks, today]
   );
-  const projects = tasks.filter((t) => t.status === 'projects');
-  const waiting = tasks.filter((t) => t.status === 'waiting');
-  const upcomingEvents = events
-    .filter((e) => e.date >= today && e.date <= weekEnd)
-    .sort((a, b) => {
-      if (a.date !== b.date) return a.date.localeCompare(b.date);
-      return (a.startTime || '').localeCompare(b.startTime || '');
-    });
-  const totalWeekMinutes = upcomingEvents.reduce((sum, ev) => {
-    const mins = calcBookedMinutes([ev]);
-    return sum + mins;
-  }, 0);
-  const plannedSoon = tasks
-    .filter(
-      (t) =>
-        t.status !== 'done' &&
-        t.startDate &&
-        t.startDate > today &&
-        t.startDate <= weekEnd
-    )
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const projectAnalysis = useMemo(() => {
+    const openProjects = tasks.filter((t) => t.status === 'projects');
+    const missing = [];
+    const healthy = [];
+    for (const p of openProjects) {
+      const info = findProjectSteps(p, tasks, today);
+      if (!info.hasAnyStep && !addedStepsFor[p.id]) {
+        missing.push({ project: p, info });
+      } else {
+        healthy.push({ project: p, info });
+      }
+    }
+    return { total: openProjects.length, missing, healthy };
+  }, [tasks, today, addedStepsFor]);
+
+  const waiting = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status === 'waiting')
+        .sort((a, b) => taskAgeDays(b, today) - taskAgeDays(a, today)),
+    [tasks, today]
+  );
+
+  const { groupedWeekEvents, totalWeekMinutes } = useMemo(() => {
+    const upcoming = events
+      .filter((e) => e.date >= today && e.date <= weekEnd)
+      .sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        if (a.allDay && !b.allDay) return -1;
+        if (!a.allDay && b.allDay) return 1;
+        return (a.startTime || '').localeCompare(b.startTime || '');
+      });
+
+    const map = new Map();
+    for (const ev of upcoming) {
+      if (!map.has(ev.date)) map.set(ev.date, []);
+      map.get(ev.date).push(ev);
+    }
+
+    let mins = 0;
+    for (const dayEvs of map.values()) {
+      mins += calcBookedMinutes(dayEvs);
+    }
+    return { groupedWeekEvents: [...map.entries()], totalWeekMinutes: mins };
+  }, [events, today, weekEnd]);
+
+  const plannedSoon = useMemo(
+    () =>
+      tasks
+        .filter(
+          (t) =>
+            t.status !== 'done' &&
+            t.startDate &&
+            t.startDate > today &&
+            t.startDate <= weekEnd
+        )
+        .sort((a, b) => a.startDate.localeCompare(b.startDate)),
+    [tasks, today, weekEnd]
+  );
+
+  if (!open) return null;
 
   const daysSinceLastReview = lastReviewAt ? daysBetween(lastReviewAt, today) : null;
 
@@ -88,97 +149,106 @@ export default function WeeklyReviewModal({
     onFinishReview();
     setStep(0);
     setAddedStepsFor({});
+    setShowHealthyProjects(false);
     onClose();
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px]"
       onClick={onClose}
     >
+      {/* Fixierte Höhe (kein Springen zwischen Schritten) */}
       <div
-        className="w-full sm:max-w-lg bg-paper-surface dark:bg-obsidian-surface border-t sm:border border-paper-border dark:border-obsidian-border sm:rounded-lg p-5 space-y-5 max-h-[88vh] flex flex-col safe-bottom"
+        className="w-full sm:max-w-lg h-[92dvh] sm:h-[640px] bg-surface border-t sm:border border-subtle rounded-t-2xl sm:rounded-xl p-5 flex flex-col safe-bottom"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
-                5-Minuten-Wochencheck
-              </span>
-              {daysSinceLastReview !== null && (
-                <span className="text-[11px] text-ink-muted dark:text-chalk-muted tabular-nums">
-                  · zuletzt {daysSinceLastReview === 0 ? 'heute' : `vor ${daysSinceLastReview} Tagen`}
-                </span>
-              )}
+        {/* Fixierter Header */}
+        <div className="shrink-0 space-y-4 pb-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-focus" />
+                <span className="text-[13px] font-medium text-secondary">Wochencheck</span>
+                {daysSinceLastReview !== null && (
+                  <span className="text-xs font-mono tabular-nums text-muted">
+                    · zuletzt {formatDaysAgo(daysSinceLastReview)}
+                  </span>
+                )}
+              </div>
+              <h3 className="font-serif text-xl text-primary mt-1">{STEPS[step]}</h3>
             </div>
-            <h3 className="text-base font-semibold text-ink dark:text-chalk mt-0.5">
-              {STEPS[step]}
-            </h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Schließen"
-            className="p-1 text-ink-secondary hover:text-ink dark:text-chalk-secondary"
-          >
-            <X className="h-4 w-4" strokeWidth={1.8} />
-          </button>
-        </div>
-
-        {/* 5-Schritt-Fortschrittsbalken */}
-        <div className="grid grid-cols-5 gap-1.5">
-          {STEPS.map((_, idx) => (
             <button
-              key={idx}
               type="button"
-              onClick={() => setStep(idx)}
-              aria-label={STEPS[idx]}
-              className={`h-1.5 rounded-full transition-colors ${
-                idx <= step
-                  ? 'bg-ink dark:bg-chalk'
-                  : 'bg-paper-border dark:bg-obsidian-border'
-              }`}
-            />
-          ))}
+              onClick={onClose}
+              aria-label="Schließen"
+              className="flex h-11 w-11 -mr-2 -mt-1 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-elevated transition-colors"
+            >
+              <X className="h-4 w-4" strokeWidth={1.8} />
+            </button>
+          </div>
+
+          {/* 5-Schritt-Fortschrittsbalken in warmem Terrakotta */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {STEPS.map((label, idx) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => setStep(idx)}
+                aria-label={label}
+                className="py-1.5 group"
+              >
+                <span
+                  className={`block h-1 rounded-full transition-colors ${
+                    idx <= step ? 'bg-focus' : 'bg-elevated'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto space-y-2.5 min-h-[200px]">
+        {/* Scrollbarer Mittelbereich */}
+        <div className="flex-1 overflow-y-auto space-y-2.5 pr-0.5">
           {/* Schritt 1: Inbox */}
-          {step === 0 && (
-            <>
-              <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Entscheide zügig: Nächster Schritt, Parken, unter 2 Min. abhaken oder streichen.
-              </p>
-              {inbox.length === 0 ? (
-                <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
-                  Inbox ist bereits leer.
+          {step === 0 &&
+            (inbox.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-12 space-y-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-focus-soft text-focus">
+                  <Check className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <p className="font-serif text-lg text-primary">Inbox ist leer.</p>
+                <p className="text-xs text-muted">Nichts Ungeklärtes offen.</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-secondary pb-1">
+                  Entscheide zügig: Nächster Schritt, parken oder unter 2 Min. abhaken.
                 </p>
-              ) : (
-                inbox.map((t) => (
+                {inbox.map((t) => (
                   <div
                     key={t.id}
-                    className="py-2.5 border-b border-paper-border dark:border-obsidian-border flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-canvas border border-subtle flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
                       onClick={() => onSelectTask && onSelectTask(t)}
-                      className="text-left text-sm text-ink dark:text-chalk min-w-0 truncate hover:opacity-80"
+                      className="text-left text-sm text-primary min-w-0 truncate hover:opacity-80 py-1"
                     >
                       {t.title}
                     </button>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() => onUpdateTask(t.id, { status: 'next' })}
-                        className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                        className="px-2.5 min-h-[36px] text-xs bg-elevated border border-subtle rounded-lg text-primary"
                       >
                         Nächste
                       </button>
                       <button
                         type="button"
                         onClick={() => onUpdateTask(t.id, { status: 'someday' })}
-                        className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary dark:text-chalk-secondary"
+                        className="px-2.5 min-h-[36px] text-xs bg-surface border border-subtle rounded-lg text-secondary hover:text-primary"
                       >
                         Parken
                       </button>
@@ -186,51 +256,57 @@ export default function WeeklyReviewModal({
                         type="button"
                         onClick={() => onUpdateTask(t.id, { status: 'done' })}
                         title="Sofort erledigt"
-                        className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+                        aria-label="Sofort erledigt"
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-primary hover:bg-elevated"
                       >
-                        <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
+                        <Check className="h-4 w-4" strokeWidth={1.8} />
                       </button>
                     </div>
                   </div>
-                ))
-              )}
-            </>
-          )}
+                ))}
+              </>
+            ))}
 
           {/* Schritt 2: Überfälliges & Altlasten */}
-          {step === 1 && (
-            <>
-              <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Ballast ehrlich abbauen: neu einplanen, in Irgendwann parken oder streichen – ohne Schuldgefühle.
-              </p>
-              {staleOrOverdue.length === 0 ? (
-                <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
+          {step === 1 &&
+            (staleOrOverdue.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-12 space-y-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-focus-soft text-focus">
+                  <Check className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <p className="font-serif text-lg text-primary">
                   Alles aktuell. Keine Altlasten.
                 </p>
-              ) : (
-                staleOrOverdue.map((t) => (
+                <p className="text-xs text-muted">Weiter zum nächsten Schritt.</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-secondary pb-1">
+                  Ballast ehrlich abbauen: neu planen oder schuldfrei parken.
+                </p>
+                {staleOrOverdue.map((t) => (
                   <div
                     key={t.id}
-                    className="py-2.5 border-b border-paper-border dark:border-obsidian-border flex items-center justify-between gap-2"
+                    className="p-3 rounded-xl bg-canvas border border-subtle flex items-center justify-between gap-2"
                   >
                     <button
                       type="button"
                       onClick={() => onSelectTask && onSelectTask(t)}
                       className="min-w-0 text-left hover:opacity-80"
                     >
-                      <p className="text-sm text-ink dark:text-chalk truncate">{t.title}</p>
-                      <p className="text-xs text-ink-muted dark:text-chalk-muted tabular-nums">
+                      <p className="text-sm text-primary truncate">{t.title}</p>
+                      <p className="text-xs font-mono tabular-nums text-warning mt-0.5">
                         {[
                           t.dueDate && t.dueDate < today
                             ? `Fällig: ${formatShortDate(t.dueDate)}`
-                            : `Seit ${taskAgeDays(t, today)} Tagen offen`,
+                            : `Seit ${formatDayCount(taskAgeDays(t, today))} offen`,
                           (t.deferCount || 0) >= 2 ? `${t.deferCount}× verschoben` : ''
                         ]
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
                     </button>
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
@@ -239,7 +315,7 @@ export default function WeeklyReviewModal({
                             deferCount: (t.deferCount || 0) + 1
                           })
                         }
-                        className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                        className="px-2.5 min-h-[36px] text-xs bg-elevated border border-subtle rounded-lg text-primary"
                       >
                         Morgen
                       </button>
@@ -253,266 +329,368 @@ export default function WeeklyReviewModal({
                             deferCount: 0
                           })
                         }
-                        className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary dark:text-chalk-secondary"
+                        className="px-2.5 min-h-[36px] text-xs bg-surface border border-subtle rounded-lg text-secondary hover:text-primary"
                       >
                         Parken
                       </button>
                     </div>
                   </div>
-                ))
-              )}
-            </>
-          )}
+                ))}
+              </>
+            ))}
 
-          {/* Schritt 3: Aktive Projekte prüfen (mit Live-Erkennung verknüpfter Schritte!) */}
-          {step === 2 && (
-            <>
-              <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Nur Projekte ohne nächsten Schritt brauchen Aufmerksamkeit.
-              </p>
-              {projects.length === 0 ? (
-                <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
-                  Keine offenen Projekte in der Liste „Projekte“.
+          {/* Schritt 3: Aktive Projekte prüfen (Exception-based UI!) */}
+          {step === 2 &&
+            (projectAnalysis.total === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-12 space-y-2">
+                <p className="font-serif text-lg text-secondary">
+                  Keine offenen Projekte.
                 </p>
-              ) : (
-                projects.map((p) => {
-                  const isDrafting = projectDraftId === p.id;
-                  const stepInfo = findProjectSteps(p, tasks, today);
-                  const previewSteps = [
-                    ...stepInfo.activeNext.map((s) => ({ ...s, kind: 'next' })),
-                    ...stepInfo.plannedOrWaiting.map((s) => ({
-                      ...s,
-                      kind: s.task.status === 'waiting' ? 'waiting' : 'planned'
-                    }))
-                  ];
-                  return (
-                    <div
-                      key={p.id}
-                      className="py-2.5 border-b border-paper-border dark:border-obsidian-border space-y-2"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-baseline gap-2">
-                            <p className="text-sm font-medium text-ink dark:text-chalk truncate">
-                              {p.title}
-                            </p>
-                            {p.dueDate && (
-                              <span className="text-[11px] tabular-nums text-ink-muted dark:text-chalk-muted shrink-0">
-                                {formatShortDate(p.dueDate)}
-                              </span>
-                            )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Zuerst prominent NUR Projekte OHNE nächsten Schritt */}
+                {projectAnalysis.missing.length > 0 && (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-secondary">
+                      {projectAnalysis.missing.length === 1
+                        ? 'Dieses Projekt hat noch keinen nächsten Schritt:'
+                        : `Diese ${projectAnalysis.missing.length} Projekte brauchen einen nächsten Schritt:`}
+                    </p>
+                    {projectAnalysis.missing.map(({ project: p }) => {
+                      const isDrafting = projectDraftId === p.id;
+                      return (
+                        <div
+                          key={p.id}
+                          className="p-3.5 rounded-xl bg-canvas border border-focus/30 space-y-2.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-primary leading-snug">
+                                {p.title}
+                              </p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-xs text-focus">Kein nächster Schritt</span>
+                                {p.dueDate && (
+                                  <span className="text-xs font-mono tabular-nums text-muted">
+                                    · {formatCompactDate(p.dueDate)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setProjectDraftId(isDrafting ? null : p.id);
+                                  setNextStepText('');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 min-h-[36px] text-xs font-medium bg-focus-soft text-focus rounded-lg"
+                              >
+                                <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
+                                Schritt
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onUpdateTask(p.id, { status: 'done' })}
+                                title="Projekt abschließen"
+                                aria-label="Projekt abschließen"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:text-primary hover:bg-elevated"
+                              >
+                                <Check className="h-4 w-4" strokeWidth={1.8} />
+                              </button>
+                            </div>
                           </div>
 
-                          {!stepInfo.hasAnyStep && !addedStepsFor[p.id] ? (
-                            <p className="mt-1 text-xs font-medium text-accent dark:text-accent-dark">
-                              Kein nächster Schritt
-                            </p>
-                          ) : (
-                            <div className="mt-1 space-y-1">
-                              {previewSteps.slice(0, 3).map(({ task: st, explicit, kind }) => (
-                                <div
-                                  key={st.id}
-                                  className="flex items-center justify-between gap-2 text-xs text-ink-secondary dark:text-chalk-secondary"
-                                >
-                                  <span className="truncate">
-                                    ↳{' '}
-                                    {kind === 'planned' && st.startDate
-                                      ? `Geplant (${formatShortDate(st.startDate)}): `
-                                      : kind === 'waiting'
-                                        ? 'Warten: '
-                                        : ''}
-                                    {st.title}
-                                  </span>
-                                  {!explicit && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onUpdateTask(st.id, { projectId: p.id })
-                                      }
-                                      title="Fest mit diesem Projekt verknüpfen"
-                                      aria-label="Fest mit diesem Projekt verknüpfen"
-                                      className="p-0.5 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk shrink-0"
-                                    >
-                                      <Link2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                              {previewSteps.length > 3 && (
-                                <p className="text-[11px] text-ink-muted dark:text-chalk-muted">
-                                  + {previewSteps.length - 3} weitere Schritte
-                                </p>
-                              )}
-                            </div>
+                          {isDrafting && (
+                            <form
+                              onSubmit={(e) => handleAddProjectNextStep(e, p)}
+                              className="flex gap-2 pt-1"
+                            >
+                              <input
+                                type="text"
+                                value={nextStepText}
+                                onChange={(e) => setNextStepText(e.target.value)}
+                                placeholder="Kleinster nächster Schritt …"
+                                autoFocus
+                                className="flex-1 px-3 py-2 text-xs bg-surface border border-subtle rounded-lg text-primary placeholder:text-muted focus:outline-none focus:border-focus"
+                              />
+                              <button
+                                type="submit"
+                                className="px-3 min-h-[36px] text-xs font-medium bg-focus text-on-accent rounded-lg"
+                              >
+                                Anlegen
+                              </button>
+                            </form>
                           )}
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setProjectDraftId(isDrafting ? null : p.id);
-                              setNextStepText('');
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
-                          >
-                            <Plus className="h-3 w-3" strokeWidth={1.8} />
-                            Schritt
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onUpdateTask(p.id, { status: 'done' })}
-                            title="Projekt abschließen"
-                            className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
-                          >
-                            <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
-                          </button>
-                        </div>
-                      </div>
+                      );
+                    })}
+                  </div>
+                )}
 
-                      {isDrafting && (
-                        <form
-                          onSubmit={(e) => handleAddProjectNextStep(e, p)}
-                          className="flex gap-1.5"
-                        >
-                          <input
-                            type="text"
-                            value={nextStepText}
-                            onChange={(e) => setNextStepText(e.target.value)}
-                            placeholder={`Kleinster nächster Schritt für „${p.title}“ …`}
-                            autoFocus
-                            className="flex-1 px-2 py-1 text-xs bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk focus:outline-none focus:border-ink dark:focus:border-chalk"
-                          />
-                          <button
-                            type="submit"
-                            className="px-2.5 py-1 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
-                          >
-                            Anlegen
-                          </button>
-                        </form>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </>
-          )}
+                {/* Ruhige, aufklappbare Zusammenfassung für alle versorgten Projekte */}
+                {projectAnalysis.healthy.length > 0 && (
+                  <div className="rounded-xl bg-canvas border border-subtle overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowHealthyProjects((v) => !v)}
+                      className="w-full min-h-[48px] px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-elevated/60 transition-colors"
+                    >
+                      <span className="inline-flex items-center gap-2 text-xs text-secondary">
+                        <Check className="h-3.5 w-3.5 text-focus shrink-0" strokeWidth={2} />
+                        {projectAnalysis.missing.length === 0
+                          ? `Alle ${projectAnalysis.healthy.length} Projekte haben einen nächsten Schritt`
+                          : `${projectAnalysis.healthy.length} versorgte Projekte`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted shrink-0">
+                        {showHealthyProjects ? 'Ausblenden' : 'Details'}
+                        {showHealthyProjects ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                    </button>
+
+                    {showHealthyProjects && (
+                      <div className="px-3.5 pb-3 pt-1 space-y-2.5 border-t border-subtle">
+                        {projectAnalysis.healthy.map(({ project: p, info }) => {
+                          const previewSteps = [
+                            ...info.activeNext.map((s) => ({ ...s, kind: 'next' })),
+                            ...info.plannedOrWaiting.map((s) => ({
+                              ...s,
+                              kind: s.task.status === 'waiting' ? 'waiting' : 'planned'
+                            }))
+                          ];
+                          return (
+                            <div
+                              key={p.id}
+                              className="p-2.5 rounded-lg bg-surface space-y-1.5"
+                            >
+                              <div className="flex items-baseline justify-between gap-2">
+                                <p className="text-sm text-primary truncate">{p.title}</p>
+                                {p.dueDate && (
+                                  <span className="text-[11px] font-mono tabular-nums text-muted shrink-0">
+                                    {formatCompactDate(p.dueDate)}
+                                  </span>
+                                )}
+                              </div>
+                              {previewSteps.slice(0, 3).map(({ task: st, explicit, kind }) => {
+                                const compactDate =
+                                  kind === 'planned' && st.startDate
+                                    ? formatCompactDate(st.startDate)
+                                    : st.dueDate
+                                      ? formatCompactDate(st.dueDate)
+                                      : '';
+                                return (
+                                  <div
+                                    key={st.id}
+                                    className="flex items-center justify-between gap-2 text-xs text-secondary"
+                                  >
+                                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                                      {kind === 'waiting' ? (
+                                        <Clock
+                                          className="h-3.5 w-3.5 shrink-0 text-muted"
+                                          strokeWidth={1.6}
+                                        />
+                                      ) : kind === 'planned' ? (
+                                        <Calendar
+                                          className="h-3.5 w-3.5 shrink-0 text-muted"
+                                          strokeWidth={1.6}
+                                        />
+                                      ) : (
+                                        <CornerDownRight
+                                          className="h-3.5 w-3.5 shrink-0 text-muted"
+                                          strokeWidth={1.6}
+                                        />
+                                      )}
+                                      <span className="truncate">{st.title}</span>
+                                    </span>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {compactDate && (
+                                        <span className="font-mono tabular-nums text-[11px] text-muted bg-elevated px-1.5 py-0.5 rounded">
+                                          {compactDate}
+                                        </span>
+                                      )}
+                                      {!explicit && (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            onUpdateTask(st.id, { projectId: p.id })
+                                          }
+                                          title="Fest verknüpfen"
+                                          aria-label="Fest verknüpfen"
+                                          className="p-1 text-muted hover:text-primary"
+                                        >
+                                          <Link2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
 
           {/* Schritt 4: Warten auf */}
-          {step === 3 && (
-            <>
-              <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Muss irgendwo kurz nachgehakt werden – oder ist etwas bereits erledigt?
-              </p>
-              {waiting.length === 0 ? (
-                <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
-                  Keine offenen „Warten auf“-Einträge.
+          {step === 3 &&
+            (waiting.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 py-12 space-y-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-focus-soft text-focus">
+                  <Check className="h-5 w-5" strokeWidth={2} />
+                </span>
+                <p className="font-serif text-lg text-primary">
+                  Keine offenen „Warten“-Einträge.
                 </p>
-              ) : (
-                waiting.map((t) => (
-                  <div
-                    key={t.id}
-                    className="py-2.5 border-b border-paper-border dark:border-obsidian-border flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm text-ink dark:text-chalk truncate">{t.title}</p>
-                      <p className="text-xs text-ink-muted dark:text-chalk-muted tabular-nums">
-                        {t.waitingFor || 'Offen'} · {taskAgeDays(t, today)} Tage
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-secondary pb-1">
+                  Muss irgendwo kurz nachgehakt werden – oder ist etwas bereits erledigt?
+                </p>
+                {waiting.map((t) => {
+                  const age = taskAgeDays(t, today);
+                  const isLong = age > 14;
+                  return (
+                    <div
+                      key={t.id}
+                      className="p-3 rounded-xl bg-canvas border border-subtle flex items-center justify-between gap-2"
+                    >
                       <button
                         type="button"
-                        onClick={() =>
-                          onUpdateTask(t.id, {
-                            status: 'next',
-                            title: t.title.startsWith('Nachhaken:')
-                              ? t.title
-                              : `Nachhaken: ${t.title}`
-                          })
-                        }
-                        className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+                        onClick={() => onSelectTask && onSelectTask(t)}
+                        className="min-w-0 text-left hover:opacity-80"
                       >
-                        Nachhaken
+                        <p className="text-sm text-primary truncate">{t.title}</p>
+                        <p className="text-xs text-secondary mt-0.5">
+                          <span>{t.waitingFor || 'Offen'}</span>
+                          <span className="mx-1.5 text-muted">·</span>
+                          <span
+                            className={`font-mono tabular-nums ${
+                              isLong ? 'text-warning font-medium' : 'text-muted'
+                            }`}
+                          >
+                            {formatDayCount(age)}
+                          </span>
+                        </p>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onUpdateTask(t.id, { status: 'done' })}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
-                      >
-                        <Check className="h-3 w-3" />
-                        Erledigt
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateTask(t.id, {
+                              status: 'next',
+                              title: t.title.startsWith('Nachhaken:')
+                                ? t.title
+                                : `Nachhaken: ${t.title}`
+                            })
+                          }
+                          className="px-2.5 min-h-[36px] text-xs bg-surface border border-subtle rounded-lg text-secondary hover:text-primary"
+                        >
+                          Nachhaken
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onUpdateTask(t.id, { status: 'done' })}
+                          className="inline-flex items-center gap-1 px-2.5 min-h-[36px] text-xs bg-elevated border border-subtle rounded-lg text-primary"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Erledigt
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))
-              )}
-            </>
-          )}
+                  );
+                })}
+              </>
+            ))}
 
-          {/* Schritt 5: Kommende 7 Tage */}
+          {/* Schritt 5: Kommende 7 Tage (gruppiert nach Tagen, rechtsbündige Mono-Zeiten) */}
           {step === 4 && (
-            <div className="space-y-4">
-              <div>
-                <div className="flex items-baseline justify-between mb-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary dark:text-chalk-secondary">
-                    Termine (7 Tage)
-                  </p>
+            <div className="space-y-5">
+              <div className="space-y-2.5">
+                <div className="flex items-baseline justify-between">
+                  <p className="text-[13px] font-medium text-secondary">Termine (7 Tage)</p>
                   {totalWeekMinutes > 0 && (
-                    <span className="text-[11px] tabular-nums text-ink-muted dark:text-chalk-muted">
-                      ca. {formatDurationHours(totalWeekMinutes)} geblockt
+                    <span className="text-xs font-mono tabular-nums text-muted">
+                      {formatDurationHours(totalWeekMinutes, { approx: true })} geblockt
                     </span>
                   )}
                 </div>
-                {upcomingEvents.length === 0 ? (
-                  <p className="text-sm text-ink-muted dark:text-chalk-muted">Keine Termine.</p>
+
+                {groupedWeekEvents.length === 0 ? (
+                  <p className="text-sm text-muted">Keine Termine in den nächsten 7 Tagen.</p>
                 ) : (
-                  upcomingEvents.map((e) => (
-                    <div
-                      key={e.id}
-                      className="py-1.5 text-sm flex justify-between gap-3 border-b border-paper-border dark:border-obsidian-border last:border-b-0"
-                    >
-                      <span className="text-ink dark:text-chalk truncate">{e.title}</span>
-                      <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary shrink-0">
-                        {formatShortDate(e.date)}
-                        {!e.allDay && e.startTime ? ` · ${e.startTime}` : ''}
-                      </span>
-                    </div>
-                  ))
+                  <div className="space-y-3">
+                    {groupedWeekEvents.map(([dateIso, dayEvents]) => (
+                      <div
+                        key={dateIso}
+                        className="p-3 rounded-xl bg-canvas border border-subtle space-y-1.5"
+                      >
+                        <p className="text-xs font-medium text-secondary">
+                          {formatShortDate(dateIso)}
+                        </p>
+                        {dayEvents.map((ev) => (
+                          <div
+                            key={ev.id}
+                            className="flex items-baseline justify-between gap-3 text-sm py-0.5"
+                          >
+                            <span className="text-primary truncate">{ev.title}</span>
+                            <span className="text-xs font-mono tabular-nums text-secondary shrink-0">
+                              {ev.allDay
+                                ? 'Ganztägig'
+                                : ev.endTime
+                                  ? `${ev.startTime}–${ev.endTime}`
+                                  : ev.startTime}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary dark:text-chalk-secondary mb-2">
-                  Wiedervorlagen (7 Tage)
-                </p>
+              <div className="space-y-2">
+                <p className="text-[13px] font-medium text-secondary">Wiedervorlagen (7 Tage)</p>
                 {plannedSoon.length === 0 ? (
-                  <p className="text-sm text-ink-muted dark:text-chalk-muted">
+                  <p className="text-sm text-muted">
                     Keine geplanten Aufgaben in den nächsten 7 Tagen.
                   </p>
                 ) : (
-                  plannedSoon.map((t) => (
-                    <div
-                      key={t.id}
-                      className="py-1.5 text-sm flex justify-between gap-3 border-b border-paper-border dark:border-obsidian-border last:border-b-0"
-                    >
-                      <span className="text-ink dark:text-chalk truncate">{t.title}</span>
-                      <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary shrink-0">
-                        Ab {formatShortDate(t.startDate)}
-                      </span>
-                    </div>
-                  ))
+                  <div className="p-3 rounded-xl bg-canvas border border-subtle space-y-2">
+                    {plannedSoon.map((t) => (
+                      <div
+                        key={t.id}
+                        className="flex items-baseline justify-between gap-3 text-sm"
+                      >
+                        <span className="text-primary truncate">{t.title}</span>
+                        <span className="text-xs font-mono tabular-nums text-muted shrink-0">
+                          {formatCompactDate(t.startDate)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-paper-border dark:border-obsidian-border">
+        {/* Fixierter Footer */}
+        <div className="shrink-0 flex items-center justify-between pt-4 mt-2 border-t border-subtle">
           <button
             type="button"
             disabled={step === 0}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
-            className="text-xs text-ink-secondary dark:text-chalk-secondary disabled:opacity-30"
+            className="min-h-[44px] px-3 text-xs text-secondary hover:text-primary disabled:opacity-30 transition-colors"
           >
             Zurück
           </button>
@@ -521,7 +699,7 @@ export default function WeeklyReviewModal({
             <button
               type="button"
               onClick={() => setStep((s) => s + 1)}
-              className="inline-flex items-center gap-1 px-4 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-xs font-medium bg-elevated border border-subtle text-primary rounded-lg hover:opacity-90 transition-opacity"
             >
               Weiter
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -530,7 +708,7 @@ export default function WeeklyReviewModal({
             <button
               type="button"
               onClick={finish}
-              className="inline-flex items-center gap-1 px-4 py-1.5 text-xs font-medium bg-accent text-white rounded"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 text-xs font-medium bg-focus text-on-accent rounded-lg hover:opacity-90 transition-opacity"
             >
               <Check className="h-3.5 w-3.5" strokeWidth={2} />
               Wochencheck abschließen

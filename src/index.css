@@ -2,14 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Light Mode — Warm Paper & Ink (kein hartes #FFFFFF, kein reines #000000) */
+  --bg-canvas: #F5F3EE;
+  --bg-surface: #ECEAE3;
+  --bg-surface-elevated: #E3E0D7;
+  --border-subtle: rgba(26, 25, 24, 0.08);
+  --text-primary: #1F1E1C;
+  --text-secondary: #68645D;
+  --text-muted: #98938A;
+  --accent-focus: #B84C28;
+  --accent-focus-soft: rgba(184, 76, 40, 0.12);
+  --accent-warning: #B07724;
+  --accent-warning-soft: rgba(176, 119, 36, 0.12);
+  --text-on-accent: #F5F3EE;
+  --scrim: rgba(18, 18, 17, 0.45);
+}
+
+.dark {
+  /* Dark Mode — Warm Graphite & Terrakotta */
+  --bg-canvas: #121211;
+  --bg-surface: #1B1B19;
+  --bg-surface-elevated: #252421;
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --text-primary: #EAE8E3;
+  --text-secondary: #9A968E;
+  --text-muted: #66635D;
+  --accent-focus: #C85A32;
+  --accent-focus-soft: rgba(200, 90, 50, 0.14);
+  --accent-warning: #D49B4B;
+  --accent-warning-soft: rgba(212, 155, 75, 0.14);
+  --text-on-accent: #EAE8E3;
+  --scrim: rgba(10, 10, 9, 0.65);
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
   }
 
   body {
     overscroll-behavior-y: none;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  input[type="date"],
+  input[type="time"] {
+    color-scheme: light;
+  }
+
+  .dark input[type="date"],
+  .dark input[type="time"] {
+    color-scheme: dark;
   }
 }
 
@@ -21,7 +69,7 @@
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-/* Subtle custom scrollbars for desktop */
+/* Ruhige Scrollbars auf Desktop */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -30,6 +78,6 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(150, 146, 138, 0.25);
+  background: rgba(154, 150, 142, 0.22);
   border-radius: 3px;
 }

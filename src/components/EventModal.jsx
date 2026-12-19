@@ -103,36 +103,33 @@ export default function EventModal({
     onClose();
   };
 
-  // Read-Only-Ansicht für wiederkehrende Serien (Uni, BJJ, Weekly Review) & Geburtstage
   if (isReadOnly) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px]"
         onClick={onClose}
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="w-full sm:max-w-md bg-paper-surface dark:bg-obsidian-surface border-t sm:border border-paper-border dark:border-obsidian-border sm:rounded-lg p-5 space-y-4 max-h-[88vh] overflow-y-auto safe-bottom"
+          className="w-full sm:max-w-md bg-surface border-t sm:border border-subtle rounded-t-2xl sm:rounded-xl p-5 space-y-4 max-h-[88dvh] overflow-y-auto safe-bottom"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
+            <span className="text-[13px] font-medium text-secondary">
               {event.isRecurring ? 'Serientermin' : 'Termin'}
             </span>
             <button
               type="button"
               onClick={onClose}
               aria-label="Schließen"
-              className="p-1 text-ink-secondary hover:text-ink dark:text-chalk-secondary"
+              className="flex h-11 w-11 -mr-2 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-elevated transition-colors"
             >
               <X className="h-4 w-4" strokeWidth={1.8} />
             </button>
           </div>
 
           <div className="space-y-1.5">
-            <h3 className="text-base font-semibold text-ink dark:text-chalk">
-              {event.title}
-            </h3>
-            <p className="text-sm text-ink-secondary dark:text-chalk-secondary tabular-nums">
+            <h3 className="font-serif text-xl text-primary">{event.title}</h3>
+            <p className="text-sm text-secondary font-mono tabular-nums">
               {formatShortDate(event.date)}
               {event.allDay
                 ? ' · Ganztägig'
@@ -143,23 +140,21 @@ export default function EventModal({
                     : ''}
             </p>
             {event.location && (
-              <p className="text-sm text-ink-secondary dark:text-chalk-secondary">
-                {event.location}
-              </p>
+              <p className="text-sm text-secondary">{event.location}</p>
             )}
           </div>
 
           {event.description && (
-            <div className="pt-3 border-t border-paper-border dark:border-obsidian-border">
-              <p className="text-sm leading-relaxed text-ink dark:text-chalk whitespace-pre-wrap break-words">
+            <div className="pt-3 border-t border-subtle">
+              <p className="text-sm leading-relaxed text-primary whitespace-pre-wrap break-words">
                 {event.description}
               </p>
             </div>
           )}
 
-          <p className="pt-2 text-xs text-ink-muted dark:text-chalk-muted">
+          <p className="pt-2 text-xs text-muted">
             {event.isRecurring
-              ? 'Wiederkehrende Serien bearbeitest oder löschst du sicher in Fossify Calendar.'
+              ? 'Wiederkehrende Serien bearbeitest du sicher in Fossify Calendar.'
               : 'Schreibgeschützter Kalender-Eintrag.'}
           </p>
         </div>
@@ -169,23 +164,23 @@ export default function EventModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px]"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-paper-surface dark:bg-obsidian-surface border-t sm:border border-paper-border dark:border-obsidian-border sm:rounded-lg p-5 space-y-4 max-h-[88vh] overflow-y-auto safe-bottom"
+        className="w-full sm:max-w-md bg-surface border-t sm:border border-subtle rounded-t-2xl sm:rounded-xl p-5 space-y-4 max-h-[88dvh] overflow-y-auto safe-bottom"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
+          <h2 className="text-[13px] font-medium text-secondary">
             {isExisting ? 'Termin bearbeiten' : 'Neuer Termin'}
-          </span>
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Schließen"
-            className="p-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+            className="flex h-11 w-11 -mr-2 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-elevated transition-colors"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -198,7 +193,7 @@ export default function EventModal({
           placeholder="Termin …"
           autoFocus={!isExisting}
           required
-          className="w-full bg-transparent border-b border-paper-border dark:border-obsidian-border pb-2 text-base font-medium text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none focus:border-ink dark:focus:border-chalk"
+          className="w-full bg-transparent border-b border-subtle pb-2.5 text-base font-medium text-primary placeholder:text-muted focus:outline-none focus:border-focus"
         />
 
         <textarea
@@ -206,30 +201,28 @@ export default function EventModal({
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
           placeholder="Beschreibung oder Notizen …"
-          className="w-full bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded p-2.5 text-sm text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none"
+          className="w-full bg-canvas border border-subtle rounded-lg p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-focus"
         />
 
         <div className="grid grid-cols-2 gap-3 text-xs">
           <div>
-            <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-              Datum
-            </label>
+            <label className="block text-secondary mb-1">Datum</label>
             <input
               type="date"
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-sm text-ink dark:text-chalk tabular-nums"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 
-          <div className="flex items-end pb-1.5">
-            <label className="inline-flex items-center gap-2 text-sm text-ink dark:text-chalk cursor-pointer select-none">
+          <div className="flex items-end pb-2">
+            <label className="inline-flex items-center gap-2 text-sm text-primary cursor-pointer select-none min-h-[36px]">
               <input
                 type="checkbox"
                 checked={allDay}
                 onChange={(e) => setAllDay(e.target.checked)}
-                className="h-4 w-4 accent-ink dark:accent-chalk rounded"
+                className="h-4 w-4 accent-focus rounded"
               />
               Ganztägig
             </label>
@@ -239,27 +232,23 @@ export default function EventModal({
         {!allDay && (
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Beginn
-              </label>
+              <label className="block text-secondary mb-1">Beginn</label>
               <input
                 type="time"
                 required
                 value={startTime}
                 onChange={(e) => handleStartChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-sm text-ink dark:text-chalk tabular-nums"
+                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
               />
             </div>
             <div>
-              <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Ende
-              </label>
+              <label className="block text-secondary mb-1">Ende</label>
               <input
                 type="time"
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-sm text-ink dark:text-chalk tabular-nums"
+                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
               />
             </div>
           </div>
@@ -267,27 +256,23 @@ export default function EventModal({
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-              Ort
-            </label>
+            <label className="block text-secondary mb-1">Ort</label>
             <input
               type="text"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="z. B. THD A115 oder Adresse"
-              className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-sm text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none focus:border-ink dark:focus:border-chalk"
+              className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary placeholder:text-muted focus:outline-none focus:border-focus"
             />
           </div>
 
           {!isExisting && writableCalendars.length > 1 && (
             <div>
-              <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Kalender
-              </label>
+              <label className="block text-secondary mb-1">Kalender</label>
               <select
                 value={calendarHref}
                 onChange={(e) => setCalendarHref(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-sm text-ink dark:text-chalk"
+                className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary focus:outline-none focus:border-focus"
               >
                 {writableCalendars.map((c) => (
                   <option key={c.href} value={c.href}>
@@ -299,8 +284,8 @@ export default function EventModal({
           )}
         </div>
 
-        {/* Räumlich getrennt vom Schließen-Button (Poka-Yoke / Fitts's Law) */}
-        <div className="pt-3 border-t border-paper-border dark:border-obsidian-border flex items-center justify-between gap-3">
+        {/* Räumlich getrennt vom Schließen-Button */}
+        <div className="pt-3 border-t border-subtle flex items-center justify-between gap-3">
           {isExisting && event?.deletable && onDeleteEvent ? (
             <button
               type="button"
@@ -308,13 +293,13 @@ export default function EventModal({
                 onDeleteEvent(event);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[44px] pr-2 text-xs text-muted hover:text-focus transition-colors"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
               Termin löschen
             </button>
           ) : (
-            <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
+            <span className="text-[11px] text-muted">
               {nextcloudConnected
                 ? `Nextcloud · ${event?.calendarName || defaultCal?.name || 'Kalender'}`
                 : 'Lokal gespeichert'}
@@ -322,7 +307,7 @@ export default function EventModal({
           )}
           <button
             type="submit"
-            className="px-4 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+            className="min-h-[42px] px-4 text-xs font-medium bg-focus text-on-accent rounded-lg hover:opacity-90 transition-opacity"
           >
             Speichern
           </button>

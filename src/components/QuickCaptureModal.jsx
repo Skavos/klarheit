@@ -26,7 +26,9 @@ export default function QuickCaptureModal({
     setContexts([]);
     setStartDate('');
     setDueDate('');
-    setShowMore(Boolean((preset?.status && preset.status !== 'inbox') || preset?.projectId));
+    setShowMore(
+      Boolean((preset?.status && preset.status !== 'inbox') || preset?.projectId)
+    );
   }, [open, preset]);
 
   if (!open) return null;
@@ -44,6 +46,7 @@ export default function QuickCaptureModal({
       title,
       status: startDate && startDate > toISODate() && status === 'inbox' ? 'next' : status,
       projectId: status === 'projects' ? '' : projectId,
+      isFocus: Boolean(preset?.isFocus),
       contexts,
       startDate,
       dueDate
@@ -52,32 +55,34 @@ export default function QuickCaptureModal({
     onClose();
   };
 
-  const destLabel = {
-    inbox: 'Inbox',
-    next: 'Nächste',
-    projects: 'Projekte',
-    someday: 'Irgendwann'
-  }[startDate && startDate > toISODate() && status === 'inbox' ? 'next' : status] || 'Liste';
+  const destLabel =
+    {
+      inbox: 'Inbox',
+      next: 'Nächste',
+      projects: 'Projekte',
+      someday: 'Irgendwann'
+    }[startDate && startDate > toISODate() && status === 'inbox' ? 'next' : status] ||
+    'Liste';
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px]"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md bg-paper-surface dark:bg-obsidian-surface border-t sm:border border-paper-border dark:border-obsidian-border sm:rounded-lg p-5 space-y-4 safe-bottom"
+        className="w-full sm:max-w-md bg-surface border-t sm:border border-subtle rounded-t-2xl sm:rounded-xl p-5 space-y-4 safe-bottom"
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
+          <h2 className="text-[13px] font-medium text-secondary">
             {preset?.heading || 'Schnellerfassung'}
-          </span>
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Schließen"
-            className="p-1 text-ink-secondary hover:text-ink dark:text-chalk-secondary"
+            className="flex h-11 w-11 -mr-2 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-elevated transition-colors"
           >
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -94,19 +99,17 @@ export default function QuickCaptureModal({
           }
           autoFocus
           required
-          className="w-full bg-transparent border-b border-paper-border dark:border-obsidian-border pb-2 text-base text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none focus:border-ink dark:focus:border-chalk"
+          className="w-full bg-transparent border-b border-subtle pb-2.5 text-base text-primary placeholder:text-muted focus:outline-none focus:border-focus"
         />
 
         {showMore && (
           <div className="space-y-3 text-xs">
             <div>
-              <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Liste
-              </label>
+              <label className="block text-secondary mb-1">Liste</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-primary focus:outline-none focus:border-focus"
               >
                 <option value="inbox">Inbox</option>
                 <option value="next">Nächste</option>
@@ -117,13 +120,11 @@ export default function QuickCaptureModal({
 
             {status !== 'projects' && projects.length > 0 && (
               <div>
-                <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                  Projekt
-                </label>
+                <label className="block text-secondary mb-1">Projekt</label>
                 <select
                   value={projectId}
                   onChange={(e) => setProjectId(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                  className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-primary focus:outline-none focus:border-focus"
                 >
                   <option value="">Keines</option>
                   {projects.map((p) => (
@@ -136,9 +137,7 @@ export default function QuickCaptureModal({
             )}
 
             <div>
-              <span className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Modus
-              </span>
+              <span className="block text-secondary mb-1.5">Modus</span>
               <div className="flex flex-wrap gap-1.5">
                 {CONTEXT_TAGS.map((ctx) => {
                   const active = contexts.includes(ctx.id);
@@ -147,10 +146,10 @@ export default function QuickCaptureModal({
                       key={ctx.id}
                       type="button"
                       onClick={() => toggleCtx(ctx.id)}
-                      className={`px-2 py-0.5 rounded border transition-colors ${
+                      className={`px-3 min-h-[36px] rounded-lg border transition-colors ${
                         active
-                          ? 'border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-obsidian'
-                          : 'border-paper-border dark:border-obsidian-border text-ink-secondary dark:text-chalk-secondary'
+                          ? 'bg-focus-soft border-focus/40 text-focus font-medium'
+                          : 'bg-canvas border-subtle text-secondary hover:text-primary'
                       }`}
                     >
                       {ctx.label}
@@ -162,25 +161,21 @@ export default function QuickCaptureModal({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                  Startdatum
-                </label>
+                <label className="block text-secondary mb-1">Startdatum</label>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
+                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
                 />
               </div>
               <div>
-                <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                  Fällig
-                </label>
+                <label className="block text-secondary mb-1">Fällig</label>
                 <input
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
+                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
                 />
               </div>
             </div>
@@ -191,13 +186,13 @@ export default function QuickCaptureModal({
           <button
             type="button"
             onClick={() => setShowMore((v) => !v)}
-            className="text-xs text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+            className="min-h-[40px] pr-2 text-xs text-secondary hover:text-primary transition-colors"
           >
             {showMore ? 'Weniger' : '+ Optionen'}
           </button>
           <button
             type="submit"
-            className="px-4 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+            className="min-h-[42px] px-4 text-xs font-medium bg-focus text-on-accent rounded-lg hover:opacity-90 transition-opacity"
           >
             In {destLabel} speichern
           </button>

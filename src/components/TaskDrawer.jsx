@@ -40,7 +40,6 @@ export default function TaskDrawer({
       rrule: nextRrule,
       hasRecurrence: Boolean(nextRrule)
     };
-    // Ensure recurring task has an anchor date for Nextcloud & Tasks.org
     if (nextRrule && !form.startDate && !form.dueDate) {
       patch.startDate = toISODate();
     }
@@ -49,27 +48,25 @@ export default function TaskDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/35"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-[var(--scrim)] backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-md bg-paper-surface dark:bg-obsidian-surface border-t sm:border border-paper-border dark:border-obsidian-border sm:rounded-lg p-5 space-y-4 max-h-[88vh] overflow-y-auto safe-bottom"
+        className="w-full sm:max-w-md bg-surface border-t sm:border border-subtle rounded-t-2xl sm:rounded-xl p-5 space-y-4 max-h-[88dvh] overflow-y-auto safe-bottom"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
-            Aufgabe bearbeiten
-          </span>
-          <div className="flex items-center gap-1.5">
+          <h2 className="text-[13px] font-medium text-secondary">Aufgabe bearbeiten</h2>
+          <div className="flex items-center gap-0.5 -mr-2">
             {form.status !== 'done' && (
               <button
                 type="button"
                 onClick={() => onToggleFocus(form)}
                 aria-label="Fokus umschalten"
-                className={`p-1.5 rounded ${
+                className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
                   form.isFocus
-                    ? 'text-accent dark:text-accent-dark'
-                    : 'text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk'
+                    ? 'text-focus'
+                    : 'text-muted hover:text-primary hover:bg-elevated'
                 }`}
               >
                 <Star
@@ -83,7 +80,7 @@ export default function TaskDrawer({
               type="button"
               onClick={onClose}
               aria-label="Schließen"
-              className="p-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+              className="flex h-11 w-11 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-elevated transition-colors"
             >
               <X className="h-4 w-4" strokeWidth={1.8} />
             </button>
@@ -94,7 +91,7 @@ export default function TaskDrawer({
           type="text"
           value={form.title}
           onChange={(e) => save({ title: e.target.value })}
-          className="w-full bg-transparent text-base font-medium text-ink dark:text-chalk border-b border-paper-border dark:border-obsidian-border pb-2 focus:outline-none focus:border-ink dark:focus:border-chalk"
+          className="w-full bg-transparent text-base font-medium text-primary border-b border-subtle pb-2.5 focus:outline-none focus:border-focus"
         />
 
         <textarea
@@ -102,14 +99,12 @@ export default function TaskDrawer({
           onChange={(e) => save({ details: e.target.value })}
           rows={3}
           placeholder="Notizen oder Teilschritte …"
-          className="w-full bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded p-2.5 text-sm text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none"
+          className="w-full bg-canvas border border-subtle rounded-lg p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-focus"
         />
 
-        {/* Modus-Chips (syncen als Tags mit Tasks.org) */}
+        {/* Modus-Chips */}
         <div>
-          <span className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1.5">
-            Modus
-          </span>
+          <span className="block text-xs text-secondary mb-2">Modus</span>
           <div className="flex flex-wrap gap-1.5">
             {CONTEXT_TAGS.map((ctx) => {
               const active = (form.contexts || []).includes(ctx.id);
@@ -118,10 +113,10 @@ export default function TaskDrawer({
                   key={ctx.id}
                   type="button"
                   onClick={() => toggleContext(ctx.id)}
-                  className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                  className={`px-3 min-h-[38px] text-xs rounded-lg border transition-colors ${
                     active
-                      ? 'border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-obsidian'
-                      : 'border-paper-border dark:border-obsidian-border text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                      ? 'bg-focus-soft border-focus/40 text-focus font-medium'
+                      : 'bg-canvas border-subtle text-secondary hover:text-primary'
                   }`}
                 >
                   {ctx.label}
@@ -133,13 +128,11 @@ export default function TaskDrawer({
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="col-span-2">
-            <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Liste
-            </label>
+            <label className="block text-xs text-secondary mb-1">Liste</label>
             <select
               value={form.status}
               onChange={(e) => save({ status: e.target.value })}
-              className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+              className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-primary focus:outline-none focus:border-focus"
             >
               <option value="inbox">Inbox</option>
               <option value="next">Nächste</option>
@@ -152,13 +145,11 @@ export default function TaskDrawer({
 
           {form.status !== 'projects' && projects.length > 0 && (
             <div className="col-span-2">
-              <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-                Projekt
-              </label>
+              <label className="block text-xs text-secondary mb-1">Projekt</label>
               <select
                 value={form.projectId || ''}
                 onChange={(e) => save({ projectId: e.target.value })}
-                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-primary focus:outline-none focus:border-focus"
               >
                 <option value="">Keines</option>
                 {projects.map((p) => (
@@ -171,38 +162,32 @@ export default function TaskDrawer({
           )}
 
           <div>
-            <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Startdatum
-            </label>
+            <label className="block text-xs text-secondary mb-1">Startdatum</label>
             <input
               type="date"
               value={form.startDate || ''}
               onChange={(e) => save({ startDate: e.target.value })}
-              className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Fällig
-            </label>
+            <label className="block text-xs text-secondary mb-1">Fällig</label>
             <input
               type="date"
               value={form.dueDate || ''}
               onChange={(e) => save({ dueDate: e.target.value, deferCount: 0 })}
-              className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 
           {form.status !== 'projects' && (
             <div className="col-span-2">
-              <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-                Wiederholung
-              </label>
+              <label className="block text-xs text-secondary mb-1">Wiederholung</label>
               <select
                 value={currentRrule}
                 onChange={(e) => handleRecurrenceChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                className="w-full px-3 py-2 bg-canvas border border-subtle rounded-lg text-primary focus:outline-none focus:border-focus"
               >
                 {RECURRENCE_OPTIONS.map((opt) => (
                   <option key={opt.value || 'none'} value={opt.value}>
@@ -210,9 +195,7 @@ export default function TaskDrawer({
                   </option>
                 ))}
                 {isCustomRrule && (
-                  <option value={currentRrule}>
-                    Benutzerdefiniert (Tasks.org)
-                  </option>
+                  <option value={currentRrule}>Benutzerdefiniert (Tasks.org)</option>
                 )}
               </select>
             </div>
@@ -221,28 +204,26 @@ export default function TaskDrawer({
 
         {form.status === 'waiting' && (
           <div>
-            <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Wartet auf
-            </label>
+            <label className="block text-xs text-secondary mb-1">Wartet auf</label>
             <input
               type="text"
               value={form.waitingFor || ''}
               onChange={(e) => save({ waitingFor: e.target.value })}
               placeholder="Person oder Abhängigkeit"
-              className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+              className="w-full px-3 py-2 text-sm bg-canvas border border-subtle rounded-lg text-primary placeholder:text-muted focus:outline-none focus:border-focus"
             />
           </div>
         )}
 
-        {/* Räumlich getrennt vom Schließen-Button (Poka-Yoke / Fitts's Law) */}
-        <div className="pt-3 border-t border-paper-border dark:border-obsidian-border flex items-center justify-between">
+        {/* Räumlich getrennt vom Schließen-Button */}
+        <div className="pt-3 border-t border-subtle flex items-center justify-between">
           <button
             type="button"
             onClick={() => {
               onDelete(task);
               onClose();
             }}
-            className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] pr-2 text-xs text-muted hover:text-focus transition-colors"
           >
             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
             Aufgabe löschen
@@ -250,7 +231,7 @@ export default function TaskDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+            className="min-h-[42px] px-4 text-xs font-medium bg-elevated border border-subtle text-primary rounded-lg hover:opacity-90 transition-opacity"
           >
             Fertig
           </button>

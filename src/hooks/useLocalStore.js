@@ -87,7 +87,7 @@ function loadState() {
       tasks: parsed.tasks.map(normalizeTask),
       events: Array.isArray(parsed.events) ? parsed.events : [],
       settings: {
-        darkMode: Boolean(prevSettings.darkMode),
+        darkMode: prevSettings.darkMode !== undefined ? Boolean(prevSettings.darkMode) : true,
         lastBackupAt: prevSettings.lastBackupAt || '',
         lastReviewAt: prevSettings.lastReviewAt || '',
         focusDoneToday:
@@ -223,7 +223,7 @@ export function useLocalStore() {
       if (themeMeta) themeMeta.setAttribute('content', '#121211');
     } else {
       root.classList.remove('dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#F7F6F2');
+      if (themeMeta) themeMeta.setAttribute('content', '#F5F3EE');
     }
   }, [data.settings.darkMode]);
 

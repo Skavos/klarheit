@@ -6,50 +6,46 @@ export default {
     extend: {
       fontFamily: {
         sans: [
+          '"Inter"',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
           'Roboto',
-          'Helvetica',
-          'Arial',
           'sans-serif'
         ],
+        serif: [
+          '"Newsreader"',
+          'Georgia',
+          'Cambria',
+          '"Times New Roman"',
+          'serif'
+        ],
         mono: [
+          '"IBM Plex Mono"',
           'ui-monospace',
           'SFMono-Regular',
           'Menlo',
-          'Monaco',
           'Consolas',
           'monospace'
         ]
       },
       colors: {
-        paper: {
-          DEFAULT: '#F7F6F2',
-          surface: '#FFFFFF',
-          subtle: '#EFECE5',
-          border: '#E4E0D8'
+        canvas: 'var(--bg-canvas)',
+        surface: 'var(--bg-surface)',
+        elevated: 'var(--bg-surface-elevated)',
+        subtle: 'var(--border-subtle)',
+        primary: 'var(--text-primary)',
+        secondary: 'var(--text-secondary)',
+        muted: 'var(--text-muted)',
+        focus: {
+          DEFAULT: 'var(--accent-focus)',
+          soft: 'var(--accent-focus-soft)'
         },
-        ink: {
-          DEFAULT: '#1A1918',
-          secondary: '#69655E',
-          muted: '#99948B'
+        warning: {
+          DEFAULT: 'var(--accent-warning)',
+          soft: 'var(--accent-warning-soft)'
         },
-        obsidian: {
-          DEFAULT: '#121211',
-          surface: '#1A1A18',
-          subtle: '#232320',
-          border: '#2B2A27'
-        },
-        chalk: {
-          DEFAULT: '#ECEAE4',
-          secondary: '#96928A',
-          muted: '#66635C'
-        },
-        accent: {
-          DEFAULT: '#B84A2C',
-          dark: '#D86A4B'
-        }
+        'on-accent': 'var(--text-on-accent)'
       }
     }
   },

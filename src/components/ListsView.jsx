@@ -1,6 +1,12 @@
 import React, { useState, useMemo } from 'react';
 import TaskRow from './TaskRow';
-import { toISODate, isDeferred, isStaleTask, taskAgeDays, formatShortDate } from '../utils/dates';
+import {
+  toISODate,
+  isDeferred,
+  isStaleTask,
+  taskAgeDays,
+  formatShortDate
+} from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 const TABS = [
@@ -38,10 +44,26 @@ export default function ListsView({
       .filter((t) => (!contextFilter ? true : (t.contexts || []).includes(contextFilter)))
       .sort((a, b) => {
         if (tab === 'planned') return (a.startDate || '').localeCompare(b.startDate || '');
+        if (tab === 'waiting') {
+          // Längste Wartezeit oben, damit Altlasten sofort sichtbar sind
+          return taskAgeDays(b, today) - taskAgeDays(a, today);
+        }
         if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
         return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
       });
   }, [tasks, tab, contextFilter, today]);
+
+  // Gruppierung nach Startdatum unter „Geplant“ (kein wiederholtes „Ab …“ unter jeder Zeile)
+  const groupedPlanned = useMemo(() => {
+    if (tab !== 'planned') return [];
+    const map = new Map();
+    for (const t of filteredTasks) {
+      const key = t.startDate || 'Ohne Datum';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(t);
+    }
+    return [...map.entries()];
+  }, [tab, filteredTasks]);
 
   const projectMap = useMemo(
     () =>
@@ -64,8 +86,8 @@ export default function ListsView({
 
   return (
     <div className="space-y-5">
-      {/* Flache Text-Tabs (1:1 zu deinen Nextcloud-GTD-Listen) */}
-      <div className="flex items-center gap-5 border-b border-paper-border dark:border-obsidian-border overflow-x-auto">
+      {/* Ruhige Segment-Tabs */}
+      <div className="flex items-center gap-1 border-b border-subtle overflow-x-auto pb-0.5">
         {TABS.map((t) => {
           const active = tab === t.id;
           const cnt = countFor(t.id);
@@ -74,15 +96,15 @@ export default function ListsView({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`pb-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${
+              className={`min-h-[44px] px-2.5 text-sm whitespace-nowrap border-b-2 transition-colors ${
                 active
-                  ? 'border-ink text-ink dark:border-chalk dark:text-chalk font-medium'
-                  : 'border-transparent text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
+                  ? 'border-focus text-primary font-medium'
+                  : 'border-transparent text-secondary hover:text-primary'
               }`}
             >
               {t.label}
               {cnt > 0 && (
-                <span className="ml-1.5 text-xs tabular-nums text-ink-muted dark:text-chalk-muted">
+                <span className="ml-1.5 text-xs font-mono tabular-nums text-muted">
                   {cnt}
                 </span>
               )}
@@ -91,16 +113,16 @@ export default function ListsView({
         })}
       </div>
 
-      {/* Energie- & Kontext-Filter (z. B. nach dem BJJ-Training nur "Wenig Energie" oder "15 Min") */}
+      {/* Harmonisierte Modus-Chips (Alle | Deep | Leicht | Unterwegs) */}
       {tab !== 'projects' && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setContextFilter('')}
-            className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+            className={`px-3 min-h-[36px] text-xs rounded-lg whitespace-nowrap transition-colors ${
               !contextFilter
-                ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
-                : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                ? 'bg-elevated text-primary font-medium'
+                : 'bg-surface text-secondary hover:text-primary'
             }`}
           >
             Alle
@@ -110,10 +132,10 @@ export default function ListsView({
               key={ctx.id}
               type="button"
               onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}
-              className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+              className={`px-3 min-h-[36px] text-xs rounded-lg whitespace-nowrap transition-colors ${
                 contextFilter === ctx.id
-                  ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
-                  : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                  ? 'bg-elevated text-primary font-medium'
+                  : 'bg-surface text-secondary hover:text-primary'
               }`}
             >
               {ctx.label}
@@ -125,64 +147,63 @@ export default function ListsView({
       {/* Liste */}
       <div>
         {filteredTasks.length === 0 ? (
-          <p className="py-10 text-sm text-center text-ink-muted dark:text-chalk-muted">
+          <p className="py-12 font-serif text-base text-center text-secondary">
             {contextFilter
-              ? 'Keine Aufgaben mit diesem Energie-/Kontext-Filter.'
+              ? 'Keine Aufgaben mit diesem Modus.'
               : tab === 'planned'
                 ? 'Keine zukünftigen Startdaten hinterlegt.'
                 : tab === 'projects'
-                  ? 'Keine offenen Projekte in der Liste.'
+                  ? 'Keine offenen Projekte.'
                   : 'Keine Einträge in dieser Liste.'}
           </p>
+        ) : tab === 'planned' ? (
+          <div className="space-y-5">
+            {groupedPlanned.map(([dateIso, groupTasks]) => (
+              <div key={dateIso} className="space-y-2">
+                <p className="text-[13px] font-medium text-secondary">
+                  {dateIso === 'Ohne Datum' ? dateIso : formatShortDate(dateIso)}
+                </p>
+                <div className="space-y-2">
+                  {groupTasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      variant="planned"
+                      projectName={task.projectId ? projectMap[task.projectId] : ''}
+                      onSelect={onSelectTask}
+                      onUpdateTask={onUpdateTask}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
         ) : (
-          <div className="border-t border-paper-border dark:border-obsidian-border">
+          <div className="space-y-2">
             {filteredTasks.map((task) => {
               const stale = isStaleTask(task, today);
-              let projectStatus = null;
-              if (tab === 'projects') {
-                const info = findProjectSteps(task, tasks, today);
-                if (info.activeNext.length > 0) {
-                  const first = info.activeNext[0].task.title;
-                  const extra =
-                    info.activeNext.length > 1
-                      ? ` (+${info.activeNext.length - 1})`
-                      : '';
-                  projectStatus = {
-                    hasAnyStep: true,
-                    summary: `↳ ${first}${extra}`
-                  };
-                } else if (info.plannedOrWaiting.length > 0) {
-                  const first = info.plannedOrWaiting[0].task;
-                  const extra =
-                    info.plannedOrWaiting.length > 1
-                      ? ` (+${info.plannedOrWaiting.length - 1})`
-                      : '';
-                  const when = first.startDate ? ` · Ab ${formatShortDate(first.startDate)}` : '';
-                  projectStatus = {
-                    hasAnyStep: true,
-                    summary: `↳ Geplant: ${first.title}${when}${extra}`
-                  };
-                } else {
-                  projectStatus = {
-                    hasAnyStep: false,
-                    summary: 'Kein nächster Schritt'
-                  };
-                }
-              }
+              const projectStepInfo =
+                tab === 'projects' ? findProjectSteps(task, tasks, today) : null;
+              const rowVariant =
+                tab === 'projects'
+                  ? 'project'
+                  : tab === 'waiting'
+                    ? 'waiting'
+                    : 'task';
 
               return (
                 <TaskRow
                   key={task.id}
                   task={task}
+                  variant={rowVariant}
                   projectName={task.projectId ? projectMap[task.projectId] : ''}
-                  projectStatus={projectStatus}
+                  projectStepInfo={projectStepInfo}
                   onToggleDone={onToggleDone}
-                  onToggleFocus={tab === 'planned' || tab === 'projects' ? undefined : onToggleFocus}
+                  onToggleFocus={tab === 'projects' ? undefined : onToggleFocus}
                   onSelect={onSelectTask}
                   onDeferTask={onDeferTask}
                   onUpdateTask={onUpdateTask}
                   onSpawnNextAction={tab === 'projects' ? onSpawnNextAction : undefined}
-                  showStartDate={tab === 'planned'}
                   staleAction={
                     stale
                       ? {
@@ -205,14 +226,12 @@ export default function ListsView({
           <button
             type="button"
             onClick={() => setShowDone((v) => !v)}
-            className="text-xs text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+            className="min-h-[36px] text-xs font-mono tabular-nums text-muted hover:text-secondary transition-colors"
           >
-            {showDone
-              ? 'Erledigte ausblenden'
-              : `Erledigte anzeigen (${doneTasks.length})`}
+            {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${doneTasks.length})`}
           </button>
           {showDone && (
-            <div className="mt-2 border-t border-paper-border dark:border-obsidian-border">
+            <div className="mt-2 space-y-2">
               {doneTasks.map((task) => (
                 <TaskRow
                   key={task.id}

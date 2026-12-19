@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, ArrowRight, Plus, Trash2, Link2 } from 'lucide-react';
+import { X, Check, ArrowRight, Plus, Link2 } from 'lucide-react';
 import {
   toISODate,
   addDays,
@@ -28,7 +28,7 @@ export default function WeeklyReviewModal({
   lastReviewAt,
   onAddTask,
   onUpdateTask,
-  onDeleteTask,
+  onSelectTask,
   onFinishReview
 }) {
   const [step, setStep] = useState(0);
@@ -160,9 +160,13 @@ export default function WeeklyReviewModal({
                     key={t.id}
                     className="py-2.5 border-b border-paper-border dark:border-obsidian-border flex items-center justify-between gap-2"
                   >
-                    <span className="text-sm text-ink dark:text-chalk min-w-0 truncate">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTask && onSelectTask(t)}
+                      className="text-left text-sm text-ink dark:text-chalk min-w-0 truncate hover:opacity-80"
+                    >
                       {t.title}
-                    </span>
+                    </button>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
@@ -185,14 +189,6 @@ export default function WeeklyReviewModal({
                         className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
                       >
                         <Check className="h-3.5 w-3.5" strokeWidth={1.8} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteTask(t)}
-                        title="Löschen"
-                        className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
                   </div>
@@ -217,7 +213,11 @@ export default function WeeklyReviewModal({
                     key={t.id}
                     className="py-2.5 border-b border-paper-border dark:border-obsidian-border flex items-center justify-between gap-2"
                   >
-                    <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTask && onSelectTask(t)}
+                      className="min-w-0 text-left hover:opacity-80"
+                    >
                       <p className="text-sm text-ink dark:text-chalk truncate">{t.title}</p>
                       <p className="text-xs text-ink-muted dark:text-chalk-muted tabular-nums">
                         {[
@@ -229,7 +229,7 @@ export default function WeeklyReviewModal({
                           .filter(Boolean)
                           .join(' · ')}
                       </p>
-                    </div>
+                    </button>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
@@ -256,14 +256,6 @@ export default function WeeklyReviewModal({
                         className="px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary dark:text-chalk-secondary"
                       >
                         Parken
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeleteTask(t)}
-                        title="Streichen"
-                        className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
                       </button>
                     </div>
                   </div>

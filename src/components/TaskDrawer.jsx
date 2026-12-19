@@ -49,7 +49,7 @@ export default function TaskDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/35"
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/35"
       onClick={onClose}
     >
       <div
@@ -116,10 +116,10 @@ export default function TaskDrawer({
           className="w-full bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded p-2.5 text-sm text-ink dark:text-chalk placeholder:text-ink-muted focus:outline-none"
         />
 
-        {/* Energie & Kontext Chips (syncen als Tags mit Tasks.org) */}
+        {/* Modus-Chips (syncen als Tags mit Tasks.org) */}
         <div>
           <span className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1.5">
-            Energie & Kontext
+            Modus
           </span>
           <div className="flex flex-wrap gap-1.5">
             {CONTEXT_TAGS.map((ctx) => {
@@ -145,7 +145,7 @@ export default function TaskDrawer({
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="col-span-2">
             <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Nextcloud GTD-Liste
+              Liste
             </label>
             <select
               value={form.status}
@@ -153,10 +153,10 @@ export default function TaskDrawer({
               className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
             >
               <option value="inbox">Inbox</option>
-              <option value="next">Nächste Schritte (Next Actions)</option>
+              <option value="next">Nächste</option>
               <option value="projects">Projekte</option>
-              <option value="waiting">Warten auf (Waiting for)</option>
-              <option value="someday">Irgendwann (Someday/Maybe)</option>
+              <option value="waiting">Warten</option>
+              <option value="someday">Irgendwann</option>
               <option value="done">Erledigt</option>
             </select>
           </div>
@@ -164,14 +164,14 @@ export default function TaskDrawer({
           {form.status !== 'projects' && projects.length > 0 && (
             <div className="col-span-2">
               <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-                Zugehöriges Projekt (optional)
+                Projekt
               </label>
               <select
                 value={form.projectId || ''}
                 onChange={(e) => save({ projectId: e.target.value })}
                 className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
               >
-                <option value="">— Kein Projekt —</option>
+                <option value="">Keines</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -183,7 +183,7 @@ export default function TaskDrawer({
 
           <div>
             <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Startdatum (Wiedervorlage)
+              Startdatum
             </label>
             <input
               type="date"
@@ -195,7 +195,7 @@ export default function TaskDrawer({
 
           <div>
             <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
-              Fällig (nur echte Deadline)
+              Fällig
             </label>
             <input
               type="date"

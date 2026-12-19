@@ -5,7 +5,6 @@ import {
   Clock,
   FolderKanban,
   Archive,
-  Trash2,
   Check
 } from 'lucide-react';
 import { addDays, toISODate } from '../utils/dates';
@@ -16,7 +15,7 @@ export default function InboxView({
   onAddTask,
   onUpdateTask,
   onToggleDone,
-  onDeleteTask
+  onSelectTask
 }) {
   const [quickTitle, setQuickTitle] = useState('');
   const [clarifyingId, setClarifyingId] = useState(null);
@@ -106,9 +105,13 @@ export default function InboxView({
             return (
               <div key={task.id} className="py-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-[15px] text-ink dark:text-chalk leading-snug">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask && onSelectTask(task)}
+                    className="flex-1 text-left text-[15px] text-ink dark:text-chalk leading-snug hover:opacity-80"
+                  >
                     {task.title}
-                  </p>
+                  </button>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -117,14 +120,6 @@ export default function InboxView({
                       className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
                     >
                       <Check className="h-4 w-4" strokeWidth={1.7} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onDeleteTask(task)}
-                      title="Löschen"
-                      className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-                    >
-                      <Trash2 className="h-4 w-4" strokeWidth={1.6} />
                     </button>
                   </div>
                 </div>
@@ -191,7 +186,7 @@ export default function InboxView({
 
                         <div>
                           <span className="block text-[11px] text-ink-muted dark:text-chalk-muted mb-1.5">
-                            Energie / Kontext (optional, synct als Tag mit Tasks.org)
+                            Modus (optional)
                           </span>
                           <div className="flex flex-wrap gap-1.5">
                             {CONTEXT_TAGS.map((ctx) => {

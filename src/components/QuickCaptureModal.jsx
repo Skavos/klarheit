@@ -101,7 +101,7 @@ export default function QuickCaptureModal({
           <div className="space-y-3 text-xs">
             <div>
               <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Ziel-Liste
+                Liste
               </label>
               <select
                 value={status}
@@ -109,7 +109,7 @@ export default function QuickCaptureModal({
                 className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
               >
                 <option value="inbox">Inbox</option>
-                <option value="next">Nächste Schritte</option>
+                <option value="next">Nächste</option>
                 <option value="projects">Projekte</option>
                 <option value="someday">Irgendwann</option>
               </select>
@@ -118,14 +118,14 @@ export default function QuickCaptureModal({
             {status !== 'projects' && projects.length > 0 && (
               <div>
                 <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                  Projekt (optional)
+                  Projekt
                 </label>
                 <select
                   value={projectId}
                   onChange={(e) => setProjectId(e.target.value)}
                   className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
                 >
-                  <option value="">— Kein Projekt —</option>
+                  <option value="">Keines</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title}
@@ -137,7 +137,7 @@ export default function QuickCaptureModal({
 
             <div>
               <span className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                Energie & Kontext
+                Modus
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {CONTEXT_TAGS.map((ctx) => {
@@ -174,7 +174,7 @@ export default function QuickCaptureModal({
               </div>
               <div>
                 <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
-                  Fällig (Deadline)
+                  Fällig
                 </label>
                 <input
                   type="date"
@@ -193,7 +193,7 @@ export default function QuickCaptureModal({
             onClick={() => setShowMore((v) => !v)}
             className="text-xs text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
           >
-            {showMore ? 'Weniger Optionen' : '+ Liste / Energie / Datum'}
+            {showMore ? 'Weniger' : '+ Optionen'}
           </button>
           <button
             type="submit"

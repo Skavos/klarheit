@@ -44,6 +44,7 @@ export default function App() {
 
   const [view, setView] = useState('today');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
   const [eventModalDate, setEventModalDate] = useState('');
@@ -73,8 +74,10 @@ export default function App() {
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         if (selectedTaskId) setSelectedTaskId(null);
-        else if (captureOpen) setCaptureOpen(false);
-        else if (eventModalOpen) setEventModalOpen(false);
+        else if (eventModalOpen) {
+          setEventModalOpen(false);
+          setSelectedEvent(null);
+        } else if (captureOpen) setCaptureOpen(false);
         else if (reviewOpen) setReviewOpen(false);
         else if (syncOpen) setSyncOpen(false);
         else if (focusNudgeTask) setFocusNudgeTask(null);
@@ -96,6 +99,7 @@ export default function App() {
         setCaptureOpen(true);
       } else if (e.key === 'e') {
         e.preventDefault();
+        setSelectedEvent(null);
         setEventModalDate(toISODate());
         setEventModalOpen(true);
       } else if (e.key === 'r' && syncStatus.connected && !syncStatus.offline) {
@@ -306,8 +310,23 @@ export default function App() {
   };
 
   const handleOpenEventModal = (dateIso = today) => {
+    setSelectedEvent(null);
     setEventModalDate(dateIso);
     setEventModalOpen(true);
+  };
+
+  const handleSelectEvent = (ev) => {
+    setSelectedEvent(ev);
+    setEventModalOpen(true);
+  };
+
+  const handleUpdateEvent = (id, patch) => {
+    const res = store.updateEvent(id, patch);
+    if (res) {
+      showToast('Termin aktualisiert', {
+        undoAction: () => store.restoreEvent(res.previous)
+      });
+    }
   };
 
   const pageTitle = {
@@ -620,7 +639,7 @@ export default function App() {
               onToggleCalendarVisibility={handleToggleCalendarVisibility}
               onOpenSyncSettings={() => setSyncOpen(true)}
               onOpenEventModal={handleOpenEventModal}
-              onDeleteEvent={handleDeleteEvent}
+              onSelectEvent={handleSelectEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onConfirmStaleFocus={handleConfirmStaleFocus}
@@ -629,7 +648,6 @@ export default function App() {
               onSelectTask={(t) => setSelectedTaskId(t.id)}
               onDeferTask={handleDeferTask}
               onUpdateTask={store.updateTask}
-              onDeleteTask={handleDeleteTask}
             />
           )}
 
@@ -639,7 +657,7 @@ export default function App() {
               onAddTask={store.addTask}
               onUpdateTask={store.updateTask}
               onToggleDone={handleToggleDone}
-              onDeleteTask={handleDeleteTask}
+              onSelectTask={(t) => setSelectedTaskId(t.id)}
             />
           )}
 
@@ -651,7 +669,6 @@ export default function App() {
               onSelectTask={(t) => setSelectedTaskId(t.id)}
               onUpdateTask={store.updateTask}
               onDeferTask={handleDeferTask}
-              onDeleteTask={handleDeleteTask}
               onSpawnNextAction={handleSpawnNextAction}
             />
           )}
@@ -757,11 +774,17 @@ export default function App() {
 
       <EventModal
         open={eventModalOpen}
-        onClose={() => setEventModalOpen(false)}
+        event={selectedEvent}
+        onClose={() => {
+          setEventModalOpen(false);
+          setSelectedEvent(null);
+        }}
         onAddEvent={(ev) => {
           store.addEvent(ev);
           showToast('Termin gespeichert');
         }}
+        onUpdateEvent={handleUpdateEvent}
+        onDeleteEvent={handleDeleteEvent}
         calendars={data.settings.nextcloud?.calendars || []}
         defaultDate={eventModalDate}
         nextcloudConnected={syncStatus.connected}
@@ -775,7 +798,7 @@ export default function App() {
         lastReviewAt={data.settings.lastReviewAt}
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
-        onDeleteTask={handleDeleteTask}
+        onSelectTask={(t) => setSelectedTaskId(t.id)}
         onFinishReview={() => store.updateSettings({ lastReviewAt: toISODate() })}
       />
 

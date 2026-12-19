@@ -18,7 +18,6 @@ export default function ListsView({
   onSelectTask,
   onUpdateTask,
   onDeferTask,
-  onDeleteTask,
   onSpawnNextAction
 }) {
   const [tab, setTab] = useState('next');
@@ -182,7 +181,6 @@ export default function ListsView({
                   onSelect={onSelectTask}
                   onDeferTask={onDeferTask}
                   onUpdateTask={onUpdateTask}
-                  onDeleteTask={onDeleteTask}
                   onSpawnNextAction={tab === 'projects' ? onSpawnNextAction : undefined}
                   showStartDate={tab === 'planned'}
                   staleAction={

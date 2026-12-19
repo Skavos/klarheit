@@ -14,7 +14,6 @@ export default function TaskRow({
   onSelect,
   onDeferTask,
   onUpdateTask,
-  onDeleteTask,
   onSpawnNextAction,
   showStartDate = false,
   staleAction = null
@@ -207,7 +206,7 @@ export default function TaskRow({
       {isChronicDefer && (
         <div className="mt-2.5 ml-8 p-2.5 rounded bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-2">
           <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-            Bereits <strong className="text-ink dark:text-chalk">{task.deferCount}× verschoben</strong> — zu groß, nicht wichtig oder streichen?
+            Bereits <strong className="text-ink dark:text-chalk">{task.deferCount}× verschoben</strong> — zu groß oder nicht mehr relevant?
           </p>
           {!breakingDown ? (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -232,15 +231,13 @@ export default function TaskRow({
                   Irgendwann
                 </button>
               )}
-              {onDeleteTask && (
-                <button
-                  type="button"
-                  onClick={() => onDeleteTask(task)}
-                  className="px-2 py-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-                >
-                  Streichen
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => onSelect(task)}
+                className="px-2 py-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+              >
+                Öffnen
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSaveSmallerStep} className="flex gap-1.5">

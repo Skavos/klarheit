@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { SlidersHorizontal, Cloud, Check, X, Plus, Trash2 } from 'lucide-react';
+import { SlidersHorizontal, Cloud, Check, X, Plus } from 'lucide-react';
 import TaskRow from './TaskRow';
 import {
   toISODate,
@@ -20,7 +20,7 @@ export default function TodayView({
   onToggleCalendarVisibility,
   onOpenSyncSettings,
   onOpenEventModal,
-  onDeleteEvent,
+  onSelectEvent,
   onToggleDone,
   onToggleFocus,
   onConfirmStaleFocus,
@@ -28,8 +28,7 @@ export default function TodayView({
   onReleaseAllStaleFocus,
   onSelectTask,
   onDeferTask,
-  onUpdateTask,
-  onDeleteTask
+  onUpdateTask
 }) {
   const [range, setRange] = useState('today'); // today | tomorrow | week
   const [showCalFilters, setShowCalFilters] = useState(false);
@@ -78,9 +77,35 @@ export default function TodayView({
     [tasks, today]
   );
 
+  const allFocusToday = useMemo(
+    () => tasks.filter((t) => isActiveFocusToday(t, today)),
+    [tasks, today]
+  );
+
   const focusTasks = useMemo(
-    () => tasks.filter((t) => isActiveFocusToday(t, today)).filter(matchesContext),
-    [tasks, today, contextFilter]
+    () => allFocusToday.filter(matchesContext),
+    [allFocusToday, contextFilter]
+  );
+
+  const doneFocusTodayCount = useMemo(
+    () =>
+      tasks.filter(
+        (t) => t.status === 'done' && t.completedAt === today && t.focusDate === today
+      ).length,
+    [tasks, today]
+  );
+
+  const tomorrowTasks = useMemo(
+    () =>
+      tasks
+        .filter(
+          (t) =>
+            t.status !== 'done' &&
+            t.status !== 'projects' &&
+            (t.startDate === tomorrow || t.dueDate === tomorrow)
+        )
+        .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+    [tasks, tomorrow]
   );
 
   const projectMap = useMemo(
@@ -284,9 +309,11 @@ export default function TodayView({
                 .filter(Boolean)
                 .join(' · ');
               return (
-                <div
+                <button
                   key={ev.id}
-                  className="group flex items-baseline justify-between gap-3 py-2.5 text-sm"
+                  type="button"
+                  onClick={() => onSelectEvent && onSelectEvent(ev)}
+                  className="w-full text-left flex items-baseline justify-between gap-3 py-2.5 text-sm hover:opacity-80 transition-opacity"
                 >
                   <div className="flex items-baseline gap-3 min-w-0">
                     <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
@@ -310,18 +337,7 @@ export default function TodayView({
                       )}
                     </div>
                   </div>
-                  {ev.deletable && onDeleteEvent && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteEvent(ev)}
-                      title="Einzeltermin löschen"
-                      aria-label="Einzeltermin löschen"
-                      className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark shrink-0 opacity-60 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
-                    </button>
-                  )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -336,6 +352,30 @@ export default function TodayView({
             <Cloud className="h-3.5 w-3.5" strokeWidth={1.6} />
             Beispieldaten aktiv — Nextcloud-Kalender & Aufgaben verbinden
           </button>
+        )}
+
+        {/* Morgen-Aufgaben-Vorschau (erscheint ruhig direkt beim Klick auf „Morgen“) */}
+        {range === 'tomorrow' && tomorrowTasks.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-paper-border dark:border-obsidian-border">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-muted dark:text-chalk-muted mb-1">
+              Morgen anstehend · {tomorrowTasks.length}
+            </p>
+            <div className="divide-y divide-paper-border dark:divide-obsidian-border">
+              {tomorrowTasks.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onSelectTask(t)}
+                  className="w-full py-2 flex items-baseline justify-between gap-3 text-left text-sm hover:opacity-80"
+                >
+                  <span className="text-ink dark:text-chalk truncate">{t.title}</span>
+                  <span className="text-xs text-ink-muted dark:text-chalk-muted shrink-0">
+                    {t.dueDate === tomorrow ? 'Fällig' : 'Wiedervorlage'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       </section>
 
@@ -386,7 +426,9 @@ export default function TodayView({
             )}
           </div>
           <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
-            {focusTasks.length} / 3
+            {doneFocusTodayCount > 0
+              ? `${doneFocusTodayCount} / ${doneFocusTodayCount + allFocusToday.length} erledigt`
+              : `${allFocusToday.length} / 3`}
           </span>
         </div>
 
@@ -395,7 +437,7 @@ export default function TodayView({
             <p className="py-5 text-sm text-ink-muted dark:text-chalk-muted">
               {contextFilter
                 ? 'Keine Fokus-Aufgabe mit diesem Filter.'
-                : doneTodayTasks.length > 0
+                : doneFocusTodayCount > 0 || doneTodayTasks.length > 0
                   ? 'Tagesfokus geschafft. Kopf frei.'
                   : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
             </p>
@@ -410,7 +452,6 @@ export default function TodayView({
                 onSelect={onSelectTask}
                 onDeferTask={onDeferTask}
                 onUpdateTask={onUpdateTask}
-                onDeleteTask={onDeleteTask}
               />
             ))
           )}
@@ -465,7 +506,6 @@ export default function TodayView({
                 onSelect={onSelectTask}
                 onDeferTask={onDeferTask}
                 onUpdateTask={onUpdateTask}
-                onDeleteTask={onDeleteTask}
               />
             ))}
           </div>

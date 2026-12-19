@@ -54,7 +54,12 @@ function normalizeTask(t) {
     dueDate: t.dueDate || '',
     startDate: t.startDate || '',
     isFocus: Boolean(t.isFocus) && status !== 'done',
-    focusDate: t.isFocus ? t.focusDate || t.updatedAt || today : '',
+    focusDate:
+      status === 'done'
+        ? t.focusDate || ''
+        : t.isFocus
+          ? t.focusDate || t.updatedAt || today
+          : '',
     contexts: normalizeContexts(t.contexts),
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
@@ -289,7 +294,13 @@ export function useLocalStore() {
               ...prev,
               events: prev.events.map((e) =>
                 e.id === opToRun.event.id
-                  ? { ...e, href: result.href, calendarHref: result.calendarHref, deletable: true }
+                  ? {
+                      ...e,
+                      href: result.href,
+                      calendarHref: result.calendarHref,
+                      rawIcs: result.rawIcs || e.rawIcs,
+                      deletable: true
+                    }
                   : e
               )
             }));
@@ -493,9 +504,14 @@ export function useLocalStore() {
             ? patch.isFocus
             : existing.isFocus;
 
-      const nextFocusDate = nextIsFocus
-        ? patch.focusDate || (patch.isFocus === true ? today : existing.focusDate || today)
-        : '';
+      const nextFocusDate =
+        nextStatus === 'done'
+          ? existing.isFocus
+            ? today
+            : existing.focusDate || ''
+          : nextIsFocus
+            ? patch.focusDate || (patch.isFocus === true ? today : existing.focusDate || today)
+            : '';
 
       const nextCompletedAt =
         nextStatus === 'done'
@@ -637,9 +653,11 @@ export function useLocalStore() {
         id: uid,
         uid,
         href: '',
+        rawIcs: '',
         isRecurring: false,
         deletable: true,
         title: (partial.title || '').trim() || 'Neuer Termin',
+        description: (partial.description || '').trim(),
         date: partial.date || toISODate(),
         startTime: partial.allDay ? '' : partial.startTime || '10:00',
         endTime: partial.allDay ? '' : partial.endTime || '11:00',
@@ -662,6 +680,42 @@ export function useLocalStore() {
       }
 
       return newEvent;
+    },
+    [enqueueAndPush]
+  );
+
+  const updateEvent = useCallback(
+    (id, patch) => {
+      const existing = dataRef.current.events.find((e) => e.id === id);
+      if (!existing || existing.isRecurring) return null;
+
+      const updated = {
+        ...existing,
+        ...patch,
+        title: (patch.title !== undefined ? patch.title : existing.title).trim() || '(Ohne Titel)',
+        description:
+          patch.description !== undefined ? patch.description.trim() : existing.description || '',
+        location: patch.location !== undefined ? patch.location.trim() : existing.location || '',
+        startTime: (patch.allDay ?? existing.allDay) ? '' : patch.startTime ?? existing.startTime,
+        endTime: (patch.allDay ?? existing.allDay) ? '' : patch.endTime ?? existing.endTime
+      };
+
+      setData((prev) => ({
+        ...prev,
+        events: prev.events.map((e) => (e.id === id ? updated : e))
+      }));
+
+      const nc = dataRef.current.settings.nextcloud;
+      if (nc?.enabled && updated.calendarHref) {
+        enqueueAndPush({
+          type: 'putEvent',
+          eventId: updated.id,
+          event: updated,
+          calendarHref: updated.calendarHref
+        });
+      }
+
+      return { previous: existing, updated };
     },
     [enqueueAndPush]
   );
@@ -829,6 +883,7 @@ export function useLocalStore() {
     deleteTask,
     restoreTask,
     addEvent,
+    updateEvent,
     deleteEvent,
     restoreEvent,
     updateSettings,

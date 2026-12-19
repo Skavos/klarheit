@@ -67,17 +67,26 @@ export async function davRequest(config, path, { method = 'GET', depth, contentT
   if (depth !== undefined) headers.Depth = String(depth);
   if (contentType) headers['Content-Type'] = contentType;
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers,
-      body: body ?? undefined
+      body: body ?? undefined,
+      signal: controller?.signal
     });
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error('Zeitüberschreitung beim Sync (15 s). Verbindung wird beim nächsten Mal erneut versucht.');
+    }
     throw new Error(
       'Proxy nicht erreichbar (Offline, falsche Worker-URL oder CORS-Origin im Worker prüfen).'
     );
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
   }
 
   if (res.status === 401) {
@@ -418,6 +427,7 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
     for (const lines of vevents) {
       let uid = '';
       let summary = '';
+      let description = '';
       let location = '';
       let dtstart = null;
       let dtend = null;
@@ -431,6 +441,7 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
         if (!prop) continue;
         if (prop.name === 'UID') uid = prop.value.trim();
         else if (prop.name === 'SUMMARY') summary = unescapeIcsText(prop.value);
+        else if (prop.name === 'DESCRIPTION') description = unescapeIcsText(prop.value);
         else if (prop.name === 'LOCATION') location = unescapeIcsText(prop.value);
         else if (prop.name === 'DTSTART') dtstart = parseIcsDateTime(prop.value, prop.params);
         else if (prop.name === 'DTEND') dtend = parseIcsDateTime(prop.value, prop.params);
@@ -458,6 +469,7 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
               isRecurring,
               deletable,
               title: summary || '(Ohne Titel)',
+              description,
               date: cur,
               startTime: '',
               endTime: '',
@@ -465,7 +477,8 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
               location,
               calendarHref: calendar.href,
               calendarName: calendar.name,
-              calendarColor: calendar.color
+              calendarColor: calendar.color,
+              rawIcs: !isRecurring ? icsData : ''
             });
           }
           cur = addDays(cur, 1);
@@ -485,6 +498,7 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
             isRecurring,
             deletable,
             title: summary || '(Ohne Titel)',
+            description,
             date: dtstart.date,
             startTime: dtstart.time,
             endTime,
@@ -492,7 +506,8 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
             location,
             calendarHref: calendar.href,
             calendarName: calendar.name,
-            calendarColor: calendar.color
+            calendarColor: calendar.color,
+            rawIcs: !isRecurring ? icsData : ''
           });
         }
       }
@@ -631,7 +646,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     dueDate,
     startDate,
     isFocus: isCompleted ? false : isFocus,
-    focusDate: isFocus ? focusDate || updatedAt || today : '',
+    focusDate: isCompleted ? focusDate : isFocus ? focusDate || updatedAt || today : '',
     contexts,
     otherCategories,
     waitingFor,
@@ -744,7 +759,7 @@ function buildManagedLines(task) {
     lines.push(`CATEGORIES:${allCategories.map(escapeIcsText).join(',')}`);
   }
 
-  if (task.isFocus && task.focusDate && task.status !== 'done') {
+  if (task.focusDate && (task.isFocus || task.status === 'done')) {
     lines.push(`X-KLARHEIT-FOCUS-DATE:${task.focusDate}`);
   }
   if (task.projectId && task.projectId.trim()) {
@@ -895,17 +910,21 @@ export function getDefaultWritableCalendar(calendars = []) {
   );
 }
 
-export function serializeEventToVeventIcs(ev) {
-  const uid = ev.uid || ev.id;
+const MANAGED_VEVENT_PROPS = new Set([
+  'SUMMARY',
+  'DESCRIPTION',
+  'LOCATION',
+  'DTSTART',
+  'DTEND',
+  'DURATION',
+  'LAST-MODIFIED',
+  'DTSTAMP'
+]);
+
+function buildManagedVeventLines(ev) {
   const nowStamp = toCalDavUtcStamp(new Date());
   const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Klarheit//GTD Cockpit PWA//DE',
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
     `DTSTAMP:${nowStamp}`,
-    `CREATED:${nowStamp}`,
     `LAST-MODIFIED:${nowStamp}`,
     `SUMMARY:${escapeIcsText(ev.title || '(Ohne Titel)')}`
   ];
@@ -935,8 +954,79 @@ export function serializeEventToVeventIcs(ev) {
   if (ev.location && ev.location.trim()) {
     lines.push(`LOCATION:${escapeIcsText(ev.location.trim())}`);
   }
+  if (ev.description && ev.description.trim()) {
+    lines.push(`DESCRIPTION:${escapeIcsText(ev.description.trim())}`);
+  }
 
-  lines.push('END:VEVENT', 'END:VCALENDAR');
+  return lines;
+}
+
+export function serializeEventToVeventIcs(ev) {
+  const uid = ev.uid || ev.id;
+  const managed = buildManagedVeventLines(ev);
+
+  if (ev.rawIcs) {
+    const rawLines = unfoldIcsLines(ev.rawIcs);
+    const out = [];
+    let inVevent = false;
+    let subDepth = 0;
+    let inserted = false;
+
+    for (const line of rawLines) {
+      const upper = line.toUpperCase();
+      if (upper === 'BEGIN:VEVENT') {
+        inVevent = true;
+        subDepth = 0;
+        out.push(line);
+        continue;
+      }
+      if (upper === 'END:VEVENT' && inVevent) {
+        if (!inserted) {
+          out.push(...managed);
+          inserted = true;
+        }
+        inVevent = false;
+        out.push(line);
+        continue;
+      }
+      if (inVevent) {
+        if (upper.startsWith('BEGIN:')) {
+          if (!inserted) {
+            out.push(...managed);
+            inserted = true;
+          }
+          subDepth++;
+          out.push(line);
+          continue;
+        }
+        if (upper.startsWith('END:')) {
+          subDepth = Math.max(0, subDepth - 1);
+          out.push(line);
+          continue;
+        }
+        if (subDepth === 0) {
+          const prop = parsePropLine(line);
+          if (prop && MANAGED_VEVENT_PROPS.has(prop.name)) continue;
+        }
+      }
+      out.push(line);
+    }
+
+    if (inserted) return `${out.join('\r\n')}\r\n`;
+  }
+
+  const createdStamp = toCalDavUtcStamp(new Date());
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Klarheit//GTD Cockpit PWA//DE',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `CREATED:${createdStamp}`,
+    ...managed,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ];
   return `${lines.join('\r\n')}\r\n`;
 }
 
@@ -952,7 +1042,7 @@ export async function putEventToNextcloud(config, ev, calendarHref) {
     body: icsBody
   });
 
-  return { href: targetHref, calendarHref: calBase };
+  return { href: targetHref, calendarHref: calBase, rawIcs: icsBody };
 }
 
 export async function deleteEventFromNextcloud(config, href) {

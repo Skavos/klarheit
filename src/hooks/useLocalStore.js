@@ -23,6 +23,17 @@ function generateUid() {
   return `kl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+function normalizeContexts(list) {
+  if (!Array.isArray(list)) return [];
+  const map = { '@15m': '@leicht', '@low': '@leicht', '@deep': '@deep', '@leicht': '@leicht', '@unterwegs': '@unterwegs' };
+  const out = [];
+  for (const c of list) {
+    const mapped = map[String(c || '').toLowerCase()];
+    if (mapped && !out.includes(mapped)) out.push(mapped);
+  }
+  return out;
+}
+
 function normalizeTask(t) {
   const today = toISODate();
   const status = t.status || 'inbox';
@@ -41,7 +52,7 @@ function normalizeTask(t) {
     startDate: t.startDate || '',
     isFocus: Boolean(t.isFocus) && status !== 'done',
     focusDate: t.isFocus ? t.focusDate || t.updatedAt || today : '',
-    contexts: Array.isArray(t.contexts) ? t.contexts : [],
+    contexts: normalizeContexts(t.contexts),
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
     projectId: t.projectId || '',
@@ -157,6 +168,7 @@ export function useLocalStore() {
   const dataRef = useRef(data);
   const queueRef = useRef(queue);
   const syncingRef = useRef(false);
+  const syncChainRef = useRef(Promise.resolve());
 
   useEffect(() => {
     dataRef.current = data;
@@ -208,15 +220,39 @@ export function useLocalStore() {
       const opWithId = { ...op, taskId: op.taskId || op.task?.id || '', opId: generateUid() };
       setQueue((prev) => coalesceQueue(prev, opWithId));
 
-      (async () => {
+      // Serialize network writes so rapid edits/moves never race with each other or syncNow()
+      syncChainRef.current = syncChainRef.current.then(async () => {
+        const activeOp = queueRef.current.find((item) => item.opId === opWithId.opId);
+        if (!activeOp) return; // Already flushed or superseded by coalescing
+
+        const latestNc = dataRef.current.settings.nextcloud;
+        if (!latestNc?.enabled) return;
+
+        // Refresh href/rawIcs from latest task state in case an earlier create just completed
+        let opToRun = activeOp;
+        if (activeOp.taskId && activeOp.type !== 'delete') {
+          const latestTask = dataRef.current.tasks.find((t) => t.id === activeOp.taskId);
+          if (latestTask && latestTask.href && !activeOp.task?.href) {
+            opToRun = {
+              ...activeOp,
+              task: { ...activeOp.task, href: latestTask.href, etag: latestTask.etag, rawIcs: latestTask.rawIcs }
+            };
+          }
+        } else if (activeOp.taskId && activeOp.type === 'delete' && !activeOp.href) {
+          const latestTask = dataRef.current.tasks.find((t) => t.id === activeOp.taskId);
+          if (latestTask?.href) {
+            opToRun = { ...activeOp, href: latestTask.href };
+          }
+        }
+
         try {
-          const result = await executeOpOnNextcloud(nc, opWithId);
+          const result = await executeOpOnNextcloud(latestNc, opToRun);
           setQueue((prev) => prev.filter((item) => item.opId !== opWithId.opId));
-          if (result && opWithId.task?.id) {
+          if (result && opToRun.task?.id) {
             setData((prev) => ({
               ...prev,
               tasks: prev.tasks.map((t) =>
-                t.id === opWithId.task.id
+                t.id === opToRun.task.id
                   ? {
                       ...t,
                       href: result.href,
@@ -236,7 +272,7 @@ export function useLocalStore() {
             error: err?.message || 'Änderung zwischengespeichert (Offline).'
           }));
         }
-      })();
+      });
     },
     [executeOpOnNextcloud]
   );
@@ -248,6 +284,13 @@ export function useLocalStore() {
 
       syncingRef.current = true;
       setSyncStatus({ syncing: true, error: '' });
+
+      // Wait for any in-flight optimistic write to finish before flushing & pulling
+      try {
+        await syncChainRef.current;
+      } catch {
+        // Ignore previous chain errors; pending queue will retry below
+      }
 
       try {
         // 1. Flush pending offline operations first

@@ -316,8 +316,8 @@ export default function TodayView({
         )}
       </section>
 
-      {/* Kontext-/Energie-Filter (nur sichtbar wenn heute relevante Tags existieren) */}
-      {availableContextsToday.length > 0 && (
+      {/* Kontext-/Energie-Filter (erst sinnvoll ab >= 2 verschiedenen Modi auf Heute) */}
+      {availableContextsToday.length >= 2 && (
         <div className="flex items-center gap-1.5 overflow-x-auto -mt-3">
           <button
             type="button"
@@ -372,7 +372,9 @@ export default function TodayView({
             <p className="py-5 text-sm text-ink-muted dark:text-chalk-muted">
               {contextFilter
                 ? 'Keine Fokus-Aufgabe mit diesem Filter.'
-                : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
+                : doneTodayTasks.length > 0
+                  ? 'Tagesfokus geschafft. Kopf frei.'
+                  : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
             </p>
           ) : (
             focusTasks.map((task) => (

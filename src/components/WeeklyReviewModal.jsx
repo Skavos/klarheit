@@ -276,7 +276,7 @@ export default function WeeklyReviewModal({
           {step === 2 && (
             <>
               <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Vorhandene nächste & geplante Schritte werden automatisch angezeigt. Konzentriere dich nur auf Projekte ohne nächsten Schritt.
+                Nur Projekte ohne nächsten Schritt brauchen Aufmerksamkeit.
               </p>
               {projects.length === 0 ? (
                 <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
@@ -337,11 +337,11 @@ export default function WeeklyReviewModal({
                                       onClick={() =>
                                         onUpdateTask(st.id, { projectId: p.id })
                                       }
-                                      title="Fest mit diesem Projekt verknüpfen (in Nextcloud speichern)"
-                                      className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk shrink-0"
+                                      title="Fest mit diesem Projekt verknüpfen"
+                                      aria-label="Fest mit diesem Projekt verknüpfen"
+                                      className="p-0.5 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk shrink-0"
                                     >
-                                      <Link2 className="h-3 w-3" strokeWidth={1.7} />
-                                      Verknüpfen
+                                      <Link2 className="h-3.5 w-3.5" strokeWidth={1.7} />
                                     </button>
                                   )}
                                 </div>

@@ -1,16 +1,20 @@
 import { toISODate, addDays, toCalDavUtcStamp } from './dates.js';
 
 export const CONTEXT_TAGS = [
-  { id: '@15m', label: '15 Min', hint: 'Schneller Einstieg' },
-  { id: '@low', label: 'Wenig Energie', hint: 'Auch müde machbar' },
-  { id: '@deep', label: 'Deep Work', hint: 'Konzentriert am Stück' },
-  { id: '@pc', label: 'PC', hint: 'Am Schreibtisch' },
-  { id: '@unterwegs', label: 'Unterwegs', hint: 'Erledigung mobil' }
+  { id: '@deep', label: 'Deep', hint: 'Konzentriert am Stück' },
+  { id: '@leicht', label: 'Leicht', hint: 'Wenig Energie oder kurz' },
+  { id: '@unterwegs', label: 'Unterwegs', hint: 'Außer Haus erledigen' }
 ];
 
 export const FOCUS_CATEGORY = 'Fokus';
 
-const CONTEXT_IDS = new Set(CONTEXT_TAGS.map((t) => t.id.toLowerCase()));
+const LEGACY_CONTEXT_MAP = {
+  '@15m': '@leicht',
+  '@low': '@leicht',
+  '@deep': '@deep',
+  '@leicht': '@leicht',
+  '@unterwegs': '@unterwegs'
+};
 
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
@@ -580,10 +584,11 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   const otherCategories = [];
 
   for (const cat of rawCategories) {
-    if (cat.toLowerCase() === FOCUS_CATEGORY.toLowerCase()) continue;
-    if (CONTEXT_IDS.has(cat.toLowerCase())) {
-      const canonical = CONTEXT_TAGS.find((t) => t.id.toLowerCase() === cat.toLowerCase())?.id || cat;
-      if (!contexts.includes(canonical)) contexts.push(canonical);
+    const lower = cat.toLowerCase();
+    if (lower === FOCUS_CATEGORY.toLowerCase() || lower === '@pc') continue;
+    const mapped = LEGACY_CONTEXT_MAP[lower];
+    if (mapped) {
+      if (!contexts.includes(mapped)) contexts.push(mapped);
     } else if (!otherCategories.includes(cat)) {
       otherCategories.push(cat);
     }

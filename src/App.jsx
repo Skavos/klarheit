@@ -1,47 +1,115 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   Sun,
   Moon,
   Inbox,
   ListTodo,
-  FileText,
   CalendarDays,
   Plus,
-  HardDriveDownload,
-  RefreshCw
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  CheckCircle2,
+  RotateCcw
 } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
-import { formatHeaderDate, toISODate, addDays, isDeferred } from './utils/dates';
+import {
+  formatHeaderDate,
+  formatRelativeTime,
+  toISODate,
+  daysBetween,
+  isActiveFocusToday
+} from './utils/dates';
 import TodayView from './components/TodayView';
 import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
-import NotesView from './components/NotesView';
 import TaskDrawer from './components/TaskDrawer';
-import EventModal from './components/EventModal';
 import QuickCaptureModal from './components/QuickCaptureModal';
 import WeeklyReviewModal from './components/WeeklyReviewModal';
-import BackupModal from './components/BackupModal';
+import SyncSettingsModal from './components/SyncSettingsModal';
 
 const NAV_ITEMS = [
   { id: 'today', label: 'Heute', icon: CalendarDays },
   { id: 'inbox', label: 'Inbox', icon: Inbox },
-  { id: 'lists', label: 'Listen', icon: ListTodo },
-  { id: 'notes', label: 'Notizen', icon: FileText }
+  { id: 'lists', label: 'Listen', icon: ListTodo }
 ];
 
 export default function App() {
   const store = useLocalStore();
-  const { data } = store;
+  const { data, syncStatus } = store;
 
   const [view, setView] = useState('today');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
-  const [eventModalOpen, setEventModalOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [capturePreset, setCapturePreset] = useState(null);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [backupOpen, setBackupOpen] = useState(false);
+  const [syncOpen, setSyncOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const today = toISODate();
+
+  const showToast = useCallback((message, { undoAction = null, secondaryAction = null } = {}) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, undoAction, secondaryAction });
+    toastTimerRef.current = setTimeout(() => setToast(null), 5500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // Desktop-Shortcuts: Esc schließt Modals, n = Erfassen, r = Sync, 1/2/3 = Tabs
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (selectedTaskId) setSelectedTaskId(null);
+        else if (captureOpen) setCaptureOpen(false);
+        else if (reviewOpen) setReviewOpen(false);
+        else if (syncOpen) setSyncOpen(false);
+        else if (focusNudgeTask) setFocusNudgeTask(null);
+        return;
+      }
+
+      const tag = document.activeElement?.tagName;
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        document.activeElement?.isContentEditable;
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (selectedTaskId || captureOpen || reviewOpen || syncOpen) return;
+
+      if (e.key === 'n') {
+        e.preventDefault();
+        setCapturePreset(null);
+        setCaptureOpen(true);
+      } else if (e.key === 'r' && syncStatus.connected) {
+        e.preventDefault();
+        store.syncNow();
+      } else if (e.key === '1') {
+        setView('today');
+      } else if (e.key === '2') {
+        setView('inbox');
+      } else if (e.key === '3') {
+        setView('lists');
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    selectedTaskId,
+    captureOpen,
+    reviewOpen,
+    syncOpen,
+    focusNudgeTask,
+    syncStatus.connected,
+    store
+  ]);
 
   const inboxCount = useMemo(
     () => data.tasks.filter((t) => t.status === 'inbox').length,
@@ -49,10 +117,7 @@ export default function App() {
   );
 
   const activeFocusTasks = useMemo(
-    () =>
-      data.tasks.filter(
-        (t) => t.isFocus && t.status !== 'done' && !isDeferred(t, today)
-      ),
+    () => data.tasks.filter((t) => isActiveFocusToday(t, today)),
     [data.tasks, today]
   );
 
@@ -61,16 +126,64 @@ export default function App() {
     [data.tasks, selectedTaskId]
   );
 
+  const reviewOverdue = useMemo(() => {
+    if (!data.settings.lastReviewAt) return false;
+    return daysBetween(data.settings.lastReviewAt, today) >= 7;
+  }, [data.settings.lastReviewAt, today]);
+
+  const openQuickCapture = (preset = null) => {
+    setCapturePreset(preset);
+    setCaptureOpen(true);
+  };
+
   const handleToggleDone = (task) => {
-    const nextStatus = task.status === 'done' ? 'next' : 'done';
-    store.updateTask(task.id, {
+    const wasDone = task.status === 'done';
+    const nextStatus = wasDone ? task.originList || 'next' : 'done';
+    const res = store.updateTask(task.id, {
       status: nextStatus,
-      isFocus: nextStatus === 'done' ? false : task.isFocus
+      isFocus: wasDone ? task.isFocus : false
+    });
+    if (!res) return;
+
+    if (!wasDone) {
+      const isProject = task.status === 'projects';
+      showToast(isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt', {
+        undoAction: () => store.restoreTask(res.previous),
+        secondaryAction: !isProject
+          ? {
+              label: '+ Nächster Schritt',
+              onClick: () =>
+                openQuickCapture({
+                  heading: 'Anschluss-Schritt erfassen',
+                  status: 'next'
+                })
+            }
+          : null
+      });
+    }
+  };
+
+  const handleDeleteTask = (task) => {
+    const deleted = store.deleteTask(task.id);
+    if (!deleted) return;
+    showToast('Gelöscht', {
+      undoAction: () => store.restoreTask(deleted)
+    });
+  };
+
+  const handleDeferTask = (task, newDueDate) => {
+    const res = store.updateTask(task.id, {
+      dueDate: newDueDate,
+      deferCount: (task.deferCount || 0) + 1
+    });
+    if (!res) return;
+    showToast('Neu terminiert', {
+      undoAction: () => store.restoreTask(res.previous)
     });
   };
 
   const handleToggleFocus = (task) => {
-    if (task.isFocus) {
+    if (task.isFocus && (!task.focusDate || task.focusDate >= today)) {
       store.updateTask(task.id, { isFocus: false });
       return;
     }
@@ -80,47 +193,90 @@ export default function App() {
     }
     store.updateTask(task.id, {
       isFocus: true,
+      focusDate: today,
       status: task.status === 'inbox' ? 'next' : task.status
     });
   };
 
-  const handleDeferTomorrow = (task) => {
-    store.updateTask(task.id, { dueDate: addDays(today, 1) });
+  const handleConfirmStaleFocus = (task) => {
+    if (activeFocusTasks.length >= 3) {
+      setFocusNudgeTask(task);
+      return;
+    }
+    store.updateTask(task.id, { isFocus: true, focusDate: today });
   };
 
-  const handleToggleCategory = (cat) => {
-    const current = data.settings.hiddenCategories || [];
-    const next = current.includes(cat)
-      ? current.filter((c) => c !== cat)
-      : [...current, cat];
-    store.updateSettings({ hiddenCategories: next });
+  const handleReleaseStaleFocus = (task) => {
+    const res = store.updateTask(task.id, { isFocus: false, focusDate: '' });
+    if (res) {
+      showToast('Zurück in „Nächste“', {
+        undoAction: () => store.restoreTask(res.previous)
+      });
+    }
   };
 
-  const handleConvertToNote = (task) => {
-    store.addNote({
-      title: task.title,
-      body: task.details || '',
-      bucketId: task.bucketId || ''
+  const handleReleaseAllStaleFocus = (staleList) => {
+    for (const t of staleList) {
+      store.updateTask(t.id, { isFocus: false, focusDate: '' });
+    }
+    showToast('Fokus für heute freigeräumt');
+  };
+
+  const handleToggleCalendarVisibility = (calHref) => {
+    const cur = data.settings.nextcloud?.hiddenCalendars || [];
+    const next = cur.includes(calHref)
+      ? cur.filter((h) => h !== calHref)
+      : [...cur, calHref];
+    store.updateNextcloudSettings({ hiddenCalendars: next });
+  };
+
+  const handleSpawnNextAction = (projectTask) => {
+    openQuickCapture({
+      heading: `Nächster Schritt · ${projectTask.title}`,
+      status: 'next',
+      title: `${projectTask.title}: `
     });
-    store.deleteTask(task.id);
-    setView('notes');
   };
 
   const pageTitle = {
     today: 'Heute',
     inbox: 'Inbox',
-    lists: 'Listen',
-    notes: 'Notizen'
+    lists: 'Listen'
   }[view];
+
+  const syncLabel = !syncStatus.connected
+    ? 'Lokal'
+    : syncStatus.syncing
+      ? 'Synct …'
+      : syncStatus.pendingCount > 0
+        ? `${syncStatus.pendingCount} offen`
+        : data.settings.nextcloud?.lastSyncAt
+          ? formatRelativeTime(data.settings.nextcloud.lastSyncAt)
+          : 'Verbunden';
 
   return (
     <div className="min-h-screen bg-paper text-ink dark:bg-obsidian dark:text-chalk flex flex-col sm:flex-row">
       {/* Desktop: ruhige schmale Seitenleiste */}
       <aside className="hidden sm:flex sm:w-56 sm:flex-col sm:justify-between border-r border-paper-border dark:border-obsidian-border p-5 shrink-0">
         <div className="space-y-8">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent dark:bg-accent-dark" />
-            <span className="text-sm font-semibold tracking-tight">Klarheit</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-accent dark:bg-accent-dark" />
+              <span className="text-sm font-semibold tracking-tight">Klarheit</span>
+            </div>
+            {syncStatus.connected && (
+              <button
+                type="button"
+                onClick={() => store.syncNow()}
+                title={`Jetzt mit Nextcloud synchronisieren (${syncLabel})`}
+                className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${syncStatus.syncing ? 'animate-spin text-accent dark:text-accent-dark' : ''}`}
+                  strokeWidth={1.6}
+                />
+              </button>
+            )}
           </div>
 
           <nav className="space-y-1">
@@ -153,7 +309,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setCaptureOpen(true)}
+            onClick={() => openQuickCapture(null)}
             className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded-md hover:opacity-90 transition-opacity"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
@@ -165,19 +321,38 @@ export default function App() {
           <button
             type="button"
             onClick={() => setReviewOpen(true)}
-            className="w-full flex items-center gap-2 px-2 py-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+            className="w-full flex items-center justify-between px-2 py-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
           >
-            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Wochencheck
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              Wochencheck
+            </span>
+            {reviewOverdue && (
+              <span
+                className="h-1.5 w-1.5 rounded-full bg-accent dark:bg-accent-dark"
+                title="Wochencheck wieder fällig"
+              />
+            )}
           </button>
+
           <button
             type="button"
-            onClick={() => setBackupOpen(true)}
-            className="w-full flex items-center gap-2 px-2 py-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+            onClick={() => setSyncOpen(true)}
+            className="w-full flex items-center justify-between px-2 py-1.5 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
           >
-            <HardDriveDownload className="h-3.5 w-3.5" strokeWidth={1.6} />
-            Backup
+            <span className="flex items-center gap-2">
+              {syncStatus.connected ? (
+                <Cloud className="h-3.5 w-3.5" strokeWidth={1.6} />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5" strokeWidth={1.6} />
+              )}
+              Nextcloud
+            </span>
+            <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
+              {syncLabel}
+            </span>
           </button>
+
           <button
             type="button"
             onClick={() =>
@@ -212,22 +387,46 @@ export default function App() {
             </div>
 
             {/* Mobile Utility Actions */}
-            <div className="flex items-center gap-1 sm:hidden">
+            <div className="flex items-center gap-0.5 sm:hidden">
+              {syncStatus.connected && (
+                <button
+                  type="button"
+                  onClick={() => store.syncNow()}
+                  aria-label="Synchronisieren"
+                  className="p-2 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+                >
+                  <RefreshCw
+                    className={`h-4 w-4 ${syncStatus.syncing ? 'animate-spin text-accent dark:text-accent-dark' : ''}`}
+                    strokeWidth={1.6}
+                  />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setReviewOpen(true)}
                 aria-label="5-Minuten-Wochencheck"
-                className="p-2 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+                className="relative p-2 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
               >
-                <RefreshCw className="h-4 w-4" strokeWidth={1.6} />
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.6} />
+                {reviewOverdue && (
+                  <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-accent dark:bg-accent-dark" />
+                )}
               </button>
               <button
                 type="button"
-                onClick={() => setBackupOpen(true)}
-                aria-label="Backup"
-                className="p-2 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
+                onClick={() => setSyncOpen(true)}
+                aria-label="Nextcloud-Einstellungen"
+                className={`p-2 ${
+                  syncStatus.error
+                    ? 'text-accent dark:text-accent-dark'
+                    : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
+                }`}
               >
-                <HardDriveDownload className="h-4 w-4" strokeWidth={1.6} />
+                {syncStatus.connected ? (
+                  <Cloud className="h-4 w-4" strokeWidth={1.6} />
+                ) : (
+                  <CloudOff className="h-4 w-4" strokeWidth={1.6} />
+                )}
               </button>
               <button
                 type="button"
@@ -246,6 +445,20 @@ export default function App() {
             </div>
           </header>
 
+          {/* Ruhige Sync-Fehlerzeile (nur bei Bedarf) */}
+          {syncStatus.error && (
+            <div className="mb-5 px-3 py-2 rounded border border-accent/30 bg-paper-surface dark:bg-obsidian-surface flex items-center justify-between gap-2 text-xs">
+              <span className="text-accent dark:text-accent-dark">{syncStatus.error}</span>
+              <button
+                type="button"
+                onClick={() => store.syncNow()}
+                className="shrink-0 font-medium text-ink dark:text-chalk underline"
+              >
+                Erneut
+              </button>
+            </div>
+          )}
+
           {/* Sanftes WIP-Limit Nudge (3 Fokus-Aufgaben) */}
           {focusNudgeTask && (
             <div className="mb-6 p-3.5 rounded-md bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-2.5">
@@ -258,9 +471,10 @@ export default function App() {
                     key={ft.id}
                     type="button"
                     onClick={() => {
-                      store.updateTask(ft.id, { isFocus: false });
+                      store.updateTask(ft.id, { isFocus: false, focusDate: '' });
                       store.updateTask(focusNudgeTask.id, {
                         isFocus: true,
+                        focusDate: today,
                         status:
                           focusNudgeTask.status === 'inbox'
                             ? 'next'
@@ -280,6 +494,7 @@ export default function App() {
                   onClick={() => {
                     store.updateTask(focusNudgeTask.id, {
                       isFocus: true,
+                      focusDate: today,
                       status:
                         focusNudgeTask.status === 'inbox'
                           ? 'next'
@@ -306,15 +521,18 @@ export default function App() {
             <TodayView
               tasks={data.tasks}
               events={data.events}
-              buckets={data.buckets}
-              hiddenCategories={data.settings.hiddenCategories || []}
-              onToggleCategory={handleToggleCategory}
+              nextcloud={data.settings.nextcloud}
+              onToggleCalendarVisibility={handleToggleCalendarVisibility}
+              onOpenSyncSettings={() => setSyncOpen(true)}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
+              onConfirmStaleFocus={handleConfirmStaleFocus}
+              onReleaseStaleFocus={handleReleaseStaleFocus}
+              onReleaseAllStaleFocus={handleReleaseAllStaleFocus}
               onSelectTask={(t) => setSelectedTaskId(t.id)}
-              onDeferTomorrow={handleDeferTomorrow}
-              onOpenEventModal={() => setEventModalOpen(true)}
-              onDeleteEvent={store.deleteEvent}
+              onDeferTask={handleDeferTask}
+              onUpdateTask={store.updateTask}
+              onDeleteTask={handleDeleteTask}
             />
           )}
 
@@ -323,49 +541,77 @@ export default function App() {
               tasks={data.tasks}
               onAddTask={store.addTask}
               onUpdateTask={store.updateTask}
-              onDeleteTask={store.deleteTask}
-              onConvertToNote={handleConvertToNote}
+              onToggleDone={handleToggleDone}
+              onDeleteTask={handleDeleteTask}
             />
           )}
 
           {view === 'lists' && (
             <ListsView
               tasks={data.tasks}
-              buckets={data.buckets}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onSelectTask={(t) => setSelectedTaskId(t.id)}
               onUpdateTask={store.updateTask}
-              onDeferTomorrow={handleDeferTomorrow}
-            />
-          )}
-
-          {view === 'notes' && (
-            <NotesView
-              notes={data.notes}
-              buckets={data.buckets}
-              onAddNote={store.addNote}
-              onUpdateNote={store.updateNote}
-              onDeleteNote={store.deleteNote}
-              onAddBucket={store.addBucket}
+              onDeferTask={handleDeferTask}
+              onDeleteTask={handleDeleteTask}
+              onSpawnNextAction={handleSpawnNextAction}
             />
           )}
         </div>
       </main>
 
-      {/* Mobile: schwebender + Button in der Daumenzone */}
-      <button
-        type="button"
-        onClick={() => setCaptureOpen(true)}
-        aria-label="Neu erfassen"
-        className="sm:hidden fixed right-5 bottom-20 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-paper dark:bg-chalk dark:text-obsidian border border-paper-border/20 shadow-sm active:scale-95 transition-transform"
-      >
-        <Plus className="h-5 w-5" strokeWidth={2} />
-      </button>
+      {/* Globaler 5-Sekunden-Undo-Toast */}
+      {toast && (
+        <div className="fixed left-4 right-4 sm:left-auto sm:right-6 bottom-36 sm:bottom-6 z-40 flex justify-center sm:justify-end pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-3 px-3.5 py-2.5 rounded-md bg-ink text-paper dark:bg-chalk dark:text-obsidian text-xs shadow-sm border border-paper-border/15">
+            <span>{toast.message}</span>
+            {toast.secondaryAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.secondaryAction.onClick;
+                  setToast(null);
+                  fn();
+                }}
+                className="font-medium underline underline-offset-2 opacity-90 hover:opacity-100"
+              >
+                {toast.secondaryAction.label}
+              </button>
+            )}
+            {toast.undoAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const fn = toast.undoAction;
+                  setToast(null);
+                  fn();
+                }}
+                className="inline-flex items-center gap-1 font-semibold text-accent-dark dark:text-accent"
+              >
+                <RotateCcw className="h-3 w-3" strokeWidth={2} />
+                Rückgängig
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      {/* Mobile: 4-Tab-Navigation unten (Fitts's Law) */}
+      {/* Mobile: schwebender + Button (nur auf Heute & Listen — nicht doppelt in Inbox) */}
+      {view !== 'inbox' && (
+        <button
+          type="button"
+          onClick={() => openQuickCapture(null)}
+          aria-label="Neu erfassen"
+          className="sm:hidden fixed right-5 bottom-20 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-paper dark:bg-chalk dark:text-obsidian border border-paper-border/20 shadow-sm active:scale-95 transition-transform"
+        >
+          <Plus className="h-5 w-5" strokeWidth={2} />
+        </button>
+      )}
+
+      {/* Mobile: Ruhige 3-Tab-Navigation unten */}
       <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-paper/95 dark:bg-obsidian/95 backdrop-blur-sm border-t border-paper-border dark:border-obsidian-border safe-bottom">
-        <div className="grid grid-cols-4 h-14">
+        <div className="grid grid-cols-3 h-14">
           {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
             const active = view === id;
             return (
@@ -397,24 +643,17 @@ export default function App() {
       {/* Modals & Drawers */}
       <TaskDrawer
         task={selectedTask}
-        buckets={data.buckets}
         onClose={() => setSelectedTaskId(null)}
         onUpdate={store.updateTask}
-        onDelete={store.deleteTask}
+        onDelete={handleDeleteTask}
         onToggleFocus={handleToggleFocus}
-      />
-
-      <EventModal
-        open={eventModalOpen}
-        onClose={() => setEventModalOpen(false)}
-        onAddEvent={store.addEvent}
       />
 
       <QuickCaptureModal
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         onAddTask={store.addTask}
-        buckets={data.buckets}
+        preset={capturePreset}
       />
 
       <WeeklyReviewModal
@@ -422,14 +661,21 @@ export default function App() {
         onClose={() => setReviewOpen(false)}
         tasks={data.tasks}
         events={data.events}
+        lastReviewAt={data.settings.lastReviewAt}
+        onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
+        onDeleteTask={handleDeleteTask}
         onFinishReview={() => store.updateSettings({ lastReviewAt: toISODate() })}
       />
 
-      <BackupModal
-        open={backupOpen}
-        onClose={() => setBackupOpen(false)}
+      <SyncSettingsModal
+        open={syncOpen}
+        onClose={() => setSyncOpen(false)}
+        nextcloud={data.settings.nextcloud}
+        syncStatus={syncStatus}
         lastBackupAt={data.settings.lastBackupAt}
+        onSaveNextcloud={store.updateNextcloudSettings}
+        onSyncNow={store.syncNow}
         onExport={store.exportBackup}
         onImport={store.importBackup}
         onResetEmpty={store.resetToEmpty}

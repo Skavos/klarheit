@@ -12,9 +12,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png'],
       manifest: {
-        name: 'Klarheit — GTD & Notizen',
+        name: 'Klarheit — GTD Cockpit',
         short_name: 'Klarheit',
-        description: 'Minimalistische Local-First PWA nach GTD-Light und PARA.',
+        description: 'Minimalistisches GTD-Cockpit mit Nextcloud-CalDAV-Sync für Kalender & Tasks.',
+        lang: 'de',
         theme_color: '#F7F6F2',
         background_color: '#F7F6F2',
         display: 'standalone',

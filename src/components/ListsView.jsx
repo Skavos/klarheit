@@ -1,9 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import TaskRow from './TaskRow';
 import { toISODate, isDeferred, isStaleTask, taskAgeDays } from '../utils/dates';
+import { CONTEXT_TAGS } from '../utils/caldav';
 
 const TABS = [
   { id: 'next', label: 'Nächste' },
+  { id: 'projects', label: 'Projekte' },
   { id: 'planned', label: 'Geplant' },
   { id: 'waiting', label: 'Warten' },
   { id: 'someday', label: 'Irgendwann' }
@@ -11,59 +13,51 @@ const TABS = [
 
 export default function ListsView({
   tasks,
-  buckets,
   onToggleDone,
   onToggleFocus,
   onSelectTask,
   onUpdateTask,
-  onDeferTomorrow
+  onDeferTask,
+  onDeleteTask,
+  onSpawnNextAction
 }) {
   const [tab, setTab] = useState('next');
-  const [bucketFilter, setBucketFilter] = useState('');
+  const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
   const today = toISODate();
 
-  const bucketMap = useMemo(
-    () => Object.fromEntries(buckets.map((b) => [b.id, b.name])),
-    [buckets]
-  );
+  const matchesTab = (t, tabId) => {
+    if (t.status === 'done') return false;
+    if (tabId === 'planned') return isDeferred(t, today);
+    if (tabId === 'next') return t.status === 'next' && !isDeferred(t, today);
+    return t.status === tabId && !isDeferred(t, today);
+  };
 
   const filteredTasks = useMemo(() => {
     return tasks
-      .filter((t) => (!bucketFilter ? true : t.bucketId === bucketFilter))
-      .filter((t) => {
-        if (t.status === 'done') return false;
-        if (tab === 'planned') return isDeferred(t, today);
-        if (tab === 'next') return t.status === 'next' && !isDeferred(t, today);
-        return t.status === tab && !isDeferred(t, today);
-      })
+      .filter((t) => matchesTab(t, tab))
+      .filter((t) => (!contextFilter ? true : (t.contexts || []).includes(contextFilter)))
       .sort((a, b) => {
         if (tab === 'planned') return (a.startDate || '').localeCompare(b.startDate || '');
         if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
         return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
       });
-  }, [tasks, tab, bucketFilter, today]);
+  }, [tasks, tab, contextFilter, today]);
 
   const doneTasks = useMemo(
     () =>
       tasks
         .filter((t) => t.status === 'done')
-        .filter((t) => (!bucketFilter ? true : t.bucketId === bucketFilter))
+        .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
         .slice(0, 20),
-    [tasks, bucketFilter]
+    [tasks]
   );
 
-  const countFor = (tabId) =>
-    tasks.filter((t) => {
-      if (t.status === 'done') return false;
-      if (tabId === 'planned') return isDeferred(t, today);
-      if (tabId === 'next') return t.status === 'next' && !isDeferred(t, today);
-      return t.status === tabId && !isDeferred(t, today);
-    }).length;
+  const countFor = (tabId) => tasks.filter((t) => matchesTab(t, tabId)).length;
 
   return (
     <div className="space-y-5">
-      {/* Flache Text-Tabs */}
+      {/* Flache Text-Tabs (1:1 zu deinen Nextcloud-GTD-Listen) */}
       <div className="flex items-center gap-5 border-b border-paper-border dark:border-obsidian-border overflow-x-auto">
         {TABS.map((t) => {
           const active = tab === t.id;
@@ -90,36 +84,34 @@ export default function ListsView({
         })}
       </div>
 
-      {/* Optionaler PARA-Filter */}
-      {buckets.length > 0 && (
+      {/* Energie- & Kontext-Filter (z. B. nach dem BJJ-Training nur "Wenig Energie" oder "15 Min") */}
+      {tab !== 'projects' && (
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setBucketFilter('')}
+            onClick={() => setContextFilter('')}
             className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
-              !bucketFilter
+              !contextFilter
                 ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
                 : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
             }`}
           >
             Alle
           </button>
-          {buckets
-            .filter((b) => b.kind !== 'archive')
-            .map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setBucketFilter(bucketFilter === b.id ? '' : b.id)}
-                className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
-                  bucketFilter === b.id
-                    ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
-                    : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
-                }`}
-              >
-                {b.name}
-              </button>
-            ))}
+          {CONTEXT_TAGS.map((ctx) => (
+            <button
+              key={ctx.id}
+              type="button"
+              onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}
+              className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+                contextFilter === ctx.id
+                  ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
+                  : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+              }`}
+            >
+              {ctx.label}
+            </button>
+          ))}
         </div>
       )}
 
@@ -127,9 +119,13 @@ export default function ListsView({
       <div>
         {filteredTasks.length === 0 ? (
           <p className="py-10 text-sm text-center text-ink-muted dark:text-chalk-muted">
-            {tab === 'planned'
-              ? 'Keine zukünftigen Startdaten hinterlegt.'
-              : 'Keine Einträge in dieser Liste.'}
+            {contextFilter
+              ? 'Keine Aufgaben mit diesem Energie-/Kontext-Filter.'
+              : tab === 'planned'
+                ? 'Keine zukünftigen Startdaten hinterlegt.'
+                : tab === 'projects'
+                  ? 'Keine offenen Projekte in der Liste.'
+                  : 'Keine Einträge in dieser Liste.'}
           </p>
         ) : (
           <div className="border-t border-paper-border dark:border-obsidian-border">
@@ -139,11 +135,13 @@ export default function ListsView({
                 <TaskRow
                   key={task.id}
                   task={task}
-                  bucketName={bucketMap[task.bucketId]}
                   onToggleDone={onToggleDone}
-                  onToggleFocus={tab === 'planned' ? undefined : onToggleFocus}
+                  onToggleFocus={tab === 'planned' || tab === 'projects' ? undefined : onToggleFocus}
                   onSelect={onSelectTask}
-                  onDeferTomorrow={onDeferTomorrow}
+                  onDeferTask={onDeferTask}
+                  onUpdateTask={onUpdateTask}
+                  onDeleteTask={onDeleteTask}
+                  onSpawnNextAction={tab === 'projects' ? onSpawnNextAction : undefined}
                   showStartDate={tab === 'planned'}
                   staleAction={
                     stale
@@ -179,7 +177,6 @@ export default function ListsView({
                 <TaskRow
                   key={task.id}
                   task={task}
-                  bucketName={bucketMap[task.bucketId]}
                   onToggleDone={onToggleDone}
                   onSelect={onSelectTask}
                 />

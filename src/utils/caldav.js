@@ -1,0 +1,881 @@
+import { toISODate, addDays, toCalDavUtcStamp } from './dates.js';
+
+export const CONTEXT_TAGS = [
+  { id: '@15m', label: '15 Min', hint: 'Schneller Einstieg' },
+  { id: '@low', label: 'Wenig Energie', hint: 'Auch müde machbar' },
+  { id: '@deep', label: 'Deep Work', hint: 'Konzentriert am Stück' },
+  { id: '@pc', label: 'PC', hint: 'Am Schreibtisch' },
+  { id: '@unterwegs', label: 'Unterwegs', hint: 'Erledigung mobil' }
+];
+
+export const FOCUS_CATEGORY = 'Fokus';
+
+const CONTEXT_IDS = new Set(CONTEXT_TAGS.map((t) => t.id.toLowerCase()));
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+export function normalizeBaseUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '');
+}
+
+export function extractDavPath(fullOrPath) {
+  const trimmed = String(fullOrPath || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.pathname.endsWith('/') ? parsed.pathname : `${parsed.pathname}/`;
+  } catch {
+    const p = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+    return p.endsWith('/') ? p : `${p}/`;
+  }
+}
+
+/**
+ * Sends a WebDAV/CalDAV request through the Cloudflare Worker proxy.
+ * Uses POST + X-HTTP-Method-Override so Cloudflare Free Tier never drops PROPFIND/REPORT.
+ */
+export async function davRequest(config, path, { method = 'GET', depth, contentType, body } = {}) {
+  const proxyBase = normalizeBaseUrl(config.proxyUrl);
+  if (!proxyBase) {
+    throw new Error('Proxy-URL fehlt. Bitte zuerst den Cloudflare Worker hinterlegen.');
+  }
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${proxyBase}${cleanPath}`;
+
+  const headers = {
+    Authorization: `Basic ${utf8ToBase64(`${config.username}:${config.password}`)}`,
+    'X-HTTP-Method-Override': method
+  };
+  if (depth !== undefined) headers.Depth = String(depth);
+  if (contentType) headers['Content-Type'] = contentType;
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: body ?? undefined
+    });
+  } catch {
+    throw new Error(
+      'Proxy nicht erreichbar (Offline, falsche Worker-URL oder CORS-Origin im Worker prüfen).'
+    );
+  }
+
+  if (res.status === 401) {
+    throw new Error('Anmeldung fehlgeschlagen (401). Bitte Benutzername und Nextcloud-App-Passwort prüfen.');
+  }
+  if (res.status === 403) {
+    throw new Error('Zugriff blockiert (403). Prüfe erlaubte Origin & CalDAV-Pfad im Cloudflare Worker.');
+  }
+  if (res.status === 404) {
+    throw new Error(`Pfad auf Nextcloud nicht gefunden (404): ${cleanPath}`);
+  }
+  if (!res.ok && res.status !== 207) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Nextcloud-Fehler (${res.status}): ${text.slice(0, 140) || res.statusText}`);
+  }
+
+  return res;
+}
+
+// --- XML Helpers (namespace-agnostic for SabreDAV) ---
+
+function byLocalName(root, localName) {
+  const all = root.getElementsByTagName('*');
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    if (all[i].localName === localName) out.push(all[i]);
+  }
+  return out;
+}
+
+function firstText(root, localName) {
+  const els = byLocalName(root, localName);
+  return els.length > 0 ? (els[0].textContent || '').trim() : '';
+}
+
+function parseXml(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const err = doc.getElementsByTagName('parsererror');
+  if (err.length > 0) {
+    throw new Error('Antwort von Nextcloud konnte nicht als XML gelesen werden.');
+  }
+  return doc;
+}
+
+// --- CalDAV Discovery ---
+
+export async function discoverCollections(config) {
+  const homePath = extractDavPath(config.calendarHomeUrl);
+  if (!homePath) {
+    throw new Error('CalDAV-Home-URL fehlt (z. B. https://.../remote.php/dav/calendars/dein-user/).');
+  }
+
+  const xmlBody = `<?xml version="1.0" encoding="utf-8" ?>
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:ic="http://apple.com/ns/ical/">
+  <d:prop>
+    <d:displayname />
+    <d:resourcetype />
+    <c:supported-calendar-component-set />
+    <ic:calendar-color />
+    <cs:getctag />
+  </d:prop>
+</d:propfind>`;
+
+  const res = await davRequest(config, homePath, {
+    method: 'PROPFIND',
+    depth: 1,
+    contentType: 'application/xml; charset=utf-8',
+    body: xmlBody
+  });
+
+  const doc = parseXml(await res.text());
+  const responses = byLocalName(doc, 'response');
+  const calendars = [];
+  const taskLists = [];
+
+  for (const resp of responses) {
+    const href = firstText(resp, 'href');
+    if (!href) continue;
+
+    // Skip the home collection itself and inbox/outbox scheduling collections
+    const normalizedHref = href.endsWith('/') ? href : `${href}/`;
+    if (decodeURIComponent(normalizedHref) === decodeURIComponent(homePath)) continue;
+
+    const resourceType = byLocalName(resp, 'resourcetype')[0];
+    if (!resourceType || byLocalName(resourceType, 'calendar').length === 0) continue;
+
+    const compSet = byLocalName(resp, 'supported-calendar-component-set')[0];
+    const comps = compSet
+      ? byLocalName(compSet, 'comp').map((el) => (el.getAttribute('name') || '').toUpperCase())
+      : [];
+
+    const displayName =
+      firstText(resp, 'displayname') ||
+      decodeURIComponent(normalizedHref.split('/').filter(Boolean).pop() || 'Unbenannt');
+    const color = firstText(resp, 'calendar-color') || '';
+    const ctag = firstText(resp, 'getctag') || '';
+
+    const item = {
+      href: normalizedHref,
+      name: displayName,
+      color,
+      ctag,
+      supportsEvent: comps.includes('VEVENT'),
+      supportsTodo: comps.includes('VTODO')
+    };
+
+    if (item.supportsEvent) calendars.push(item);
+    if (item.supportsTodo) taskLists.push(item);
+  }
+
+  return { calendars, taskLists };
+}
+
+export function autoMapTaskLists(taskLists) {
+  const mapping = {
+    inbox: '',
+    next: '',
+    projects: '',
+    waiting: '',
+    someday: ''
+  };
+
+  const matchers = [
+    ['inbox', /\b(inbox|eingang|posteingang)\b/i],
+    ['next', /\b(next|nächste|naechste|actions)\b/i],
+    ['projects', /\b(projekt|project)/i],
+    ['waiting', /\b(wait|wart)/i],
+    ['someday', /\b(someday|maybe|irgendwann|vielleicht)\b/i]
+  ];
+
+  for (const list of taskLists) {
+    for (const [key, regex] of matchers) {
+      if (!mapping[key] && regex.test(list.name)) {
+        mapping[key] = list.href;
+        break;
+      }
+    }
+  }
+
+  // Fallback: if inbox or next wasn't matched by name, assign first unmatched task list
+  if (!mapping.next && taskLists.length > 0) {
+    const used = new Set(Object.values(mapping).filter(Boolean));
+    const free = taskLists.find((l) => !used.has(l.href)) || taskLists[0];
+    mapping.next = free.href;
+  }
+  if (!mapping.inbox && taskLists.length > 0) {
+    mapping.inbox = mapping.next || taskLists[0].href;
+  }
+
+  return mapping;
+}
+
+// --- RFC 5545 iCalendar Unfolding, Escaping & Parsing ---
+
+function unfoldIcsLines(raw) {
+  const normalized = String(raw || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rawLines = normalized.split('\n');
+  const lines = [];
+  for (const line of rawLines) {
+    if ((line.startsWith(' ') || line.startsWith('\t')) && lines.length > 0) {
+      lines[lines.length - 1] += line.slice(1);
+    } else if (line.length > 0) {
+      lines.push(line);
+    }
+  }
+  return lines;
+}
+
+function unescapeIcsText(val) {
+  return String(val || '')
+    .replace(/\\n/gi, '\n')
+    .replace(/\\,/g, ',')
+    .replace(/\\;/g, ';')
+    .replace(/\\\\/g, '\\');
+}
+
+function escapeIcsText(val) {
+  return String(val || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+function parsePropLine(line) {
+  // Split at first unquoted colon
+  let inQuotes = false;
+  let colonIdx = -1;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') inQuotes = !inQuotes;
+    else if (ch === ':' && !inQuotes) {
+      colonIdx = i;
+      break;
+    }
+  }
+  if (colonIdx === -1) return null;
+
+  const left = line.slice(0, colonIdx);
+  const value = line.slice(colonIdx + 1);
+  const parts = left.split(';');
+  const name = parts[0].toUpperCase();
+  const params = {};
+  for (let i = 1; i < parts.length; i++) {
+    const eq = parts[i].indexOf('=');
+    if (eq !== -1) {
+      params[parts[i].slice(0, eq).toUpperCase()] = parts[i]
+        .slice(eq + 1)
+        .replace(/^"|"$/g, '');
+    }
+  }
+  return { name, params, value };
+}
+
+function parseIcsDateTime(value, params = {}) {
+  if (!value) return null;
+  const v = value.trim();
+
+  // Pure date: YYYYMMDD
+  if (params.VALUE === 'DATE' || /^\d{8}$/.test(v)) {
+    const iso = `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
+    return { date: iso, time: '', allDay: true };
+  }
+
+  // Datetime: YYYYMMDDTHHMMSS(Z)?
+  const match = v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/);
+  if (!match) return null;
+
+  const [, y, mo, d, hh, mm, ss = '00', z] = match;
+  if (z === 'Z') {
+    const dt = new Date(Date.UTC(+y, +mo - 1, +d, +hh, +mm, +ss));
+    return {
+      date: toISODate(dt),
+      time: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
+      allDay: false,
+      epochMs: dt.getTime()
+    };
+  }
+
+  // Local / TZID wall-clock time
+  const dt = new Date(+y, +mo - 1, +d, +hh, +mm, +ss);
+  return {
+    date: `${y}-${mo}-${d}`,
+    time: `${hh}:${mm}`,
+    allDay: false,
+    epochMs: dt.getTime()
+  };
+}
+
+function parseDurationMs(dur) {
+  if (!dur) return 0;
+  const m = dur.match(/^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
+  if (!m) return 0;
+  const [, w = 0, d = 0, h = 0, min = 0, s = 0] = m.map((x) => Number(x || 0));
+  return (((w * 7 + d) * 24 + h) * 60 + min) * 60 * 1000 + s * 1000;
+}
+
+function extractComponents(icsText, componentName) {
+  const lines = unfoldIcsLines(icsText);
+  const blocks = [];
+  let current = null;
+  let subDepth = 0;
+
+  for (const line of lines) {
+    const upper = line.toUpperCase();
+    if (upper === `BEGIN:${componentName}`) {
+      current = [];
+      subDepth = 0;
+      continue;
+    }
+    if (upper === `END:${componentName}` && current) {
+      blocks.push(current);
+      current = null;
+      continue;
+    }
+    if (current) {
+      if (upper.startsWith('BEGIN:')) {
+        subDepth++;
+        continue;
+      }
+      if (upper.startsWith('END:')) {
+        subDepth = Math.max(0, subDepth - 1);
+        continue;
+      }
+      if (subDepth === 0) {
+        current.push(line);
+      }
+    }
+  }
+  return blocks;
+}
+
+// --- Fetch Events (Read-Only, Server-Expanded RRULEs) ---
+
+export async function fetchEventsForCalendar(config, calendar, rangeStartIso, rangeEndIso) {
+  const startDt = new Date(`${rangeStartIso}T00:00:00`);
+  const endDt = new Date(`${rangeEndIso}T23:59:59`);
+  const startUtc = toCalDavUtcStamp(startDt);
+  const endUtc = toCalDavUtcStamp(endDt);
+
+  const xmlBody = `<?xml version="1.0" encoding="utf-8" ?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag />
+    <c:calendar-data>
+      <c:expand start="${startUtc}" end="${endUtc}" />
+    </c:calendar-data>
+  </d:prop>
+  <c:filter>
+    <c:comp-filter name="VCALENDAR">
+      <c:comp-filter name="VEVENT">
+        <c:time-range start="${startUtc}" end="${endUtc}" />
+      </c:comp-filter>
+    </c:comp-filter>
+  </c:filter>
+</c:calendar-query>`;
+
+  const res = await davRequest(config, calendar.href, {
+    method: 'REPORT',
+    depth: 1,
+    contentType: 'application/xml; charset=utf-8',
+    body: xmlBody
+  });
+
+  const doc = parseXml(await res.text());
+  const responses = byLocalName(doc, 'response');
+  const events = [];
+
+  for (const resp of responses) {
+    const icsData = firstText(resp, 'calendar-data');
+    if (!icsData) continue;
+
+    const vevents = extractComponents(icsData, 'VEVENT');
+    for (const lines of vevents) {
+      let uid = '';
+      let summary = '';
+      let location = '';
+      let dtstart = null;
+      let dtend = null;
+      let durationMs = 0;
+      let recurrenceId = '';
+      let status = '';
+
+      for (const line of lines) {
+        const prop = parsePropLine(line);
+        if (!prop) continue;
+        if (prop.name === 'UID') uid = prop.value.trim();
+        else if (prop.name === 'SUMMARY') summary = unescapeIcsText(prop.value);
+        else if (prop.name === 'LOCATION') location = unescapeIcsText(prop.value);
+        else if (prop.name === 'DTSTART') dtstart = parseIcsDateTime(prop.value, prop.params);
+        else if (prop.name === 'DTEND') dtend = parseIcsDateTime(prop.value, prop.params);
+        else if (prop.name === 'DURATION') durationMs = parseDurationMs(prop.value);
+        else if (prop.name === 'RECURRENCE-ID') recurrenceId = prop.value.trim();
+        else if (prop.name === 'STATUS') status = prop.value.trim().toUpperCase();
+      }
+
+      if (!dtstart || status === 'CANCELLED') continue;
+
+      if (dtstart.allDay) {
+        // Expand multi-day all-day events cleanly across the visible window
+        const exclusiveEnd = dtend?.date || addDays(dtstart.date, 1);
+        let cur = dtstart.date;
+        let guard = 0;
+        while (cur < exclusiveEnd && guard < 31) {
+          if (cur >= rangeStartIso && cur <= rangeEndIso) {
+            events.push({
+              id: `nc-${calendar.href}-${uid}-${recurrenceId || cur}`,
+              title: summary || '(Ohne Titel)',
+              date: cur,
+              startTime: '',
+              endTime: '',
+              allDay: true,
+              location,
+              calendarHref: calendar.href,
+              calendarName: calendar.name,
+              calendarColor: calendar.color
+            });
+          }
+          cur = addDays(cur, 1);
+          guard++;
+        }
+      } else {
+        let endTime = dtend?.time || '';
+        if (!endTime && dtstart.epochMs && durationMs > 0) {
+          const endObj = new Date(dtstart.epochMs + durationMs);
+          endTime = `${String(endObj.getHours()).padStart(2, '0')}:${String(endObj.getMinutes()).padStart(2, '0')}`;
+        }
+        if (dtstart.date >= rangeStartIso && dtstart.date <= rangeEndIso) {
+          events.push({
+            id: `nc-${calendar.href}-${uid}-${recurrenceId || dtstart.date + dtstart.time}`,
+            title: summary || '(Ohne Titel)',
+            date: dtstart.date,
+            startTime: dtstart.time,
+            endTime,
+            allDay: false,
+            location,
+            calendarHref: calendar.href,
+            calendarName: calendar.name,
+            calendarColor: calendar.color
+          });
+        }
+      }
+    }
+  }
+
+  return events;
+}
+
+// --- Fetch Tasks (VTODO, Full 2-Way Sync) ---
+
+export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) {
+  const vtodos = extractComponents(icsData, 'VTODO');
+  if (vtodos.length === 0) return null;
+  const lines = vtodos[0];
+
+  let uid = '';
+  let title = '';
+  let details = '';
+  let icsStatus = 'NEEDS-ACTION';
+  let startDate = '';
+  let dueDate = '';
+  let createdAt = '';
+  let updatedAt = '';
+  let completedAt = '';
+  let waitingFor = '';
+  let focusDate = '';
+  let deferCount = 0;
+  let hasRecurrence = false;
+  const rawCategories = [];
+
+  for (const line of lines) {
+    const prop = parsePropLine(line);
+    if (!prop) continue;
+    switch (prop.name) {
+      case 'UID':
+        uid = prop.value.trim();
+        break;
+      case 'SUMMARY':
+        title = unescapeIcsText(prop.value);
+        break;
+      case 'DESCRIPTION':
+        details = unescapeIcsText(prop.value);
+        break;
+      case 'STATUS':
+        icsStatus = prop.value.trim().toUpperCase();
+        break;
+      case 'DTSTART': {
+        const parsed = parseIcsDateTime(prop.value, prop.params);
+        if (parsed) startDate = parsed.date;
+        break;
+      }
+      case 'DUE': {
+        const parsed = parseIcsDateTime(prop.value, prop.params);
+        if (parsed) dueDate = parsed.date;
+        break;
+      }
+      case 'CREATED': {
+        const parsed = parseIcsDateTime(prop.value, prop.params);
+        if (parsed) createdAt = parsed.date;
+        break;
+      }
+      case 'LAST-MODIFIED':
+      case 'DTSTAMP': {
+        const parsed = parseIcsDateTime(prop.value, prop.params);
+        if (parsed && (!updatedAt || prop.name === 'LAST-MODIFIED')) {
+          updatedAt = parsed.date;
+        }
+        break;
+      }
+      case 'COMPLETED': {
+        const parsed = parseIcsDateTime(prop.value, prop.params);
+        if (parsed) completedAt = parsed.date;
+        break;
+      }
+      case 'CATEGORIES': {
+        const items = prop.value
+          .split(',')
+          .map((c) => unescapeIcsText(c).trim())
+          .filter(Boolean);
+        rawCategories.push(...items);
+        break;
+      }
+      case 'RRULE':
+        hasRecurrence = true;
+        break;
+      case 'X-KLARHEIT-FOCUS-DATE':
+        focusDate = prop.value.trim().slice(0, 10);
+        break;
+      case 'X-KLARHEIT-DEFER-COUNT':
+        deferCount = Math.max(0, parseInt(prop.value.trim(), 10) || 0);
+        break;
+      case 'X-KLARHEIT-WAITING-FOR':
+        waitingFor = unescapeIcsText(prop.value).trim();
+        break;
+      default:
+        break;
+    }
+  }
+
+  if (!uid) return null;
+
+  const isCompleted = icsStatus === 'COMPLETED' || icsStatus === 'CANCELLED';
+  const isFocus = rawCategories.some((c) => c.toLowerCase() === FOCUS_CATEGORY.toLowerCase());
+  const contexts = [];
+  const otherCategories = [];
+
+  for (const cat of rawCategories) {
+    if (cat.toLowerCase() === FOCUS_CATEGORY.toLowerCase()) continue;
+    if (CONTEXT_IDS.has(cat.toLowerCase())) {
+      const canonical = CONTEXT_TAGS.find((t) => t.id.toLowerCase() === cat.toLowerCase())?.id || cat;
+      if (!contexts.includes(canonical)) contexts.push(canonical);
+    } else if (!otherCategories.includes(cat)) {
+      otherCategories.push(cat);
+    }
+  }
+
+  const today = toISODate();
+  return {
+    id: uid,
+    uid,
+    title: title || '(Ohne Titel)',
+    details,
+    status: isCompleted ? 'done' : listStatus,
+    originList: listStatus,
+    listHref,
+    href,
+    etag: etag || '',
+    dueDate,
+    startDate,
+    isFocus: isCompleted ? false : isFocus,
+    focusDate: isFocus ? focusDate || updatedAt || today : '',
+    contexts,
+    otherCategories,
+    waitingFor,
+    deferCount,
+    hasRecurrence,
+    createdAt: createdAt || today,
+    updatedAt: updatedAt || createdAt || today,
+    completedAt: isCompleted ? completedAt || updatedAt || today : '',
+    rawIcs: icsData
+  };
+}
+
+export async function fetchTasksForList(config, listHref, listStatus) {
+  const xmlBody = `<?xml version="1.0" encoding="utf-8" ?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop>
+    <d:getetag />
+    <c:calendar-data />
+  </d:prop>
+  <c:filter>
+    <c:comp-filter name="VCALENDAR">
+      <c:comp-filter name="VTODO" />
+    </c:comp-filter>
+  </c:filter>
+</c:calendar-query>`;
+
+  const res = await davRequest(config, listHref, {
+    method: 'REPORT',
+    depth: 1,
+    contentType: 'application/xml; charset=utf-8',
+    body: xmlBody
+  });
+
+  const doc = parseXml(await res.text());
+  const responses = byLocalName(doc, 'response');
+  const tasks = [];
+
+  for (const resp of responses) {
+    const href = firstText(resp, 'href');
+    const etag = firstText(resp, 'getetag');
+    const icsData = firstText(resp, 'calendar-data');
+    if (!icsData || !href) continue;
+
+    const task = parseVtodoToTask(icsData, { href, etag, listStatus, listHref });
+    if (task) tasks.push(task);
+  }
+
+  return tasks;
+}
+
+// --- Lossless VTODO Serialization (Preserves VALARM, RRULE, Tasks.org metadata) ---
+
+const MANAGED_VTODO_PROPS = new Set([
+  'SUMMARY',
+  'DESCRIPTION',
+  'STATUS',
+  'COMPLETED',
+  'PERCENT-COMPLETE',
+  'DTSTART',
+  'DUE',
+  'CATEGORIES',
+  'LAST-MODIFIED',
+  'DTSTAMP',
+  'X-KLARHEIT-FOCUS-DATE',
+  'X-KLARHEIT-DEFER-COUNT',
+  'X-KLARHEIT-WAITING-FOR'
+]);
+
+function buildManagedLines(task) {
+  const nowStamp = toCalDavUtcStamp(new Date());
+  const lines = [
+    `DTSTAMP:${nowStamp}`,
+    `LAST-MODIFIED:${nowStamp}`,
+    `SUMMARY:${escapeIcsText(task.title)}`
+  ];
+
+  if (task.details && task.details.trim()) {
+    lines.push(`DESCRIPTION:${escapeIcsText(task.details)}`);
+  }
+
+  if (task.status === 'done') {
+    lines.push('STATUS:COMPLETED');
+    lines.push('PERCENT-COMPLETE:100');
+    const completedStamp = task.completedAt
+      ? `${task.completedAt.replace(/-/g, '')}T120000Z`
+      : nowStamp;
+    lines.push(`COMPLETED:${completedStamp}`);
+  } else {
+    lines.push('STATUS:NEEDS-ACTION');
+    lines.push('PERCENT-COMPLETE:0');
+  }
+
+  if (task.startDate) {
+    lines.push(`DTSTART;VALUE=DATE:${task.startDate.replace(/-/g, '')}`);
+  }
+  if (task.dueDate) {
+    lines.push(`DUE;VALUE=DATE:${task.dueDate.replace(/-/g, '')}`);
+  }
+
+  const allCategories = [
+    ...(task.isFocus && task.status !== 'done' ? [FOCUS_CATEGORY] : []),
+    ...(task.contexts || []),
+    ...(task.otherCategories || [])
+  ];
+  if (allCategories.length > 0) {
+    lines.push(`CATEGORIES:${allCategories.map(escapeIcsText).join(',')}`);
+  }
+
+  if (task.isFocus && task.focusDate && task.status !== 'done') {
+    lines.push(`X-KLARHEIT-FOCUS-DATE:${task.focusDate}`);
+  }
+  if (task.deferCount > 0) {
+    lines.push(`X-KLARHEIT-DEFER-COUNT:${task.deferCount}`);
+  }
+  if (task.waitingFor && task.waitingFor.trim()) {
+    lines.push(`X-KLARHEIT-WAITING-FOR:${escapeIcsText(task.waitingFor.trim())}`);
+  }
+
+  return lines;
+}
+
+export function serializeTaskToVtodoIcs(task) {
+  const uid = task.uid || task.id;
+  const managed = buildManagedLines(task);
+
+  if (task.rawIcs) {
+    const rawLines = unfoldIcsLines(task.rawIcs);
+    const out = [];
+    let inVtodo = false;
+    let subDepth = 0;
+    let inserted = false;
+
+    for (const line of rawLines) {
+      const upper = line.toUpperCase();
+      if (upper === 'BEGIN:VTODO') {
+        inVtodo = true;
+        subDepth = 0;
+        out.push(line);
+        continue;
+      }
+      if (upper === 'END:VTODO' && inVtodo) {
+        if (!inserted) {
+          out.push(...managed);
+          inserted = true;
+        }
+        inVtodo = false;
+        out.push(line);
+        continue;
+      }
+
+      if (inVtodo) {
+        if (upper.startsWith('BEGIN:')) {
+          // Insert managed props before nested VALARM blocks
+          if (!inserted) {
+            out.push(...managed);
+            inserted = true;
+          }
+          subDepth++;
+          out.push(line);
+          continue;
+        }
+        if (upper.startsWith('END:')) {
+          subDepth = Math.max(0, subDepth - 1);
+          out.push(line);
+          continue;
+        }
+        if (subDepth === 0) {
+          const prop = parsePropLine(line);
+          if (prop && MANAGED_VTODO_PROPS.has(prop.name)) {
+            continue; // Replaced by updated managed lines
+          }
+        }
+      }
+
+      out.push(line);
+    }
+
+    if (inserted) {
+      return `${out.join('\r\n')}\r\n`;
+    }
+  }
+
+  // Fresh RFC 5545 VTODO
+  const createdStamp = toCalDavUtcStamp(new Date());
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Klarheit//GTD Cockpit PWA//DE',
+    'BEGIN:VTODO',
+    `UID:${uid}`,
+    `CREATED:${createdStamp}`,
+    ...managed,
+    'END:VTODO',
+    'END:VCALENDAR'
+  ];
+  return `${lines.join('\r\n')}\r\n`;
+}
+
+// --- CalDAV Write Operations ---
+
+export async function putTaskToNextcloud(config, task, targetListHref) {
+  const uid = task.uid || task.id;
+  const listBase = targetListHref.endsWith('/') ? targetListHref : `${targetListHref}/`;
+  const targetHref =
+    task.href && task.listHref === listBase ? task.href : `${listBase}${encodeURIComponent(uid)}.ics`;
+
+  const icsBody = serializeTaskToVtodoIcs(task);
+  const res = await davRequest(config, targetHref, {
+    method: 'PUT',
+    contentType: 'text/calendar; charset=utf-8',
+    body: icsBody
+  });
+
+  const etag = res.headers.get('etag') || '';
+  return { href: targetHref, listHref: listBase, etag, rawIcs: icsBody };
+}
+
+export async function deleteTaskFromNextcloud(config, href) {
+  if (!href) return;
+  try {
+    await davRequest(config, href, { method: 'DELETE' });
+  } catch (err) {
+    // Already deleted on another device -> ignore 404
+    if (String(err.message).includes('(404)')) return;
+    throw err;
+  }
+}
+
+export async function moveTaskInNextcloud(config, task, oldHref, targetListHref) {
+  // Safe move: PUT to new list FIRST, only DELETE old href after PUT succeeds
+  const freshTask = { ...task, href: '' };
+  const result = await putTaskToNextcloud(config, freshTask, targetListHref);
+  if (oldHref && oldHref !== result.href) {
+    await deleteTaskFromNextcloud(config, oldHref);
+  }
+  return result;
+}
+
+// --- Full Sync Pull ---
+
+export async function pullAllFromNextcloud(config) {
+  const today = toISODate();
+  const rangeStart = addDays(today, -1);
+  const rangeEnd = addDays(today, 14);
+
+  const visibleCalendars = (config.calendars || []).filter(
+    (c) => !(config.hiddenCalendars || []).includes(c.href)
+  );
+
+  // Pull events in parallel
+  const eventPromises = visibleCalendars.map((cal) =>
+    fetchEventsForCalendar(config, cal, rangeStart, rangeEnd)
+  );
+
+  // Pull tasks from mapped lists (deduplicated by href)
+  const listMapping = config.listMapping || {};
+  const seenHrefs = new Set();
+  const taskListEntries = [];
+
+  for (const statusKey of ['inbox', 'next', 'projects', 'waiting', 'someday']) {
+    const href = listMapping[statusKey];
+    if (href && !seenHrefs.has(href)) {
+      seenHrefs.add(href);
+      taskListEntries.push([statusKey, href]);
+    }
+  }
+
+  const taskPromises = taskListEntries.map(([statusKey, href]) =>
+    fetchTasksForList(config, href, statusKey)
+  );
+
+  const [eventArrays, taskArrays] = await Promise.all([
+    Promise.all(eventPromises),
+    Promise.all(taskPromises)
+  ]);
+
+  const events = eventArrays.flat();
+  const tasks = taskArrays.flat();
+
+  return { events, tasks };
+}

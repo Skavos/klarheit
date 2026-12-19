@@ -1,18 +1,28 @@
 import React, { useState } from 'react';
-import { ArrowRight, CalendarClock, Clock, FileText, Trash2, Check } from 'lucide-react';
+import {
+  ArrowRight,
+  CalendarClock,
+  Clock,
+  FolderKanban,
+  Archive,
+  Trash2,
+  Check
+} from 'lucide-react';
 import { addDays, toISODate } from '../utils/dates';
+import { CONTEXT_TAGS } from '../utils/caldav';
 
 export default function InboxView({
   tasks,
   onAddTask,
   onUpdateTask,
-  onDeleteTask,
-  onConvertToNote
+  onToggleDone,
+  onDeleteTask
 }) {
   const [quickTitle, setQuickTitle] = useState('');
   const [clarifyingId, setClarifyingId] = useState(null);
   const [clarifyMode, setClarifyMode] = useState('next'); // next | waiting | planned
   const [stepTitle, setStepTitle] = useState('');
+  const [selectedContexts, setSelectedContexts] = useState([]);
   const [waitingPerson, setWaitingPerson] = useState('');
   const [startDate, setStartDate] = useState(addDays(toISODate(), 1));
 
@@ -29,8 +39,15 @@ export default function InboxView({
     setClarifyingId(task.id);
     setClarifyMode(mode);
     setStepTitle(task.title);
+    setSelectedContexts(task.contexts || []);
     setWaitingPerson(task.waitingFor || '');
     setStartDate(task.startDate || addDays(toISODate(), 2));
+  };
+
+  const toggleCtx = (ctxId) => {
+    setSelectedContexts((prev) =>
+      prev.includes(ctxId) ? prev.filter((c) => c !== ctxId) : [...prev, ctxId]
+    );
   };
 
   const commitClarify = (task) => {
@@ -38,7 +55,8 @@ export default function InboxView({
       onUpdateTask(task.id, {
         title: stepTitle.trim() || task.title,
         status: 'next',
-        startDate: ''
+        startDate: '',
+        contexts: selectedContexts
       });
     } else if (clarifyMode === 'waiting') {
       onUpdateTask(task.id, {
@@ -94,7 +112,7 @@ export default function InboxView({
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
-                      onClick={() => onUpdateTask(task.id, { status: 'done' })}
+                      onClick={() => onToggleDone(task)}
                       title="Sofort erledigt (2-Minuten-Regel)"
                       className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
                     >
@@ -102,7 +120,7 @@ export default function InboxView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeleteTask(task.id)}
+                      onClick={() => onDeleteTask(task)}
                       title="Löschen"
                       className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
                     >
@@ -139,33 +157,68 @@ export default function InboxView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onConvertToNote(task)}
+                      onClick={() => onUpdateTask(task.id, { status: 'projects' })}
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk transition-colors"
                     >
-                      <FileText className="h-3 w-3" strokeWidth={1.7} />
-                      Notiz
+                      <FolderKanban className="h-3 w-3" strokeWidth={1.7} />
+                      Projekt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateTask(task.id, { status: 'someday' })}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk transition-colors"
+                    >
+                      <Archive className="h-3 w-3" strokeWidth={1.7} />
+                      Irgendwann
                     </button>
                   </div>
                 ) : (
-                  <div className="p-3 rounded-md bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-2.5">
+                  <div className="p-3 rounded-md bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-3">
                     {clarifyMode === 'next' && (
                       <>
-                        <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary">
-                          Was ist der kleinste konkrete erste Schritt?
-                        </label>
-                        <input
-                          type="text"
-                          value={stepTitle}
-                          onChange={(e) => setStepTitle(e.target.value)}
-                          autoFocus
-                          className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk focus:outline-none focus:border-ink dark:focus:border-chalk"
-                        />
+                        <div>
+                          <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary mb-1">
+                            Was ist der kleinste konkrete erste Schritt?
+                          </label>
+                          <input
+                            type="text"
+                            value={stepTitle}
+                            onChange={(e) => setStepTitle(e.target.value)}
+                            autoFocus
+                            className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk focus:outline-none focus:border-ink dark:focus:border-chalk"
+                          />
+                        </div>
+
+                        <div>
+                          <span className="block text-[11px] text-ink-muted dark:text-chalk-muted mb-1.5">
+                            Energie / Kontext (optional, synct als Tag mit Tasks.org)
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {CONTEXT_TAGS.map((ctx) => {
+                              const active = selectedContexts.includes(ctx.id);
+                              return (
+                                <button
+                                  key={ctx.id}
+                                  type="button"
+                                  onClick={() => toggleCtx(ctx.id)}
+                                  className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                                    active
+                                      ? 'border-ink bg-ink text-paper dark:border-chalk dark:bg-chalk dark:text-obsidian'
+                                      : 'border-paper-border dark:border-obsidian-border text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+                                  }`}
+                                >
+                                  {ctx.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
                       </>
                     )}
 
                     {clarifyMode === 'planned' && (
-                      <>
-                        <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary">
+                      <div>
+                        <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary mb-1">
                           Ab wann soll die Aufgabe wieder auftauchen?
                         </label>
                         <input
@@ -174,12 +227,12 @@ export default function InboxView({
                           onChange={(e) => setStartDate(e.target.value)}
                           className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk tabular-nums"
                         />
-                      </>
+                      </div>
                     )}
 
                     {clarifyMode === 'waiting' && (
-                      <>
-                        <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary">
+                      <div>
+                        <label className="block text-[11px] font-medium text-ink-secondary dark:text-chalk-secondary mb-1">
                           Auf wen oder was wartest du?
                         </label>
                         <input
@@ -190,7 +243,7 @@ export default function InboxView({
                           autoFocus
                           className="w-full px-2.5 py-1.5 text-sm bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk focus:outline-none focus:border-ink dark:focus:border-chalk"
                         />
-                      </>
+                      </div>
                     )}
 
                     <div className="flex items-center justify-end gap-2 pt-1">

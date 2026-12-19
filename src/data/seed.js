@@ -1,218 +1,292 @@
 import { toISODate, addDays } from '../utils/dates';
 
+export const DEFAULT_NEXTCLOUD_SETTINGS = {
+  enabled: false,
+  proxyUrl: '',
+  calendarHomeUrl: 'https://fie.nl.tabdigital.cloud/remote.php/dav/calendars/',
+  username: '',
+  password: '',
+  calendars: [],
+  hiddenCalendars: [],
+  taskLists: [],
+  listMapping: {
+    inbox: '',
+    next: '',
+    projects: '',
+    waiting: '',
+    someday: ''
+  },
+  lastSyncAt: ''
+};
+
 export function createInitialData() {
   const today = toISODate();
+  const yesterday = addDays(today, -1);
   const tomorrow = addDays(today, 1);
   const inThreeDays = addDays(today, 3);
-  const inFiveDays = addDays(today, 5);
-  const staleDate = addDays(today, -36);
+  const staleDate = addDays(today, -18);
 
   return {
-    version: 1,
-    buckets: [
-      { id: 'b-proj-1', name: 'Abschlussarbeit', kind: 'project' },
-      { id: 'b-proj-2', name: 'Eigene GTD-App', kind: 'project' },
-      { id: 'b-area-1', name: 'Alltag & Wohnung', kind: 'area' },
-      { id: 'b-area-2', name: 'Studium & Arbeit', kind: 'area' },
-      { id: 'b-res-1', name: 'Lesezeichen & Ideen', kind: 'resource' }
-    ],
+    version: 2,
     tasks: [
       {
-        id: 't-1',
-        title: 'Kapitel Methodik auf rote Faden-Lücken gegenlesen',
-        details: '',
+        id: 'demo-1',
+        uid: 'demo-1',
+        title: 'Nextcloud-Bridge in den Einstellungen verbinden',
+        details: 'Oben rechts auf das Sync-Symbol tippen und Worker-URL + App-Passwort eintragen.',
         status: 'next',
-        bucketId: 'b-proj-1',
+        originList: 'next',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: today,
         startDate: '',
         isFocus: true,
+        focusDate: today,
+        contexts: ['@15m', '@pc'],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: today,
-        updatedAt: today
+        updatedAt: today,
+        completedAt: ''
       },
       {
-        id: 't-2',
-        title: 'PWA auf GitHub Pages deployen und am Handy testen',
-        details: 'Repository anlegen, pushen, Link in Chrome öffnen.',
+        id: 'demo-2',
+        uid: 'demo-2',
+        title: 'Zusammenfassung für Vorlesung fertigstellen',
+        details: '',
         status: 'next',
-        bucketId: 'b-proj-2',
-        dueDate: today,
+        originList: 'next',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
+        dueDate: '',
         startDate: '',
         isFocus: true,
+        focusDate: yesterday,
+        contexts: ['@deep'],
+        otherCategories: [],
         waitingFor: '',
-        createdAt: today,
-        updatedAt: today
+        deferCount: 0,
+        hasRecurrence: false,
+        createdAt: yesterday,
+        updatedAt: yesterday,
+        completedAt: ''
       },
       {
-        id: 't-3',
-        title: 'Kurze Mail wegen Rückmeldung zur Präsentation senden',
+        id: 'demo-3',
+        uid: 'demo-3',
+        title: 'Kurz Rückmeldung an Betreuer schicken',
         details: '',
         status: 'inbox',
-        bucketId: '',
+        originList: 'inbox',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: '',
         isFocus: false,
+        focusDate: '',
+        contexts: ['@15m'],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: today,
-        updatedAt: today
+        updatedAt: today,
+        completedAt: ''
       },
       {
-        id: 't-4',
-        title: 'Fahrradlicht prüfen & Akku laden',
-        details: '',
-        status: 'inbox',
-        bucketId: 'b-area-1',
+        id: 'demo-4',
+        uid: 'demo-4',
+        title: 'Bachelorarbeit / Semesterprojekt strukturieren',
+        details: 'Projekt-Beispiel: Im Wochencheck prüfen, ob es einen klaren nächsten Schritt gibt.',
+        status: 'projects',
+        originList: 'projects',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: '',
         isFocus: false,
+        focusDate: '',
+        contexts: [],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: today,
-        updatedAt: today
+        updatedAt: today,
+        completedAt: ''
       },
       {
-        id: 't-5',
-        title: 'Backup-Routine auf dem NAS prüfen',
+        id: 'demo-5',
+        uid: 'demo-5',
+        title: 'Unterlagen für Termin vorbereiten',
         details: '',
         status: 'next',
-        bucketId: 'b-proj-2',
+        originList: 'next',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: inThreeDays,
         isFocus: false,
+        focusDate: '',
+        contexts: ['@pc'],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: today,
-        updatedAt: today
+        updatedAt: today,
+        completedAt: ''
       },
       {
-        id: 't-6',
-        title: 'Rückmeldung zu offenen Terminvorschlägen',
+        id: 'demo-6',
+        uid: 'demo-6',
+        title: 'Antwort auf Terminvorschlag',
         details: '',
         status: 'waiting',
-        bucketId: 'b-area-2',
+        originList: 'waiting',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: '',
         isFocus: false,
-        waitingFor: 'Team / Betreuer',
+        focusDate: '',
+        contexts: [],
+        otherCategories: [],
+        waitingFor: 'Projektteam',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: addDays(today, -4),
-        updatedAt: addDays(today, -4)
+        updatedAt: addDays(today, -4),
+        completedAt: ''
       },
       {
-        id: 't-7',
-        title: 'Alte Kabelbox im Regal sortieren',
+        id: 'demo-7',
+        uid: 'demo-7',
+        title: 'Kabelbox im Regal aussortieren',
         details: '',
         status: 'next',
-        bucketId: 'b-area-1',
+        originList: 'next',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: '',
         isFocus: false,
+        focusDate: '',
+        contexts: ['@low'],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: staleDate,
-        updatedAt: staleDate
+        updatedAt: staleDate,
+        completedAt: ''
       },
       {
-        id: 't-8',
-        title: 'Neues Buch zu Verhaltensdesign heraussuchen',
+        id: 'demo-8',
+        uid: 'demo-8',
+        title: 'Buch zu Verhaltensdesign lesen',
         details: '',
         status: 'someday',
-        bucketId: 'b-res-1',
+        originList: 'someday',
+        listHref: '',
+        href: '',
+        etag: '',
+        rawIcs: '',
         dueDate: '',
         startDate: '',
         isFocus: false,
+        focusDate: '',
+        contexts: [],
+        otherCategories: [],
         waitingFor: '',
+        deferCount: 0,
+        hasRecurrence: false,
         createdAt: today,
-        updatedAt: today
-      }
-    ],
-    notes: [
-      {
-        id: 'n-1',
-        title: 'Leitlinien für diese App',
-        bucketId: 'b-proj-2',
-        isPinned: true,
-        body: 'Keine Ordner-Labyrinthe, keine Markdown-Syntax, maximal 3 Fokus-Aufgaben am Tag. Termine mit fester Uhrzeit bleiben im Kalender.',
-        checklist: [
-          { id: 'c-1', text: 'Wochencheck sonntags in 5 Minuten erledigen', done: false },
-          { id: 'c-2', text: 'Monatlich JSON-Backup aufs NAS sichern', done: false }
-        ],
-        updatedAt: today
-      },
-      {
-        id: 'n-2',
-        title: 'Einkauf & Haushalt',
-        bucketId: 'b-area-1',
-        isPinned: false,
-        body: '',
-        checklist: [
-          { id: 'c-3', text: 'Hafermilch & Kaffeebohnen', done: false },
-          { id: 'c-4', text: 'Spülmaschinentabs', done: true }
-        ],
-        updatedAt: today
+        updatedAt: today,
+        completedAt: ''
       }
     ],
     events: [
       {
-        id: 'e-1',
-        title: 'Abstimmung Seminar-Vortrag',
+        id: 'demo-e1',
+        title: 'Vorlesung (Beispiel — wird durch Nextcloud ersetzt)',
         date: today,
-        startTime: '11:00',
-        endTime: '11:45',
+        startTime: '11:30',
+        endTime: '13:00',
         allDay: false,
-        location: 'Call',
-        category: 'Studium'
+        location: 'Campus',
+        calendarHref: 'demo-personal',
+        calendarName: 'Personal',
+        calendarColor: ''
       },
       {
-        id: 'e-2',
-        title: 'Sport / Ausgleich',
+        id: 'demo-e2',
+        title: 'No-Gi & Gi Training',
         date: today,
-        startTime: '18:00',
-        endTime: '19:00',
+        startTime: '17:00',
+        endTime: '18:30',
         allDay: false,
         location: '',
-        category: 'Privat'
+        calendarHref: 'demo-personal',
+        calendarName: 'Personal',
+        calendarColor: ''
       },
       {
-        id: 'e-3',
-        title: 'Wochenplanung',
+        id: 'demo-e3',
+        title: 'Weekly Review',
         date: tomorrow,
-        startTime: '10:00',
-        endTime: '10:20',
+        startTime: '16:00',
+        endTime: '16:30',
         allDay: false,
         location: '',
-        category: 'Privat'
-      },
-      {
-        id: 'e-4',
-        title: 'Status-Sync',
-        date: inFiveDays,
-        startTime: '09:30',
-        endTime: '10:00',
-        allDay: false,
-        location: 'Büro',
-        category: 'Arbeit'
+        calendarHref: 'demo-personal',
+        calendarName: 'Personal',
+        calendarColor: ''
       }
     ],
     settings: {
       darkMode: false,
-      hiddenCategories: [],
       lastBackupAt: '',
-      lastReviewAt: ''
+      lastReviewAt: '',
+      nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
     }
   };
 }
 
-export function createEmptyData() {
+export function createEmptyData(existingSettings = null) {
   return {
-    version: 1,
-    buckets: [
-      { id: 'b-default-area', name: 'Alltag', kind: 'area' }
-    ],
+    version: 2,
     tasks: [],
-    notes: [],
     events: [],
-    settings: {
-      darkMode: false,
-      hiddenCategories: [],
-      lastBackupAt: '',
-      lastReviewAt: ''
-    }
+    settings: existingSettings
+      ? {
+          ...existingSettings,
+          nextcloud: {
+            ...DEFAULT_NEXTCLOUD_SETTINGS,
+            ...(existingSettings.nextcloud || {})
+          }
+        }
+      : {
+          darkMode: false,
+          lastBackupAt: '',
+          lastReviewAt: '',
+          nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
+        }
   };
 }

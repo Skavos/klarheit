@@ -1,29 +1,82 @@
-import { useState, useEffect, useCallback } from 'react';
-import { createInitialData, createEmptyData } from '../data/seed';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  createInitialData,
+  createEmptyData,
+  DEFAULT_NEXTCLOUD_SETTINGS
+} from '../data/seed';
 import { toISODate } from '../utils/dates';
+import {
+  pullAllFromNextcloud,
+  putTaskToNextcloud,
+  moveTaskInNextcloud,
+  deleteTaskFromNextcloud
+} from '../utils/caldav';
 
-const STORAGE_KEY = 'klarheit_gtd_v1';
+const STORAGE_KEY = 'klarheit_gtd_v2';
+const LEGACY_STORAGE_KEY = 'klarheit_gtd_v1';
+const QUEUE_STORAGE_KEY = 'klarheit_sync_queue_v1';
+
+function generateUid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `kl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function normalizeTask(t) {
+  const today = toISODate();
+  const status = t.status || 'inbox';
+  return {
+    id: t.id || t.uid || generateUid(),
+    uid: t.uid || t.id || generateUid(),
+    title: t.title || '(Ohne Titel)',
+    details: t.details || '',
+    status,
+    originList: t.originList || (status === 'done' ? 'next' : status),
+    listHref: t.listHref || '',
+    href: t.href || '',
+    etag: t.etag || '',
+    rawIcs: t.rawIcs || '',
+    dueDate: t.dueDate || '',
+    startDate: t.startDate || '',
+    isFocus: Boolean(t.isFocus) && status !== 'done',
+    focusDate: t.isFocus ? t.focusDate || t.updatedAt || today : '',
+    contexts: Array.isArray(t.contexts) ? t.contexts : [],
+    otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
+    waitingFor: t.waitingFor || '',
+    deferCount: Number(t.deferCount || 0),
+    hasRecurrence: Boolean(t.hasRecurrence),
+    createdAt: t.createdAt || today,
+    updatedAt: t.updatedAt || t.createdAt || today,
+    completedAt: status === 'done' ? t.completedAt || t.updatedAt || today : ''
+  };
+}
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return createInitialData();
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.notes)) {
+    if (!parsed || !Array.isArray(parsed.tasks)) {
       return createInitialData();
     }
+    const prevSettings = parsed.settings || {};
     return {
-      version: 1,
-      buckets: parsed.buckets || [],
-      tasks: parsed.tasks || [],
-      notes: parsed.notes || [],
-      events: parsed.events || [],
+      version: 2,
+      tasks: parsed.tasks.map(normalizeTask),
+      events: Array.isArray(parsed.events) ? parsed.events : [],
       settings: {
-        darkMode: false,
-        hiddenCategories: [],
-        lastBackupAt: '',
-        lastReviewAt: '',
-        ...(parsed.settings || {})
+        darkMode: Boolean(prevSettings.darkMode),
+        lastBackupAt: prevSettings.lastBackupAt || '',
+        lastReviewAt: prevSettings.lastReviewAt || '',
+        nextcloud: {
+          ...DEFAULT_NEXTCLOUD_SETTINGS,
+          ...(prevSettings.nextcloud || {}),
+          listMapping: {
+            ...DEFAULT_NEXTCLOUD_SETTINGS.listMapping,
+            ...(prevSettings.nextcloud?.listMapping || {})
+          }
+        }
       }
     };
   } catch {
@@ -31,10 +84,35 @@ function loadState() {
   }
 }
 
+function loadQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function getTargetListHref(nc, statusKey, fallbackHref = '') {
+  const mapping = nc?.listMapping || {};
+  return mapping[statusKey] || fallbackHref || mapping.next || mapping.inbox || '';
+}
+
 export function useLocalStore() {
   const [data, setData] = useState(loadState);
+  const [queue, setQueue] = useState(loadQueue);
+  const [syncStatus, setSyncStatus] = useState({
+    syncing: false,
+    error: ''
+  });
+
+  const dataRef = useRef(data);
+  const queueRef = useRef(queue);
+  const syncingRef = useRef(false);
 
   useEffect(() => {
+    dataRef.current = data;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (err) {
@@ -42,6 +120,16 @@ export function useLocalStore() {
     }
   }, [data]);
 
+  useEffect(() => {
+    queueRef.current = queue;
+    try {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
+    } catch (err) {
+      console.error('Queue speichern fehlgeschlagen:', err);
+    }
+  }, [queue]);
+
+  // Apply dark mode + theme-color meta
   useEffect(() => {
     const root = document.documentElement;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
@@ -54,128 +142,378 @@ export function useLocalStore() {
     }
   }, [data.settings.darkMode]);
 
-  const makeId = (prefix) =>
-    `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  const executeOpOnNextcloud = useCallback(async (nc, op) => {
+    if (op.type === 'delete') {
+      await deleteTaskFromNextcloud(nc, op.href);
+      return null;
+    }
+    if (op.type === 'move') {
+      return moveTaskInNextcloud(nc, op.task, op.oldHref, op.targetListHref);
+    }
+    return putTaskToNextcloud(nc, op.task, op.targetListHref);
+  }, []);
 
-  const addTask = useCallback((partial) => {
-    const today = toISODate();
-    const task = {
-      id: makeId('t'),
-      title: partial.title.trim(),
-      details: partial.details || '',
-      status: partial.status || 'inbox',
-      bucketId: partial.bucketId || '',
-      dueDate: partial.dueDate || '',
-      startDate: partial.startDate || '',
-      isFocus: Boolean(partial.isFocus),
-      waitingFor: partial.waitingFor || '',
-      createdAt: today,
-      updatedAt: today
+  const enqueueAndPush = useCallback(
+    (op) => {
+      const nc = dataRef.current.settings.nextcloud;
+      if (!nc?.enabled) return;
+
+      const opWithId = { ...op, opId: generateUid() };
+      setQueue((prev) => [...prev, opWithId]);
+
+      (async () => {
+        try {
+          const result = await executeOpOnNextcloud(nc, opWithId);
+          setQueue((prev) => prev.filter((item) => item.opId !== opWithId.opId));
+          if (result && opWithId.task?.id) {
+            setData((prev) => ({
+              ...prev,
+              tasks: prev.tasks.map((t) =>
+                t.id === opWithId.task.id
+                  ? {
+                      ...t,
+                      href: result.href,
+                      listHref: result.listHref,
+                      etag: result.etag,
+                      rawIcs: result.rawIcs
+                    }
+                  : t
+              )
+            }));
+          }
+          setSyncStatus((s) => (s.error ? { ...s, error: '' } : s));
+        } catch (err) {
+          // Keep in queue for automatic retry once online
+          setSyncStatus((s) => ({
+            ...s,
+            error: err?.message || 'Änderung zwischengespeichert (Offline).'
+          }));
+        }
+      })();
+    },
+    [executeOpOnNextcloud]
+  );
+
+  const syncNow = useCallback(
+    async (overrideNcConfig = null) => {
+      const nc = overrideNcConfig || dataRef.current.settings.nextcloud;
+      if (!nc?.enabled || syncingRef.current) return false;
+
+      syncingRef.current = true;
+      setSyncStatus({ syncing: true, error: '' });
+
+      try {
+        // 1. Flush pending offline operations first
+        const pending = [...queueRef.current];
+        const remaining = [];
+        for (const op of pending) {
+          try {
+            await executeOpOnNextcloud(nc, op);
+          } catch (err) {
+            remaining.push(op);
+            throw err;
+          }
+        }
+        setQueue(remaining);
+
+        // 2. Pull fresh events & tasks from Nextcloud
+        const { events, tasks } = await pullAllFromNextcloud(nc);
+        const nowIso = new Date().toISOString();
+
+        setData((prev) => ({
+          ...prev,
+          events,
+          tasks,
+          settings: {
+            ...prev.settings,
+            nextcloud: {
+              ...(overrideNcConfig || prev.settings.nextcloud),
+              lastSyncAt: nowIso
+            }
+          }
+        }));
+
+        setSyncStatus({ syncing: false, error: '' });
+        return true;
+      } catch (err) {
+        setSyncStatus({
+          syncing: false,
+          error: err?.message || 'Synchronisation fehlgeschlagen.'
+        });
+        return false;
+      } finally {
+        syncingRef.current = false;
+      }
+    },
+    [executeOpOnNextcloud]
+  );
+
+  // Auto-sync on mount, online reconnect, and tab focus (> 60s stale)
+  useEffect(() => {
+    if (dataRef.current.settings.nextcloud?.enabled) {
+      syncNow();
+    }
+
+    const handleOnline = () => {
+      if (dataRef.current.settings.nextcloud?.enabled) syncNow();
     };
-    setData((prev) => ({ ...prev, tasks: [task, ...prev.tasks] }));
-    return task;
-  }, []);
-
-  const updateTask = useCallback((id, patch) => {
-    const today = toISODate();
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === id ? { ...t, ...patch, updatedAt: today } : t
-      )
-    }));
-  }, []);
-
-  const deleteTask = useCallback((id) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id)
-    }));
-  }, []);
-
-  const addNote = useCallback((partial) => {
-    const today = toISODate();
-    const note = {
-      id: makeId('n'),
-      title: (partial.title || 'Unbenannte Notiz').trim(),
-      bucketId: partial.bucketId || '',
-      isPinned: Boolean(partial.isPinned),
-      body: partial.body || '',
-      checklist: partial.checklist || [],
-      updatedAt: today
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      const nc = dataRef.current.settings.nextcloud;
+      if (!nc?.enabled) return;
+      const last = nc.lastSyncAt ? new Date(nc.lastSyncAt).getTime() : 0;
+      if (Date.now() - last > 60_000 || queueRef.current.length > 0) {
+        syncNow();
+      }
     };
-    setData((prev) => ({ ...prev, notes: [note, ...prev.notes] }));
-    return note;
-  }, []);
 
-  const updateNote = useCallback((id, patch) => {
-    const today = toISODate();
-    setData((prev) => ({
-      ...prev,
-      notes: prev.notes.map((n) =>
-        n.id === id ? { ...n, ...patch, updatedAt: today } : n
-      )
-    }));
-  }, []);
-
-  const deleteNote = useCallback((id) => {
-    setData((prev) => ({
-      ...prev,
-      notes: prev.notes.filter((n) => n.id !== id)
-    }));
-  }, []);
-
-  const addBucket = useCallback((name, kind) => {
-    const bucket = { id: makeId('b'), name: name.trim(), kind };
-    setData((prev) => ({ ...prev, buckets: [...prev.buckets, bucket] }));
-    return bucket;
-  }, []);
-
-  const deleteBucket = useCallback((id) => {
-    setData((prev) => ({
-      ...prev,
-      buckets: prev.buckets.filter((b) => b.id !== id),
-      tasks: prev.tasks.map((t) => (t.bucketId === id ? { ...t, bucketId: '' } : t)),
-      notes: prev.notes.map((n) => (n.bucketId === id ? { ...n, bucketId: '' } : n))
-    }));
-  }, []);
-
-  const addEvent = useCallback((partial) => {
-    const event = {
-      id: makeId('e'),
-      title: partial.title.trim(),
-      date: partial.date || toISODate(),
-      startTime: partial.startTime || '09:00',
-      endTime: partial.endTime || '10:00',
-      allDay: Boolean(partial.allDay),
-      location: partial.location || '',
-      category: partial.category || 'Privat'
+    window.addEventListener('online', handleOnline);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-    setData((prev) => ({ ...prev, events: [...prev.events, event] }));
-    return event;
-  }, []);
+  }, [syncNow]);
 
-  const deleteEvent = useCallback((id) => {
-    setData((prev) => ({
-      ...prev,
-      events: prev.events.filter((e) => e.id !== id)
-    }));
-  }, []);
+  // --- Task CRUD ---
+
+  const addTask = useCallback(
+    (partial) => {
+      const today = toISODate();
+      const uid = generateUid();
+      const nc = dataRef.current.settings.nextcloud;
+      const status = partial.status || 'inbox';
+      const targetListHref = nc?.enabled ? getTargetListHref(nc, status) : '';
+
+      const newTask = normalizeTask({
+        id: uid,
+        uid,
+        title: (partial.title || '').trim() || 'Neue Aufgabe',
+        details: partial.details || '',
+        status,
+        originList: status === 'done' ? 'next' : status,
+        listHref: targetListHref,
+        dueDate: partial.dueDate || '',
+        startDate: partial.startDate || '',
+        isFocus: Boolean(partial.isFocus),
+        focusDate: partial.isFocus ? today : '',
+        contexts: partial.contexts || [],
+        waitingFor: partial.waitingFor || '',
+        deferCount: 0,
+        createdAt: today,
+        updatedAt: today
+      });
+
+      setData((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
+
+      if (nc?.enabled && targetListHref) {
+        enqueueAndPush({
+          type: 'put',
+          task: newTask,
+          targetListHref
+        });
+      }
+
+      return newTask;
+    },
+    [enqueueAndPush]
+  );
+
+  const updateTask = useCallback(
+    (id, patch) => {
+      const existing = dataRef.current.tasks.find((t) => t.id === id);
+      if (!existing) return null;
+
+      const today = toISODate();
+      const nc = dataRef.current.settings.nextcloud;
+
+      const nextStatus = patch.status !== undefined ? patch.status : existing.status;
+      const nextOriginList =
+        nextStatus !== 'done'
+          ? nextStatus
+          : patch.originList || existing.originList || 'next';
+
+      const nextIsFocus =
+        nextStatus === 'done'
+          ? false
+          : patch.isFocus !== undefined
+            ? patch.isFocus
+            : existing.isFocus;
+
+      const nextFocusDate = nextIsFocus
+        ? patch.focusDate || (patch.isFocus === true ? today : existing.focusDate || today)
+        : '';
+
+      const nextCompletedAt =
+        nextStatus === 'done'
+          ? patch.completedAt || existing.completedAt || today
+          : '';
+
+      const updated = normalizeTask({
+        ...existing,
+        ...patch,
+        status: nextStatus,
+        originList: nextOriginList,
+        isFocus: nextIsFocus,
+        focusDate: nextFocusDate,
+        completedAt: nextCompletedAt,
+        updatedAt: today
+      });
+
+      const oldListHref = existing.listHref;
+      const targetListHref = nc?.enabled
+        ? getTargetListHref(nc, nextOriginList, oldListHref)
+        : oldListHref;
+
+      const needsMove =
+        nc?.enabled &&
+        Boolean(existing.href) &&
+        Boolean(targetListHref) &&
+        Boolean(oldListHref) &&
+        targetListHref !== oldListHref;
+
+      const finalTask = needsMove
+        ? { ...updated, listHref: targetListHref }
+        : { ...updated, listHref: targetListHref || updated.listHref };
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === id ? finalTask : t))
+      }));
+
+      if (nc?.enabled && targetListHref) {
+        if (needsMove) {
+          enqueueAndPush({
+            type: 'move',
+            task: finalTask,
+            oldHref: existing.href,
+            targetListHref
+          });
+        } else {
+          enqueueAndPush({
+            type: 'put',
+            task: finalTask,
+            targetListHref
+          });
+        }
+      }
+
+      return { previous: existing, updated: finalTask };
+    },
+    [enqueueAndPush]
+  );
+
+  const deleteTask = useCallback(
+    (id) => {
+      const existing = dataRef.current.tasks.find((t) => t.id === id);
+      if (!existing) return null;
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== id)
+      }));
+
+      const nc = dataRef.current.settings.nextcloud;
+      if (nc?.enabled && existing.href) {
+        enqueueAndPush({
+          type: 'delete',
+          href: existing.href
+        });
+      }
+
+      return existing;
+    },
+    [enqueueAndPush]
+  );
+
+  const restoreTask = useCallback(
+    (snapshot) => {
+      if (!snapshot) return;
+      const nc = dataRef.current.settings.nextcloud;
+      const current = dataRef.current.tasks.find((t) => t.id === snapshot.id);
+
+      setData((prev) => {
+        const exists = prev.tasks.some((t) => t.id === snapshot.id);
+        return {
+          ...prev,
+          tasks: exists
+            ? prev.tasks.map((t) => (t.id === snapshot.id ? snapshot : t))
+            : [snapshot, ...prev.tasks]
+        };
+      });
+
+      if (nc?.enabled) {
+        const targetListHref = getTargetListHref(
+          nc,
+          snapshot.originList || (snapshot.status === 'done' ? 'next' : snapshot.status),
+          snapshot.listHref
+        );
+        if (!targetListHref) return;
+
+        if (current?.href && current.listHref && current.listHref !== targetListHref) {
+          enqueueAndPush({
+            type: 'move',
+            task: snapshot,
+            oldHref: current.href,
+            targetListHref
+          });
+        } else {
+          enqueueAndPush({
+            type: 'put',
+            task: snapshot,
+            targetListHref
+          });
+        }
+      }
+    },
+    [enqueueAndPush]
+  );
+
+  // --- Settings & Backup ---
 
   const updateSettings = useCallback((patch) => {
     setData((prev) => ({
       ...prev,
-      settings: { ...prev.settings, ...patch }
+      settings: {
+        ...prev.settings,
+        ...patch
+      }
+    }));
+  }, []);
+
+  const updateNextcloudSettings = useCallback((patch) => {
+    setData((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        nextcloud: {
+          ...prev.settings.nextcloud,
+          ...patch
+        }
+      }
     }));
   }, []);
 
   const exportBackup = useCallback(() => {
     const today = toISODate();
-    const payload = {
-      ...data,
-      exportedAt: new Date().toISOString()
+    // Strip Nextcloud password from exported JSON for safety
+    const safeData = {
+      ...dataRef.current,
+      settings: {
+        ...dataRef.current.settings,
+        lastBackupAt: today,
+        nextcloud: {
+          ...dataRef.current.settings.nextcloud,
+          password: ''
+        }
+      }
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    setData((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, lastBackupAt: today }
+    }));
+
+    const blob = new Blob([JSON.stringify(safeData, null, 2)], {
       type: 'application/json'
     });
     const url = URL.createObjectURL(blob);
@@ -184,59 +522,65 @@ export function useLocalStore() {
     a.download = `klarheit-backup-${today}.json`;
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    updateSettings({ lastBackupAt: today });
-  }, [data, updateSettings]);
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, []);
 
-  const importBackup = useCallback((jsonText) => {
-    const parsed = JSON.parse(jsonText);
-    if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.notes)) {
-      throw new Error('Ungültiges Backup-Format');
+  const importBackup = useCallback((jsonString) => {
+    const parsed = JSON.parse(jsonString);
+    if (!parsed || !Array.isArray(parsed.tasks)) {
+      throw new Error('Ungültige Backup-Datei');
     }
+    const existingNc = dataRef.current.settings.nextcloud;
     setData({
-      version: 1,
-      buckets: parsed.buckets || [],
-      tasks: parsed.tasks || [],
-      notes: parsed.notes || [],
-      events: parsed.events || [],
+      version: 2,
+      tasks: parsed.tasks.map(normalizeTask),
+      events: Array.isArray(parsed.events) ? parsed.events : [],
       settings: {
-        darkMode: data.settings.darkMode,
-        hiddenCategories: [],
-        lastBackupAt: toISODate(),
-        lastReviewAt: '',
-        ...(parsed.settings || {})
+        darkMode: Boolean(parsed.settings?.darkMode),
+        lastBackupAt: parsed.settings?.lastBackupAt || '',
+        lastReviewAt: parsed.settings?.lastReviewAt || '',
+        nextcloud: {
+          ...DEFAULT_NEXTCLOUD_SETTINGS,
+          ...(parsed.settings?.nextcloud || {}),
+          // Keep current local password if backup had it stripped
+          password: parsed.settings?.nextcloud?.password || existingNc?.password || ''
+        }
       }
     });
-  }, [data.settings.darkMode]);
+  }, []);
 
   const resetToEmpty = useCallback(() => {
-    setData((prev) => ({
-      ...createEmptyData(),
-      settings: { ...createEmptyData().settings, darkMode: prev.settings.darkMode }
-    }));
+    setQueue([]);
+    setData((prev) => createEmptyData(prev.settings));
   }, []);
 
   const resetToSample = useCallback(() => {
+    setQueue([]);
+    const sample = createInitialData();
     setData((prev) => ({
-      ...createInitialData(),
-      settings: { ...createInitialData().settings, darkMode: prev.settings.darkMode }
+      ...sample,
+      settings: {
+        ...sample.settings,
+        darkMode: prev.settings.darkMode
+      }
     }));
   }, []);
 
   return {
     data,
+    syncStatus: {
+      ...syncStatus,
+      pendingCount: queue.length,
+      connected: Boolean(data.settings.nextcloud?.enabled)
+    },
+    syncNow,
     addTask,
     updateTask,
     deleteTask,
-    addNote,
-    updateNote,
-    deleteNote,
-    addBucket,
-    deleteBucket,
-    addEvent,
-    deleteEvent,
+    restoreTask,
     updateSettings,
+    updateNextcloudSettings,
     exportBackup,
     importBackup,
     resetToEmpty,

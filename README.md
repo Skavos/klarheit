@@ -1,17 +1,23 @@
-# Klarheit — Minimalistische GTD-Light & PARA PWA
+# Klarheit — Minimalistisches GTD-Cockpit für Nextcloud
 
-100 % Local-First Progressive Web App für Aufgaben, Wiedervorlagen, Notizen und Kalender-Export (`.ics`). Alle Daten bleiben lokal im Browser/auf dem Handy und lassen sich als einzelne JSON-Datei sichern.
+Ruhige, verhaltensorientierte PWA als Tages-Cockpit über deine bestehende Nextcloud-Infrastruktur:
 
-## Lokal testen (VS Code)
+- **Kalender (Read-Only aus Nextcloud):** Zeigt deine Termine inkl. wiederkehrender Serien + Kapazitäts-Check (`Std. belegt`). Termine pflegst du weiterhin in Fossify Calendar / Nextcloud.
+- **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & Wiederholungen).
+- **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
+- **Verhaltenspsychologische Leitplanken:** WIP-Limit von 3 Fokus-Aufgaben, Morgen-Fokus-Check-In, Prokrastinations-Unterbrecher ab 2× Verschieben, Energie-/Kontext-Filter (`15 Min`, `Wenig Energie`, `Deep Work`, `PC`, `Unterwegs`), 5-Sekunden-Undo und geführter 5-Schritte-Wochencheck.
+
+## Einrichtung (Cloudflare Worker + Nextcloud)
+
+1. Erstelle in Nextcloud unter **Einstellungen → Sicherheit → Geräte & Sitzungen** ein neues **App-Passwort** (z. B. `Klarheit PWA`).
+2. Lege bei [dash.cloudflare.com](https://dash.cloudflare.com) (kostenloser Free-Plan) unter **Workers & Pages → Create Worker** einen neuen Worker an und kopiere den Inhalt von [`cloudflare-worker/worker.js`](./cloudflare-worker/worker.js) hinein → **Deploy**.
+3. Öffne deine PWA unter `https://skavos.github.io/klarheit/`, tippe oben rechts auf das **Cloud-Symbol**, trage deine Worker-URL, CalDAV-Home-URL, Benutzernamen und das App-Passwort ein und klicke auf **„Verbinden & Listen erkennen“**.
+
+## Lokal entwickeln
 
 ```bash
 npm install
 npm run dev
 ```
 
-## Automatisches Deployment auf GitHub Pages
-
-1. Neues GitHub-Repository anlegen und diesen Ordner auf den Branch `main` pushen.
-2. Auf GitHub unter **Settings → Pages → Source** auf **GitHub Actions** umstellen.
-3. Nach ca. 1 Minute ist die App unter `https://<dein-name>.github.io/<repo-name>/` per HTTPS erreichbar.
-4. Link am Handy in Chrome/Firefox öffnen → **„App installieren“ / „Zum Startbildschirm hinzufügen“**.
+Desktop-Shortcuts: `N` = Schnellerfassung, `R` = Sync, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Modal schließen.

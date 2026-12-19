@@ -1,38 +1,49 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Trash2, Download, SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Cloud, Check, X } from 'lucide-react';
 import TaskRow from './TaskRow';
-import { toISODate, addDays, formatShortDate, isDeferred } from '../utils/dates';
-import { downloadEventICS } from '../utils/ics';
-
-const CATEGORIES = ['Privat', 'Arbeit', 'Studium'];
+import {
+  toISODate,
+  addDays,
+  formatShortDate,
+  isDeferred,
+  isStaleFocus,
+  isActiveFocusToday,
+  calcBookedMinutes,
+  formatDurationHours
+} from '../utils/dates';
+import { CONTEXT_TAGS } from '../utils/caldav';
 
 export default function TodayView({
   tasks,
   events,
-  buckets,
-  hiddenCategories,
-  onToggleCategory,
+  nextcloud,
+  onToggleCalendarVisibility,
+  onOpenSyncSettings,
   onToggleDone,
   onToggleFocus,
+  onConfirmStaleFocus,
+  onReleaseStaleFocus,
+  onReleaseAllStaleFocus,
   onSelectTask,
-  onDeferTomorrow,
-  onOpenEventModal,
-  onDeleteEvent
+  onDeferTask,
+  onUpdateTask,
+  onDeleteTask
 }) {
   const [range, setRange] = useState('today'); // today | tomorrow | week
-  const [showFilters, setShowFilters] = useState(false);
+  const [showCalFilters, setShowCalFilters] = useState(false);
+  const [contextFilter, setContextFilter] = useState('');
+  const [showDoneToday, setShowDoneToday] = useState(false);
+
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const weekEnd = addDays(today, 7);
 
-  const bucketMap = useMemo(
-    () => Object.fromEntries(buckets.map((b) => [b.id, b.name])),
-    [buckets]
-  );
+  const calendars = nextcloud?.calendars || [];
+  const hiddenCalendars = nextcloud?.hiddenCalendars || [];
 
   const visibleEvents = useMemo(() => {
     return events
-      .filter((e) => !hiddenCategories.includes(e.category))
+      .filter((e) => !hiddenCalendars.includes(e.calendarHref))
       .filter((e) => {
         if (range === 'today') return e.date === today;
         if (range === 'tomorrow') return e.date === tomorrow;
@@ -44,37 +55,118 @@ export default function TodayView({
         if (!a.allDay && b.allDay) return 1;
         return (a.startTime || '').localeCompare(b.startTime || '');
       });
-  }, [events, hiddenCategories, range, today, tomorrow, weekEnd]);
+  }, [events, hiddenCalendars, range, today, tomorrow, weekEnd]);
 
-  const activeTasks = useMemo(
-    () => tasks.filter((t) => t.status !== 'done' && !isDeferred(t, today)),
+  const todayEvents = useMemo(
+    () =>
+      events.filter(
+        (e) => e.date === today && !hiddenCalendars.includes(e.calendarHref)
+      ),
+    [events, hiddenCalendars, today]
+  );
+
+  const bookedMinutesToday = useMemo(() => calcBookedMinutes(todayEvents), [todayEvents]);
+  const isHeavyCalendarDay = bookedMinutesToday >= 300; // >= 5 Std. verplant
+
+  const matchesContext = (task) =>
+    !contextFilter || (task.contexts || []).includes(contextFilter);
+
+  const staleFocusTasks = useMemo(
+    () => tasks.filter((t) => isStaleFocus(t, today)),
     [tasks, today]
   );
 
   const focusTasks = useMemo(
-    () => activeTasks.filter((t) => t.isFocus),
-    [activeTasks]
+    () => tasks.filter((t) => isActiveFocusToday(t, today)).filter(matchesContext),
+    [tasks, today, contextFilter]
   );
 
   const dueTasks = useMemo(
     () =>
-      activeTasks
-        .filter((t) => !t.isFocus && t.dueDate && t.dueDate <= today)
+      tasks
+        .filter(
+          (t) =>
+            t.status !== 'done' &&
+            !isDeferred(t, today) &&
+            !t.isFocus &&
+            t.dueDate &&
+            t.dueDate <= today
+        )
+        .filter(matchesContext)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
-    [activeTasks, today]
+    [tasks, today, contextFilter]
   );
 
-  const doneTodayCount = useMemo(
-    () => tasks.filter((t) => t.status === 'done' && t.updatedAt === today).length,
+  const doneTodayTasks = useMemo(
+    () => tasks.filter((t) => t.status === 'done' && t.completedAt === today),
     [tasks, today]
   );
 
+  const availableContextsToday = useMemo(() => {
+    const used = new Set();
+    for (const t of tasks) {
+      if (t.status === 'done' || isDeferred(t, today)) continue;
+      if (t.isFocus || (t.dueDate && t.dueDate <= today)) {
+        for (const c of t.contexts || []) used.add(c);
+      }
+    }
+    return CONTEXT_TAGS.filter((c) => used.has(c.id));
+  }, [tasks, today]);
+
   return (
     <div className="space-y-8">
-      {/* Kalender-Block (CRAP Proximity: Termine stehen ruhig direkt ueber dem Fokus) */}
+      {/* Morgen-Fokus-Check-In: Verhindert still veraltende Fokus-Sterne von gestern */}
+      {staleFocusTasks.length > 0 && (
+        <section className="p-4 rounded-md bg-paper-surface dark:bg-obsidian-surface border border-paper-border dark:border-obsidian-border space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
+              Neuer Tag · Fokus von gestern
+            </h2>
+            <button
+              type="button"
+              onClick={() => onReleaseAllStaleFocus(staleFocusTasks)}
+              className="text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+            >
+              Alle freigeben
+            </button>
+          </div>
+          <p className="text-xs text-ink-secondary dark:text-chalk-secondary leading-relaxed">
+            Wähle bewusst, was heute wirklich zählt — alles andere wandert schuldfrei zurück in „Nächste“.
+          </p>
+          <div className="divide-y divide-paper-border dark:divide-obsidian-border border-t border-paper-border dark:border-obsidian-border">
+            {staleFocusTasks.map((t) => (
+              <div key={t.id} className="py-2.5 flex items-center justify-between gap-3">
+                <span className="text-sm text-ink dark:text-chalk min-w-0 truncate">
+                  {t.title}
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onConfirmStaleFocus(t)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-ink text-paper dark:bg-chalk dark:text-obsidian rounded"
+                  >
+                    <Check className="h-3 w-3" strokeWidth={2} />
+                    Heute
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onReleaseStaleFocus(t)}
+                    title="Zurück in Nächste"
+                    className="p-1 text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Kalender-Block (Read-Only aus Nextcloud + Kapazitäts-Realitätscheck) */}
       <section>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
               Kalender
             </h2>
@@ -100,49 +192,48 @@ export default function TodayView({
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-label="Kalender filtern"
-              className={`p-1.5 rounded transition-colors ${
-                showFilters || hiddenCategories.length > 0
-                  ? 'text-accent dark:text-accent-dark'
-                  : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
-              }`}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
-            </button>
-            <button
-              type="button"
-              onClick={onOpenEventModal}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-ink dark:text-chalk border border-paper-border dark:border-obsidian-border rounded hover:bg-paper-subtle dark:hover:bg-obsidian-subtle transition-colors"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.8} />
-              Termin
-            </button>
+          <div className="flex items-center gap-2">
+            {range === 'today' && bookedMinutesToday > 0 && (
+              <span className="text-xs tabular-nums text-ink-muted dark:text-chalk-muted">
+                {formatDurationHours(bookedMinutesToday)} belegt
+              </span>
+            )}
+            {calendars.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowCalFilters((v) => !v)}
+                aria-label="Nextcloud-Kalender filtern"
+                className={`p-1.5 rounded transition-colors ${
+                  showCalFilters || hiddenCalendars.length > 0
+                    ? 'text-accent dark:text-accent-dark'
+                    : 'text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.7} />
+              </button>
+            )}
           </div>
         </div>
 
-        {showFilters && (
+        {showCalFilters && calendars.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center gap-1.5 pb-2 border-b border-paper-border dark:border-obsidian-border">
             <span className="text-[11px] text-ink-muted dark:text-chalk-muted mr-1">
               Sichtbar:
             </span>
-            {CATEGORIES.map((cat) => {
-              const hidden = hiddenCategories.includes(cat);
+            {calendars.map((cal) => {
+              const hidden = hiddenCalendars.includes(cal.href);
               return (
                 <button
-                  key={cat}
+                  key={cal.href}
                   type="button"
-                  onClick={() => onToggleCategory(cat)}
+                  onClick={() => onToggleCalendarVisibility(cal.href)}
                   className={`px-2 py-0.5 text-xs rounded border transition-colors ${
                     hidden
                       ? 'border-paper-border dark:border-obsidian-border text-ink-muted dark:text-chalk-muted line-through'
                       : 'border-ink/30 dark:border-chalk/30 text-ink dark:text-chalk'
                   }`}
                 >
-                  {cat}
+                  {cal.name}
                 </button>
               );
             })}
@@ -158,57 +249,95 @@ export default function TodayView({
             {visibleEvents.map((ev) => (
               <div
                 key={ev.id}
-                className="group flex items-baseline justify-between gap-3 py-2.5 text-sm"
+                className="flex items-baseline justify-between gap-3 py-2.5 text-sm"
               >
                 <div className="flex items-baseline gap-3 min-w-0">
-                  <span className="w-20 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
+                  <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
                     {range === 'week' && (
                       <span className="block text-[11px] text-ink-muted dark:text-chalk-muted">
                         {formatShortDate(ev.date)}
                       </span>
                     )}
-                    {ev.allDay ? 'Ganztägig' : `${ev.startTime}–${ev.endTime}`}
+                    {ev.allDay
+                      ? 'Ganztägig'
+                      : ev.endTime
+                        ? `${ev.startTime}–${ev.endTime}`
+                        : ev.startTime}
                   </span>
                   <div className="min-w-0">
                     <p className="text-ink dark:text-chalk truncate">{ev.title}</p>
-                    {(ev.location || ev.category) && (
-                      <p className="text-xs text-ink-muted dark:text-chalk-muted">
-                        {[ev.category, ev.location].filter(Boolean).join(' · ')}
+                    {(ev.location || (calendars.length > 1 && ev.calendarName)) && (
+                      <p className="text-xs text-ink-muted dark:text-chalk-muted truncate">
+                        {[ev.location, calendars.length > 1 ? ev.calendarName : '']
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     )}
                   </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0 opacity-70 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                  <button
-                    type="button"
-                    onClick={() => downloadEventICS(ev)}
-                    title="Als .ics für Nextcloud/Kalender speichern"
-                    className="p-1 text-ink-secondary hover:text-ink dark:text-chalk-secondary dark:hover:text-chalk"
-                  >
-                    <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteEvent(ev.id)}
-                    title="Termin entfernen"
-                    className="p-1 text-ink-muted hover:text-accent dark:text-chalk-muted dark:hover:text-accent-dark"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  </button>
                 </div>
               </div>
             ))}
           </div>
         )}
+
+        {!nextcloud?.enabled && (
+          <button
+            type="button"
+            onClick={onOpenSyncSettings}
+            className="mt-2 inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk transition-colors"
+          >
+            <Cloud className="h-3.5 w-3.5" strokeWidth={1.6} />
+            Beispieldaten aktiv — Nextcloud-Kalender & Aufgaben verbinden
+          </button>
+        )}
       </section>
+
+      {/* Kontext-/Energie-Filter (nur sichtbar wenn heute relevante Tags existieren) */}
+      {availableContextsToday.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto -mt-3">
+          <button
+            type="button"
+            onClick={() => setContextFilter('')}
+            className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+              !contextFilter
+                ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
+                : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+            }`}
+          >
+            Alle
+          </button>
+          {availableContextsToday.map((ctx) => (
+            <button
+              key={ctx.id}
+              type="button"
+              onClick={() =>
+                setContextFilter(contextFilter === ctx.id ? '' : ctx.id)
+              }
+              className={`px-2.5 py-1 text-xs rounded whitespace-nowrap transition-colors ${
+                contextFilter === ctx.id
+                  ? 'bg-paper-subtle dark:bg-obsidian-subtle text-ink dark:text-chalk font-medium'
+                  : 'text-ink-secondary dark:text-chalk-secondary hover:text-ink dark:hover:text-chalk'
+              }`}
+            >
+              {ctx.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Fokus (WIP-Limit: max. 3 Aufgaben) */}
       <section>
-        <div className="flex items-baseline justify-between mb-2">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
-            Heute im Fokus
-          </h2>
+        <div className="flex items-baseline justify-between gap-2 mb-2">
+          <div className="flex items-baseline gap-2.5">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-accent dark:text-accent-dark">
+              Heute im Fokus
+            </h2>
+            {isHeavyCalendarDay && (
+              <span className="text-[11px] text-ink-muted dark:text-chalk-muted">
+                Voller Tag — 1–2 reichen
+              </span>
+            )}
+          </div>
           <span className="text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
             {focusTasks.length} / 3
           </span>
@@ -217,25 +346,28 @@ export default function TodayView({
         <div className="border-t border-paper-border dark:border-obsidian-border">
           {focusTasks.length === 0 ? (
             <p className="py-5 text-sm text-ink-muted dark:text-chalk-muted">
-              Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.
+              {contextFilter
+                ? 'Keine Fokus-Aufgabe mit diesem Filter.'
+                : 'Wähle bis zu drei Aufgaben mit dem Stern als Tagesfokus.'}
             </p>
           ) : (
             focusTasks.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}
-                bucketName={bucketMap[task.bucketId]}
                 onToggleDone={onToggleDone}
                 onToggleFocus={onToggleFocus}
                 onSelect={onSelectTask}
-                onDeferTomorrow={onDeferTomorrow}
+                onDeferTask={onDeferTask}
+                onUpdateTask={onUpdateTask}
+                onDeleteTask={onDeleteTask}
               />
             ))
           )}
         </div>
       </section>
 
-      {/* Faellig heute / Ueberfaellig */}
+      {/* Fällig heute / Überfällig */}
       {dueTasks.length > 0 && (
         <section>
           <div className="flex items-baseline justify-between mb-2">
@@ -251,21 +383,41 @@ export default function TodayView({
               <TaskRow
                 key={task.id}
                 task={task}
-                bucketName={bucketMap[task.bucketId]}
                 onToggleDone={onToggleDone}
                 onToggleFocus={onToggleFocus}
                 onSelect={onSelectTask}
-                onDeferTomorrow={onDeferTomorrow}
+                onDeferTask={onDeferTask}
+                onUpdateTask={onUpdateTask}
+                onDeleteTask={onDeleteTask}
               />
             ))}
           </div>
         </section>
       )}
 
-      {doneTodayCount > 0 && (
-        <p className="text-xs text-ink-muted dark:text-chalk-muted tabular-nums pt-2">
-          Heute erledigt: {doneTodayCount}
-        </p>
+      {/* Heute erledigt (klappbar, sauber über completedAt) */}
+      {doneTodayTasks.length > 0 && (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowDoneToday((v) => !v)}
+            className="text-xs text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk tabular-nums"
+          >
+            Heute erledigt: {doneTodayTasks.length}
+          </button>
+          {showDoneToday && (
+            <div className="mt-2 border-t border-paper-border dark:border-obsidian-border">
+              {doneTodayTasks.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggleDone={onToggleDone}
+                  onSelect={onSelectTask}
+                />
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { CONTEXT_TAGS } from '../utils/caldav';
 
 export default function TaskDrawer({
   task,
+  projects = [],
   onClose,
   onUpdate,
   onDelete,
@@ -142,6 +143,26 @@ export default function TaskDrawer({
               <option value="done">Erledigt</option>
             </select>
           </div>
+
+          {form.status !== 'projects' && projects.length > 0 && (
+            <div className="col-span-2">
+              <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">
+                Zugehöriges Projekt (optional)
+              </label>
+              <select
+                value={form.projectId || ''}
+                onChange={(e) => save({ projectId: e.target.value })}
+                className="w-full px-2.5 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+              >
+                <option value="">— Kein Projekt —</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-[11px] text-ink-secondary dark:text-chalk-secondary mb-1">

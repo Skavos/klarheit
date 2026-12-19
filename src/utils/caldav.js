@@ -493,8 +493,10 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   let completedAt = '';
   let waitingFor = '';
   let focusDate = '';
+  let projectId = '';
   let deferCount = 0;
   let hasRecurrence = false;
+  let rrule = '';
   const rawCategories = [];
 
   for (const line of lines) {
@@ -551,9 +553,13 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
       }
       case 'RRULE':
         hasRecurrence = true;
+        rrule = prop.value.trim();
         break;
       case 'X-KLARHEIT-FOCUS-DATE':
         focusDate = prop.value.trim().slice(0, 10);
+        break;
+      case 'X-KLARHEIT-PROJECT-UID':
+        projectId = prop.value.trim();
         break;
       case 'X-KLARHEIT-DEFER-COUNT':
         deferCount = Math.max(0, parseInt(prop.value.trim(), 10) || 0);
@@ -601,8 +607,10 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     contexts,
     otherCategories,
     waitingFor,
+    projectId,
     deferCount,
     hasRecurrence,
+    rrule,
     createdAt: createdAt || today,
     updatedAt: updatedAt || createdAt || today,
     completedAt: isCompleted ? completedAt || updatedAt || today : '',
@@ -662,6 +670,7 @@ const MANAGED_VTODO_PROPS = new Set([
   'LAST-MODIFIED',
   'DTSTAMP',
   'X-KLARHEIT-FOCUS-DATE',
+  'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
   'X-KLARHEIT-WAITING-FOR'
 ]);
@@ -708,6 +717,9 @@ function buildManagedLines(task) {
 
   if (task.isFocus && task.focusDate && task.status !== 'done') {
     lines.push(`X-KLARHEIT-FOCUS-DATE:${task.focusDate}`);
+  }
+  if (task.projectId && task.projectId.trim()) {
+    lines.push(`X-KLARHEIT-PROJECT-UID:${task.projectId.trim()}`);
   }
   if (task.deferCount > 0) {
     lines.push(`X-KLARHEIT-DEFER-COUNT:${task.deferCount}`);
@@ -878,4 +890,207 @@ export async function pullAllFromNextcloud(config) {
   const tasks = taskArrays.flat();
 
   return { events, tasks };
+}
+
+// --- Safe RRULE Advancement (Tasks.org-compatible) ---
+
+const BYDAY_INDEX = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+function addMonthsClamped(isoDate, months) {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const targetMonthIdx = m - 1 + months;
+  const targetYear = y + Math.floor(targetMonthIdx / 12);
+  const normMonth = ((targetMonthIdx % 12) + 12) % 12;
+  const maxDay = new Date(targetYear, normMonth + 1, 0).getDate();
+  return toISODate(new Date(targetYear, normMonth, Math.min(d, maxDay)));
+}
+
+function stepRruleOnce(isoDate, freq, interval, byDays) {
+  if (freq === 'DAILY') return addDays(isoDate, interval);
+  if (freq === 'MONTHLY') return addMonthsClamped(isoDate, interval);
+  if (freq === 'YEARLY') return addMonthsClamped(isoDate, interval * 12);
+  if (freq === 'WEEKLY') {
+    if (byDays.length > 0) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      const curDow = new Date(y, m - 1, d).getDay();
+      const sorted = [...byDays].sort((a, b) => a - b);
+      const nextInWeek = sorted.find((dow) => dow > curDow);
+      if (nextInWeek !== undefined) {
+        return addDays(isoDate, nextInWeek - curDow);
+      }
+      // Jump to first matching weekday in +interval weeks
+      const daysToWeekStart = 7 * interval - curDow;
+      return addDays(isoDate, daysToWeekStart + sorted[0]);
+    }
+    return addDays(isoDate, 7 * interval);
+  }
+  return null;
+}
+
+/**
+ * Computes the next startDate/dueDate for a recurring VTODO without destroying RRULE.
+ * Returns null if no supported RRULE exists, or { donePermanently: true } if past UNTIL.
+ */
+export function computeNextRecurrence(task, today = toISODate()) {
+  if (!task?.hasRecurrence || !task.rrule) return null;
+
+  const parts = Object.fromEntries(
+    task.rrule
+      .split(';')
+      .map((p) => p.split('='))
+      .filter(([k, v]) => k && v)
+      .map(([k, v]) => [k.trim().toUpperCase(), v.trim().toUpperCase()])
+  );
+
+  const freq = parts.FREQ;
+  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return null;
+
+  const interval = Math.max(1, parseInt(parts.INTERVAL || '1', 10) || 1);
+  const byDays = (parts.BYDAY || '')
+    .split(',')
+    .map((tok) => tok.replace(/^[+-]?\d+/, ''))
+    .map((tok) => BYDAY_INDEX[tok])
+    .filter((idx) => idx !== undefined);
+
+  let untilIso = '';
+  if (parts.UNTIL && /^\d{8}/.test(parts.UNTIL)) {
+    untilIso = `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}`;
+  }
+
+  const anchor = task.dueDate || task.startDate || today;
+  let nextAnchor = stepRruleOnce(anchor, freq, interval, byDays);
+  let guard = 0;
+  while (nextAnchor && nextAnchor <= today && guard < 400) {
+    nextAnchor = stepRruleOnce(nextAnchor, freq, interval, byDays);
+    guard++;
+  }
+  if (!nextAnchor) return null;
+
+  if (untilIso && nextAnchor > untilIso) {
+    return { donePermanently: true };
+  }
+
+  let nextStartDate = task.startDate;
+  let nextDueDate = task.dueDate;
+
+  if (task.startDate && task.dueDate) {
+    const [sy, sm, sd] = task.startDate.split('-').map(Number);
+    const [dy, dm, dd] = task.dueDate.split('-').map(Number);
+    const deltaDays = Math.round(
+      (Date.UTC(dy, dm - 1, dd) - Date.UTC(sy, sm - 1, sd)) / 86400000
+    );
+    nextDueDate = nextAnchor;
+    nextStartDate = addDays(nextAnchor, -deltaDays);
+  } else if (task.dueDate) {
+    nextDueDate = nextAnchor;
+  } else {
+    nextStartDate = nextAnchor;
+  }
+
+  return {
+    donePermanently: false,
+    startDate: nextStartDate,
+    dueDate: nextDueDate,
+    nextDate: nextAnchor
+  };
+}
+
+// --- Smart Project <-> Next Action Matching ---
+
+const PROJECT_STOPWORDS = new Set([
+  'projekt',
+  'projekte',
+  'bestanden',
+  'geschafft',
+  'abgegeben',
+  'eingereicht',
+  'bestätigt',
+  'bestaetigt',
+  'fertig',
+  'klären',
+  'klaeren',
+  'machen',
+  'prüfen',
+  'pruefen',
+  'starten',
+  'kurztest',
+  'klausur',
+  'vortrag',
+  'master',
+  'bewerbung',
+  'eignung',
+  'allgemeine',
+  'und',
+  'oder',
+  'mit',
+  'für',
+  'fuer',
+  'bei',
+  'der',
+  'die',
+  'das',
+  'den',
+  'dem',
+  'ein',
+  'eine'
+]);
+
+function extractProjectKeywords(title) {
+  const tokens = String(title || '')
+    .toLowerCase()
+    .split(/[^a-zäöüß0-9]+/i)
+    .filter((w) => w.length >= 3 && !PROJECT_STOPWORDS.has(w));
+  const out = new Set(tokens);
+  if (out.has('bachelorarbeit')) out.add('ba');
+  return [...out];
+}
+
+export function findProjectSteps(project, allTasks, today = toISODate()) {
+  const openNonProject = allTasks.filter(
+    (t) =>
+      t.id !== project.id &&
+      t.status !== 'done' &&
+      t.status !== 'projects' &&
+      t.status !== 'someday'
+  );
+
+  const explicit = openNonProject.filter((t) => t.projectId === project.id);
+  const explicitIds = new Set(explicit.map((t) => t.id));
+
+  const keywords = extractProjectKeywords(project.title);
+  const suggested =
+    keywords.length === 0
+      ? []
+      : openNonProject.filter((t) => {
+          if (explicitIds.has(t.id) || t.projectId) return false;
+          const hayTokens = new Set(
+            `${t.title} ${t.details || ''}`.toLowerCase().split(/[^a-zäöüß0-9]+/i)
+          );
+          const hayLower = `${t.title} ${t.details || ''}`.toLowerCase();
+          return keywords.some((kw) =>
+            kw.length <= 3 ? hayTokens.has(kw) : hayLower.includes(kw)
+          );
+        });
+
+  const combined = [
+    ...explicit.map((t) => ({ task: t, explicit: true })),
+    ...suggested.map((t) => ({ task: t, explicit: false }))
+  ];
+
+  const isDeferredItem = (t) => Boolean(t.startDate && t.startDate > today);
+  const activeNext = combined.filter(
+    ({ task }) => task.status === 'next' && !isDeferredItem(task)
+  );
+  const plannedOrWaiting = combined.filter(
+    ({ task }) =>
+      task.status === 'waiting' || (task.status === 'next' && isDeferredItem(task))
+  );
+
+  return {
+    all: combined,
+    activeNext,
+    plannedOrWaiting,
+    hasActiveNext: activeNext.length > 0,
+    hasAnyStep: combined.length > 0
+  };
 }

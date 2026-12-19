@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, ArrowRight, Plus, Trash2 } from 'lucide-react';
+import { X, Check, ArrowRight, Plus, Trash2, Link2 } from 'lucide-react';
 import {
   toISODate,
   addDays,
@@ -10,6 +10,7 @@ import {
   calcBookedMinutes,
   formatDurationHours
 } from '../utils/dates';
+import { findProjectSteps } from '../utils/caldav';
 
 const STEPS = [
   '1. Inbox leeren',
@@ -75,7 +76,8 @@ export default function WeeklyReviewModal({
     if (!nextStepText.trim()) return;
     onAddTask({
       title: nextStepText.trim(),
-      status: 'next'
+      status: 'next',
+      projectId: project.id
     });
     setAddedStepsFor((prev) => ({ ...prev, [project.id]: true }));
     setProjectDraftId(null);
@@ -270,11 +272,11 @@ export default function WeeklyReviewModal({
             </>
           )}
 
-          {/* Schritt 3: Aktive Projekte prüfen (GTD-Kern!) */}
+          {/* Schritt 3: Aktive Projekte prüfen (mit Live-Erkennung verknüpfter Schritte!) */}
           {step === 2 && (
             <>
               <p className="text-xs text-ink-secondary dark:text-chalk-secondary">
-                Hat jedes aktive Projekt in deiner Nextcloud-Liste mindestens einen konkreten nächsten Schritt?
+                Vorhandene nächste & geplante Schritte werden automatisch angezeigt. Konzentriere dich nur auf Projekte ohne nächsten Schritt.
               </p>
               {projects.length === 0 ? (
                 <p className="py-8 text-sm text-center text-ink-muted dark:text-chalk-muted">
@@ -283,18 +285,73 @@ export default function WeeklyReviewModal({
               ) : (
                 projects.map((p) => {
                   const isDrafting = projectDraftId === p.id;
+                  const stepInfo = findProjectSteps(p, tasks, today);
+                  const previewSteps = [
+                    ...stepInfo.activeNext.map((s) => ({ ...s, kind: 'next' })),
+                    ...stepInfo.plannedOrWaiting.map((s) => ({
+                      ...s,
+                      kind: s.task.status === 'waiting' ? 'waiting' : 'planned'
+                    }))
+                  ];
                   return (
                     <div
                       key={p.id}
                       className="py-2.5 border-b border-paper-border dark:border-obsidian-border space-y-2"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm text-ink dark:text-chalk truncate">{p.title}</p>
-                          {addedStepsFor[p.id] && (
-                            <p className="text-[11px] text-accent dark:text-accent-dark">
-                              Nächster Schritt hinzugefügt
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <p className="text-sm font-medium text-ink dark:text-chalk truncate">
+                              {p.title}
                             </p>
+                            {p.dueDate && (
+                              <span className="text-[11px] tabular-nums text-ink-muted dark:text-chalk-muted shrink-0">
+                                {formatShortDate(p.dueDate)}
+                              </span>
+                            )}
+                          </div>
+
+                          {!stepInfo.hasAnyStep && !addedStepsFor[p.id] ? (
+                            <p className="mt-1 text-xs font-medium text-accent dark:text-accent-dark">
+                              Kein nächster Schritt
+                            </p>
+                          ) : (
+                            <div className="mt-1 space-y-1">
+                              {previewSteps.slice(0, 3).map(({ task: st, explicit, kind }) => (
+                                <div
+                                  key={st.id}
+                                  className="flex items-center justify-between gap-2 text-xs text-ink-secondary dark:text-chalk-secondary"
+                                >
+                                  <span className="truncate">
+                                    ↳{' '}
+                                    {kind === 'planned' && st.startDate
+                                      ? `Geplant (${formatShortDate(st.startDate)}): `
+                                      : kind === 'waiting'
+                                        ? 'Warten: '
+                                        : ''}
+                                    {st.title}
+                                  </span>
+                                  {!explicit && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateTask(st.id, { projectId: p.id })
+                                      }
+                                      title="Fest mit diesem Projekt verknüpfen (in Nextcloud speichern)"
+                                      className="inline-flex items-center gap-0.5 text-[11px] text-ink-muted hover:text-ink dark:text-chalk-muted dark:hover:text-chalk shrink-0"
+                                    >
+                                      <Link2 className="h-3 w-3" strokeWidth={1.7} />
+                                      Verknüpfen
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                              {previewSteps.length > 3 && (
+                                <p className="text-[11px] text-ink-muted dark:text-chalk-muted">
+                                  + {previewSteps.length - 3} weitere Schritte
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
@@ -302,7 +359,7 @@ export default function WeeklyReviewModal({
                             type="button"
                             onClick={() => {
                               setProjectDraftId(isDrafting ? null : p.id);
-                              setNextStepText(`${p.title}: `);
+                              setNextStepText('');
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
                           >
@@ -329,7 +386,7 @@ export default function WeeklyReviewModal({
                             type="text"
                             value={nextStepText}
                             onChange={(e) => setNextStepText(e.target.value)}
-                            placeholder="Nächster konkreter Schritt …"
+                            placeholder={`Kleinster nächster Schritt für „${p.title}“ …`}
                             autoFocus
                             className="flex-1 px-2 py-1 text-xs bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk focus:outline-none focus:border-ink dark:focus:border-chalk"
                           />

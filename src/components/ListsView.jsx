@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import TaskRow from './TaskRow';
-import { toISODate, isDeferred, isStaleTask, taskAgeDays } from '../utils/dates';
-import { CONTEXT_TAGS } from '../utils/caldav';
+import { toISODate, isDeferred, isStaleTask, taskAgeDays, formatShortDate } from '../utils/dates';
+import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 const TABS = [
   { id: 'next', label: 'Nächste' },
@@ -43,6 +43,14 @@ export default function ListsView({
         return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
       });
   }, [tasks, tab, contextFilter, today]);
+
+  const projectMap = useMemo(
+    () =>
+      Object.fromEntries(
+        tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])
+      ),
+    [tasks]
+  );
 
   const doneTasks = useMemo(
     () =>
@@ -131,10 +139,44 @@ export default function ListsView({
           <div className="border-t border-paper-border dark:border-obsidian-border">
             {filteredTasks.map((task) => {
               const stale = isStaleTask(task, today);
+              let projectStatus = null;
+              if (tab === 'projects') {
+                const info = findProjectSteps(task, tasks, today);
+                if (info.activeNext.length > 0) {
+                  const first = info.activeNext[0].task.title;
+                  const extra =
+                    info.activeNext.length > 1
+                      ? ` (+${info.activeNext.length - 1})`
+                      : '';
+                  projectStatus = {
+                    hasAnyStep: true,
+                    summary: `↳ ${first}${extra}`
+                  };
+                } else if (info.plannedOrWaiting.length > 0) {
+                  const first = info.plannedOrWaiting[0].task;
+                  const extra =
+                    info.plannedOrWaiting.length > 1
+                      ? ` (+${info.plannedOrWaiting.length - 1})`
+                      : '';
+                  const when = first.startDate ? ` · Ab ${formatShortDate(first.startDate)}` : '';
+                  projectStatus = {
+                    hasAnyStep: true,
+                    summary: `↳ Geplant: ${first.title}${when}${extra}`
+                  };
+                } else {
+                  projectStatus = {
+                    hasAnyStep: false,
+                    summary: 'Kein nächster Schritt'
+                  };
+                }
+              }
+
               return (
                 <TaskRow
                   key={task.id}
                   task={task}
+                  projectName={task.projectId ? projectMap[task.projectId] : ''}
+                  projectStatus={projectStatus}
                   onToggleDone={onToggleDone}
                   onToggleFocus={tab === 'planned' || tab === 'projects' ? undefined : onToggleFocus}
                   onSelect={onSelectTask}

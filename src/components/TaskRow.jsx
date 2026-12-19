@@ -7,6 +7,8 @@ const CONTEXT_LABEL_MAP = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.la
 
 export default function TaskRow({
   task,
+  projectName = '',
+  projectStatus = null,
   onToggleDone,
   onToggleFocus,
   onSelect,
@@ -27,6 +29,7 @@ export default function TaskRow({
   const isChronicDefer = !isDone && (task.deferCount || 0) >= 2 && (isOverdue || task.dueDate === today);
 
   const metaParts = [];
+  if (projectName) metaParts.push(projectName);
   if (showStartDate && task.startDate) {
     metaParts.push(`Ab ${formatShortDate(task.startDate)}`);
   } else if (task.dueDate) {
@@ -103,6 +106,17 @@ export default function TaskRow({
               }`}
             >
               {metaParts.join(' · ')}
+            </p>
+          )}
+          {projectStatus && (
+            <p
+              className={`mt-1 text-xs truncate ${
+                !projectStatus.hasAnyStep
+                  ? 'text-accent dark:text-accent-dark'
+                  : 'text-ink-muted dark:text-chalk-muted'
+              }`}
+            >
+              {projectStatus.summary}
             </p>
           )}
         </button>

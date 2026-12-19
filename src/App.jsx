@@ -16,10 +16,12 @@ import { useLocalStore } from './hooks/useLocalStore';
 import {
   formatHeaderDate,
   formatRelativeTime,
+  formatShortDate,
   toISODate,
   daysBetween,
   isActiveFocusToday
 } from './utils/dates';
+import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import TodayView from './components/TodayView';
 import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
@@ -121,6 +123,11 @@ export default function App() {
     [data.tasks, today]
   );
 
+  const openProjects = useMemo(
+    () => data.tasks.filter((t) => t.status === 'projects'),
+    [data.tasks]
+  );
+
   const selectedTask = useMemo(
     () => data.tasks.find((t) => t.id === selectedTaskId) || null,
     [data.tasks, selectedTaskId]
@@ -138,6 +145,28 @@ export default function App() {
 
   const handleToggleDone = (task) => {
     const wasDone = task.status === 'done';
+
+    // Wiederkehrende Aufgabe (Tasks.org RRULE): sicher auf den nächsten Zyklus fortschreiben
+    if (!wasDone && task.hasRecurrence) {
+      const nextRec = computeNextRecurrence(task, today);
+      if (nextRec && !nextRec.donePermanently) {
+        const res = store.updateTask(task.id, {
+          status: task.originList || 'next',
+          startDate: nextRec.startDate,
+          dueDate: nextRec.dueDate,
+          isFocus: false,
+          focusDate: '',
+          deferCount: 0
+        });
+        if (res) {
+          showToast(`Erledigt · Nächster Termin: ${formatShortDate(nextRec.nextDate)}`, {
+            undoAction: () => store.restoreTask(res.previous)
+          });
+        }
+        return;
+      }
+    }
+
     const nextStatus = wasDone ? task.originList || 'next' : 'done';
     const res = store.updateTask(task.id, {
       status: nextStatus,
@@ -147,15 +176,34 @@ export default function App() {
 
     if (!wasDone) {
       const isProject = task.status === 'projects';
-      showToast(isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt', {
+      const parentProject =
+        !isProject && task.projectId
+          ? openProjects.find((p) => p.id === task.projectId)
+          : null;
+
+      let toastText = isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt';
+      if (parentProject) {
+        const remainingTasks = data.tasks.map((t) =>
+          t.id === task.id ? { ...t, status: 'done' } : t
+        );
+        const stepInfo = findProjectSteps(parentProject, remainingTasks, today);
+        if (!stepInfo.hasAnyStep) {
+          toastText = `Letzter Schritt für „${parentProject.title}“ erledigt`;
+        }
+      }
+
+      showToast(toastText, {
         undoAction: () => store.restoreTask(res.previous),
         secondaryAction: !isProject
           ? {
               label: '+ Nächster Schritt',
               onClick: () =>
                 openQuickCapture({
-                  heading: 'Anschluss-Schritt erfassen',
-                  status: 'next'
+                  heading: parentProject
+                    ? `Nächster Schritt · ${parentProject.title}`
+                    : 'Anschluss-Schritt erfassen',
+                  status: 'next',
+                  projectId: parentProject?.id || ''
                 })
             }
           : null
@@ -234,7 +282,7 @@ export default function App() {
     openQuickCapture({
       heading: `Nächster Schritt · ${projectTask.title}`,
       status: 'next',
-      title: `${projectTask.title}: `
+      projectId: projectTask.id
     });
   };
 
@@ -643,6 +691,7 @@ export default function App() {
       {/* Modals & Drawers */}
       <TaskDrawer
         task={selectedTask}
+        projects={openProjects}
         onClose={() => setSelectedTaskId(null)}
         onUpdate={store.updateTask}
         onDelete={handleDeleteTask}
@@ -653,6 +702,7 @@ export default function App() {
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         onAddTask={store.addTask}
+        projects={openProjects}
         preset={capturePreset}
       />
 

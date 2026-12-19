@@ -31,10 +31,12 @@ export function formatShortDate(isoDate) {
   if (diff === -1) return 'Gestern';
   const [y, m, d] = clean.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
+  const showYear = Math.abs(diff) > 180 && y !== new Date().getFullYear();
   return dt.toLocaleDateString('de-DE', {
     weekday: 'short',
     day: 'numeric',
-    month: 'short'
+    month: 'short',
+    ...(showYear ? { year: '2-digit' } : {})
   });
 }
 

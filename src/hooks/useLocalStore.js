@@ -44,8 +44,10 @@ function normalizeTask(t) {
     contexts: Array.isArray(t.contexts) ? t.contexts : [],
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
+    projectId: t.projectId || '',
     deferCount: Number(t.deferCount || 0),
     hasRecurrence: Boolean(t.hasRecurrence),
+    rrule: t.rrule || '',
     createdAt: t.createdAt || today,
     updatedAt: t.updatedAt || t.createdAt || today,
     completedAt: status === 'done' ? t.completedAt || t.updatedAt || today : ''
@@ -97,6 +99,51 @@ function loadQueue() {
 function getTargetListHref(nc, statusKey, fallbackHref = '') {
   const mapping = nc?.listMapping || {};
   return mapping[statusKey] || fallbackHref || mapping.next || mapping.inbox || '';
+}
+
+/**
+ * Coalesces queued offline mutations for the same taskId so rapid offline edits/deletes
+ * never send stale/conflicting operations to Nextcloud once back online.
+ */
+function coalesceQueue(prevQueue, newOp) {
+  const key = newOp.taskId || newOp.task?.id;
+  if (!key) return [...prevQueue, newOp];
+
+  const existingIdx = prevQueue.findIndex(
+    (item) => (item.taskId || item.task?.id) === key
+  );
+  if (existingIdx === -1) return [...prevQueue, newOp];
+
+  const prev = prevQueue[existingIdx];
+  const rest = prevQueue.filter((_, idx) => idx !== existingIdx);
+
+  // Created offline (never synced) and deleted offline -> cancel both
+  if (newOp.type === 'delete' && prev.type === 'put' && !prev.task?.href) {
+    return rest;
+  }
+
+  // Updated/moved offline then deleted -> delete the original server href
+  if (newOp.type === 'delete') {
+    const serverHref = prev.oldHref || prev.task?.href || newOp.href;
+    if (!serverHref) return rest;
+    return [...rest, { ...newOp, href: serverHref }];
+  }
+
+  // Previously moved, then edited again -> preserve original oldHref and use latest task/target
+  if (prev.type === 'move') {
+    return [
+      ...rest,
+      {
+        ...newOp,
+        type: 'move',
+        oldHref: prev.oldHref,
+        targetListHref: newOp.targetListHref || prev.targetListHref
+      }
+    ];
+  }
+
+  // Previously put, then moved or put again -> replace with latest op
+  return [...rest, newOp];
 }
 
 export function useLocalStore() {
@@ -158,8 +205,8 @@ export function useLocalStore() {
       const nc = dataRef.current.settings.nextcloud;
       if (!nc?.enabled) return;
 
-      const opWithId = { ...op, opId: generateUid() };
-      setQueue((prev) => [...prev, opWithId]);
+      const opWithId = { ...op, taskId: op.taskId || op.task?.id || '', opId: generateUid() };
+      setQueue((prev) => coalesceQueue(prev, opWithId));
 
       (async () => {
         try {
@@ -299,6 +346,7 @@ export function useLocalStore() {
         focusDate: partial.isFocus ? today : '',
         contexts: partial.contexts || [],
         waitingFor: partial.waitingFor || '',
+        projectId: partial.projectId || '',
         deferCount: 0,
         createdAt: today,
         updatedAt: today
@@ -414,9 +462,10 @@ export function useLocalStore() {
       }));
 
       const nc = dataRef.current.settings.nextcloud;
-      if (nc?.enabled && existing.href) {
+      if (nc?.enabled && (existing.href || queueRef.current.some((q) => (q.taskId || q.task?.id) === existing.id))) {
         enqueueAndPush({
           type: 'delete',
+          taskId: existing.id,
           href: existing.href
         });
       }

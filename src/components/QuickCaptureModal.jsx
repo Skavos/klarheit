@@ -7,11 +7,13 @@ export default function QuickCaptureModal({
   open,
   onClose,
   onAddTask,
+  projects = [],
   preset = null
 }) {
   const [title, setTitle] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [status, setStatus] = useState('inbox');
+  const [projectId, setProjectId] = useState('');
   const [contexts, setContexts] = useState([]);
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -20,10 +22,11 @@ export default function QuickCaptureModal({
     if (!open) return;
     setTitle(preset?.title || '');
     setStatus(preset?.status || 'inbox');
+    setProjectId(preset?.projectId || '');
     setContexts([]);
     setStartDate('');
     setDueDate('');
-    setShowMore(Boolean(preset?.status && preset.status !== 'inbox'));
+    setShowMore(Boolean((preset?.status && preset.status !== 'inbox') || preset?.projectId));
   }, [open, preset]);
 
   if (!open) return null;
@@ -40,6 +43,7 @@ export default function QuickCaptureModal({
     onAddTask({
       title,
       status: startDate && startDate > toISODate() && status === 'inbox' ? 'next' : status,
+      projectId: status === 'projects' ? '' : projectId,
       contexts,
       startDate,
       dueDate
@@ -110,6 +114,26 @@ export default function QuickCaptureModal({
                 <option value="someday">Irgendwann</option>
               </select>
             </div>
+
+            {status !== 'projects' && projects.length > 0 && (
+              <div>
+                <label className="block text-ink-secondary dark:text-chalk-secondary mb-1">
+                  Projekt (optional)
+                </label>
+                <select
+                  value={projectId}
+                  onChange={(e) => setProjectId(e.target.value)}
+                  className="w-full px-2 py-1.5 bg-paper dark:bg-obsidian border border-paper-border dark:border-obsidian-border rounded text-ink dark:text-chalk"
+                >
+                  <option value="">— Kein Projekt —</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <span className="block text-ink-secondary dark:text-chalk-secondary mb-1">

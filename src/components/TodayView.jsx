@@ -81,12 +81,29 @@ export default function TodayView({
     [tasks, today, contextFilter]
   );
 
+  const projectMap = useMemo(
+    () =>
+      Object.fromEntries(
+        tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])
+      ),
+    [tasks]
+  );
+
+  const dueProjects = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status === 'projects' && t.dueDate && t.dueDate <= today)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+    [tasks, today]
+  );
+
   const dueTasks = useMemo(
     () =>
       tasks
         .filter(
           (t) =>
             t.status !== 'done' &&
+            t.status !== 'projects' &&
             !isDeferred(t, today) &&
             !t.isFocus &&
             t.dueDate &&
@@ -246,37 +263,44 @@ export default function TodayView({
           </div>
         ) : (
           <div className="border-t border-paper-border dark:border-obsidian-border divide-y divide-paper-border dark:divide-obsidian-border">
-            {visibleEvents.map((ev) => (
-              <div
-                key={ev.id}
-                className="flex items-baseline justify-between gap-3 py-2.5 text-sm"
-              >
-                <div className="flex items-baseline gap-3 min-w-0">
-                  <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
-                    {range === 'week' && (
-                      <span className="block text-[11px] text-ink-muted dark:text-chalk-muted">
-                        {formatShortDate(ev.date)}
-                      </span>
-                    )}
-                    {ev.allDay
-                      ? 'Ganztägig'
-                      : ev.endTime
-                        ? `${ev.startTime}–${ev.endTime}`
-                        : ev.startTime}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-ink dark:text-chalk truncate">{ev.title}</p>
-                    {(ev.location || (calendars.length > 1 && ev.calendarName)) && (
-                      <p className="text-xs text-ink-muted dark:text-chalk-muted truncate">
-                        {[ev.location, calendars.length > 1 ? ev.calendarName : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
-                    )}
+            {visibleEvents.map((ev) => {
+              const isSecondaryCal =
+                calendars.length > 1 &&
+                ev.calendarName &&
+                !/^(personal|persönlich|privat)$/i.test(ev.calendarName.trim());
+              const subLine = [ev.location, isSecondaryCal ? ev.calendarName : '']
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <div
+                  key={ev.id}
+                  className="flex items-baseline justify-between gap-3 py-2.5 text-sm"
+                >
+                  <div className="flex items-baseline gap-3 min-w-0">
+                    <span className="w-24 shrink-0 text-xs tabular-nums text-ink-secondary dark:text-chalk-secondary">
+                      {range === 'week' && (
+                        <span className="block text-[11px] text-ink-muted dark:text-chalk-muted">
+                          {formatShortDate(ev.date)}
+                        </span>
+                      )}
+                      {ev.allDay
+                        ? 'Ganztägig'
+                        : ev.endTime
+                          ? `${ev.startTime}–${ev.endTime}`
+                          : ev.startTime}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-ink dark:text-chalk truncate">{ev.title}</p>
+                      {subLine && (
+                        <p className="text-xs text-ink-muted dark:text-chalk-muted truncate">
+                          {subLine}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -355,6 +379,7 @@ export default function TodayView({
               <TaskRow
                 key={task.id}
                 task={task}
+                projectName={task.projectId ? projectMap[task.projectId] : ''}
                 onToggleDone={onToggleDone}
                 onToggleFocus={onToggleFocus}
                 onSelect={onSelectTask}
@@ -367,7 +392,33 @@ export default function TodayView({
         </div>
       </section>
 
-      {/* Fällig heute / Überfällig */}
+      {/* Projekt-Meilensteine (getrennt von ausführbaren Aufgaben) */}
+      {dueProjects.length > 0 && (
+        <section>
+          <div className="flex items-baseline justify-between mb-2">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.09em] text-ink-secondary dark:text-chalk-secondary">
+              Projekt-Meilenstein
+            </h2>
+          </div>
+          <div className="border-t border-paper-border dark:border-obsidian-border divide-y divide-paper-border dark:divide-obsidian-border">
+            {dueProjects.map((proj) => (
+              <button
+                key={proj.id}
+                type="button"
+                onClick={() => onSelectTask(proj)}
+                className="w-full py-2.5 flex items-baseline justify-between gap-3 text-left text-sm hover:opacity-80"
+              >
+                <span className="text-ink dark:text-chalk truncate">{proj.title}</span>
+                <span className="text-xs tabular-nums text-accent dark:text-accent-dark shrink-0">
+                  {formatShortDate(proj.dueDate)}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Fällig heute / Überfällig (nur ausführbare Aufgaben) */}
       {dueTasks.length > 0 && (
         <section>
           <div className="flex items-baseline justify-between mb-2">
@@ -383,6 +434,7 @@ export default function TodayView({
               <TaskRow
                 key={task.id}
                 task={task}
+                projectName={task.projectId ? projectMap[task.projectId] : ''}
                 onToggleDone={onToggleDone}
                 onToggleFocus={onToggleFocus}
                 onSelect={onSelectTask}

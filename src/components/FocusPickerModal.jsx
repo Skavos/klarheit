@@ -77,7 +77,7 @@ export default function FocusPickerModal({
                       {task.title}
                     </p>
                     {meta.length > 0 && (
-                      <p className="text-xs text-secondary font-mono tabular-nums mt-0.5">
+                      <p className="text-xs text-secondary tabular-nums mt-0.5">
                         {meta.join(' · ')}
                       </p>
                     )}

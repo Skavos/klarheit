@@ -60,7 +60,7 @@ export default function QuickCaptureModal({
       inbox: 'Inbox',
       next: 'Nächste',
       projects: 'Projekte',
-      someday: 'Irgendwann'
+      someday: 'Später'
     }[startDate && startDate > toISODate() && status === 'inbox' ? 'next' : status] ||
     'Liste';
 
@@ -114,7 +114,7 @@ export default function QuickCaptureModal({
                 <option value="inbox">Inbox</option>
                 <option value="next">Nächste</option>
                 <option value="projects">Projekte</option>
-                <option value="someday">Irgendwann</option>
+                <option value="someday">Später</option>
               </select>
             </div>
 
@@ -166,7 +166,7 @@ export default function QuickCaptureModal({
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary tabular-nums focus:outline-none focus:border-focus"
                 />
               </div>
               <div>
@@ -175,7 +175,7 @@ export default function QuickCaptureModal({
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+                  className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary tabular-nums focus:outline-none focus:border-focus"
                 />
               </div>
             </div>

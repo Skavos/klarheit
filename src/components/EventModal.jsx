@@ -129,15 +129,23 @@ export default function EventModal({
 
           <div className="space-y-1.5">
             <h3 className="font-serif text-xl text-primary">{event.title}</h3>
-            <p className="text-sm text-secondary font-mono tabular-nums">
-              {formatShortDate(event.date)}
-              {event.allDay
-                ? ' · Ganztägig'
-                : event.endTime
-                  ? ` · ${event.startTime}–${event.endTime}`
-                  : event.startTime
-                    ? ` · ${event.startTime}`
-                    : ''}
+            <p className="text-sm text-secondary tabular-nums">
+              <span>{formatShortDate(event.date)}</span>
+              {event.allDay ? (
+                <span> · Ganztägig</span>
+              ) : event.endTime ? (
+                <>
+                  <span> · </span>
+                  <span className="font-mono tabular-nums">
+                    {event.startTime}–{event.endTime}
+                  </span>
+                </>
+              ) : event.startTime ? (
+                <>
+                  <span> · </span>
+                  <span className="font-mono tabular-nums">{event.startTime}</span>
+                </>
+              ) : null}
             </p>
             {event.location && (
               <p className="text-sm text-secondary">{event.location}</p>
@@ -212,7 +220,7 @@ export default function EventModal({
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 
@@ -238,7 +246,7 @@ export default function EventModal({
                 required
                 value={startTime}
                 onChange={(e) => handleStartChange(e.target.value)}
-                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary tabular-nums focus:outline-none focus:border-focus"
               />
             </div>
             <div>
@@ -248,7 +256,7 @@ export default function EventModal({
                 required
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+                className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-sm text-primary tabular-nums focus:outline-none focus:border-focus"
               />
             </div>
           </div>

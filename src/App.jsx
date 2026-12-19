@@ -8,7 +8,7 @@ import {
   RefreshCw,
   CheckCircle2,
   RotateCcw,
-  SlidersHorizontal,
+  Settings,
   CheckSquare,
   X
 } from 'lucide-react';
@@ -352,9 +352,8 @@ export default function App() {
     }
   };
 
-  // Kontextneutraler Screen-Titel für „Heute“ („Übersicht“), damit Kalender-Wechsel auf Morgen/7 Tage nie widerspricht
   const pageTitle = {
-    today: 'Übersicht',
+    today: 'Heute',
     inbox: 'Inbox',
     lists: 'Listen'
   }[view];
@@ -400,7 +399,7 @@ export default function App() {
                     {label}
                   </span>
                   {id === 'inbox' && inboxCount > 0 && (
-                    <span className="text-xs font-mono tabular-nums text-muted">
+                    <span className="text-xs tabular-nums text-muted">
                       {inboxCount}
                     </span>
                   )}
@@ -453,11 +452,11 @@ export default function App() {
             className="w-full min-h-[38px] flex items-center justify-between px-2.5 py-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
           >
             <span className="flex items-center gap-2">
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
               Einstellungen
             </span>
             {syncStatus.offline && syncStatus.connected && (
-              <span className="text-[11px] font-mono text-muted">Offline</span>
+              <span className="text-[11px] text-muted">Offline</span>
             )}
           </button>
         </div>
@@ -508,7 +507,7 @@ export default function App() {
                     : 'text-secondary hover:text-primary hover:bg-surface'
                 }`}
               >
-                <SlidersHorizontal className="h-[19px] w-[19px]" strokeWidth={1.6} />
+                <Settings className="h-[19px] w-[19px]" strokeWidth={1.6} />
                 {syncStatus.error && (
                   <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-focus" />
                 )}
@@ -524,7 +523,7 @@ export default function App() {
                 Offline — Änderungen bleiben lokal und syncen später
               </span>
               {syncStatus.pendingCount > 0 && (
-                <span className="shrink-0 font-mono tabular-nums text-muted">
+                <span className="shrink-0 tabular-nums text-muted">
                   {syncStatus.pendingCount}
                 </span>
               )}
@@ -757,7 +756,7 @@ export default function App() {
                     strokeWidth={active ? 1.9 : 1.5}
                   />
                   {id === 'inbox' && inboxCount > 0 && (
-                    <span className="absolute -top-1 -right-3 text-[10px] font-mono tabular-nums font-medium text-focus">
+                    <span className="absolute -top-1 -right-3 text-[10px] tabular-nums font-medium text-focus">
                       {inboxCount}
                     </span>
                   )}

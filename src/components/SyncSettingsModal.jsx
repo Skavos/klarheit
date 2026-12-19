@@ -20,7 +20,7 @@ const GTD_LIST_SLOTS = [
   { key: 'next', label: 'Nächste' },
   { key: 'projects', label: 'Projekte' },
   { key: 'waiting', label: 'Warten' },
-  { key: 'someday', label: 'Irgendwann' }
+  { key: 'someday', label: 'Später' }
 ];
 
 export default function SyncSettingsModal({
@@ -237,7 +237,7 @@ export default function SyncSettingsModal({
           <div className="p-3.5 rounded-xl bg-canvas border border-subtle flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium text-primary">Nextcloud-Sync</p>
-              <p className="text-xs text-secondary font-mono tabular-nums mt-0.5">
+              <p className="text-xs text-secondary tabular-nums mt-0.5">
                 {syncStatus.offline
                   ? syncStatus.pendingCount > 0
                     ? `Offline · ${syncStatus.pendingCount} wartend`
@@ -462,7 +462,7 @@ export default function SyncSettingsModal({
           {showLocalTools && (
             <div className="mt-3 space-y-3">
               {lastBackupAt && (
-                <p className="text-[11px] text-muted font-mono tabular-nums">
+                <p className="text-[11px] text-muted tabular-nums">
                   Letztes Backup: {formatShortDate(lastBackupAt)} (ohne Passwort)
                 </p>
               )}

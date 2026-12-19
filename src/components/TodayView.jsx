@@ -122,7 +122,10 @@ export default function TodayView({
     };
   }, [range, bookedMinutesToday, bookedMinutesTomorrow, bookedMinutesWeek]);
 
-  const capacityPct = Math.min(100, Math.round((capacityMeta.minutes / capacityMeta.maxMinutes) * 100));
+  const capacityPct =
+    capacityMeta.minutes > 0
+      ? Math.max(8, Math.min(100, Math.round((capacityMeta.minutes / capacityMeta.maxMinutes) * 100)))
+      : 0;
   const isHeavyCalendarDay = bookedMinutesToday >= 300; // >= 5 Std.
 
   const matchesContext = (task) =>
@@ -245,7 +248,11 @@ export default function TodayView({
         onClick={() => onSelectEvent && onSelectEvent(ev)}
         className="w-full min-h-[44px] px-3 py-2.5 rounded-lg text-left grid grid-cols-[92px_1fr] gap-3 items-baseline hover:bg-elevated transition-colors"
       >
-        <span className="text-xs font-mono tabular-nums text-secondary whitespace-nowrap">
+        <span
+          className={`text-xs tabular-nums text-secondary whitespace-nowrap ${
+            ev.allDay ? '' : 'font-mono'
+          }`}
+        >
           {timeText}
         </span>
         <div className="min-w-0">
@@ -315,18 +322,18 @@ export default function TodayView({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[13px] font-medium text-secondary">Kalender</h2>
 
-          {/* Konsistente Kapazitäts-Anzeige + 3px Mikro-Balken in allen 3 Ansichten */}
+          {/* Konsistente Kapazitäts-Anzeige + klar sichtbarer Mikro-Balken */}
           <div className="flex items-center gap-2.5">
-            <span className="text-xs font-mono tabular-nums text-secondary">
+            <span className="text-xs tabular-nums text-secondary">
               {capacityMeta.label}
             </span>
             <div
-              className="w-14 h-[3px] rounded-full bg-elevated overflow-hidden"
+              className="w-16 h-1 rounded-full bg-elevated border border-subtle overflow-hidden"
               aria-hidden="true"
             >
               <div
                 className={`h-full rounded-full transition-all duration-300 ${
-                  capacityPct >= 75 ? 'bg-focus' : 'bg-secondary/60'
+                  capacityPct >= 70 ? 'bg-focus/80' : 'bg-secondary'
                 }`}
                 style={{ width: `${capacityPct}%` }}
               />
@@ -394,7 +401,7 @@ export default function TodayView({
           <div className="pt-1 space-y-2">
             <p className="text-[13px] font-medium text-secondary">
               Morgen anstehend{' '}
-              <span className="font-mono tabular-nums text-muted ml-1">
+              <span className="tabular-nums text-muted ml-1">
                 {tomorrowTasks.length}
               </span>
             </p>
@@ -458,7 +465,7 @@ export default function TodayView({
               <span className="text-xs text-muted">· Voller Tag</span>
             )}
           </div>
-          <span className="text-xs font-mono tabular-nums text-secondary">
+          <span className="text-xs tabular-nums text-secondary">
             {doneFocusTodayCount > 0
               ? allFocusToday.length > 0
                 ? `${doneFocusTodayCount} erledigt · ${allFocusToday.length} offen`
@@ -512,7 +519,7 @@ export default function TodayView({
               onClick={onOpenFocusPicker}
               className="w-full min-h-[52px] px-4 py-3 rounded-xl border border-dashed border-subtle hover:bg-surface flex items-center gap-3 text-left transition-colors group"
             >
-              <span className="font-mono tabular-nums text-xs text-muted group-hover:text-focus transition-colors w-4 text-center">
+              <span className="tabular-nums text-xs text-muted group-hover:text-focus transition-colors w-4 text-center">
                 {slotNum}
               </span>
               <span className="text-sm text-muted group-hover:text-secondary transition-colors">
@@ -536,7 +543,7 @@ export default function TodayView({
                 className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl bg-surface hover:bg-elevated border border-subtle flex items-baseline justify-between gap-3 text-left text-sm transition-colors"
               >
                 <span className="text-primary truncate">{proj.title}</span>
-                <span className="text-xs font-mono tabular-nums text-focus shrink-0">
+                <span className="text-xs tabular-nums text-focus shrink-0">
                   {formatShortDate(proj.dueDate)}
                 </span>
               </button>
@@ -550,7 +557,7 @@ export default function TodayView({
         <section className="space-y-2.5">
           <div className="flex items-baseline justify-between">
             <h2 className="text-[13px] font-medium text-secondary">Fällig</h2>
-            <span className="text-xs font-mono tabular-nums text-muted">
+            <span className="text-xs tabular-nums text-muted">
               {dueTasks.length}
             </span>
           </div>
@@ -577,7 +584,7 @@ export default function TodayView({
           <button
             type="button"
             onClick={() => setShowDoneToday((v) => !v)}
-            className="min-h-[36px] text-xs font-mono tabular-nums text-muted hover:text-secondary transition-colors"
+            className="min-h-[36px] text-xs tabular-nums text-muted hover:text-secondary transition-colors"
           >
             Heute erledigt: {doneTodayTasks.length}
           </button>

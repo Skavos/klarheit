@@ -180,7 +180,7 @@ export default function InboxView({
                       className="inline-flex items-center gap-1.5 px-3 min-h-[36px] text-xs bg-canvas border border-subtle rounded-lg text-secondary hover:text-primary transition-colors"
                     >
                       <Archive className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      Irgendwann
+                      Später
                     </button>
                   </div>
                 ) : (
@@ -236,7 +236,7 @@ export default function InboxView({
                           type="date"
                           value={startDate}
                           onChange={(e) => setStartDate(e.target.value)}
-                          className="w-full px-3 py-2 text-sm bg-surface border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+                          className="w-full px-3 py-2 text-sm bg-surface border border-subtle rounded-lg text-primary tabular-nums focus:outline-none focus:border-focus"
                         />
                       </div>
                     )}

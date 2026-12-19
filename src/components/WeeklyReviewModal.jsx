@@ -171,7 +171,7 @@ export default function WeeklyReviewModal({
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-focus" />
                 <span className="text-[13px] font-medium text-secondary">Wochencheck</span>
                 {daysSinceLastReview !== null && (
-                  <span className="text-xs font-mono tabular-nums text-muted">
+                  <span className="text-xs tabular-nums text-muted">
                     · zuletzt {formatDaysAgo(daysSinceLastReview)}
                   </span>
                 )}
@@ -295,7 +295,7 @@ export default function WeeklyReviewModal({
                       className="min-w-0 text-left hover:opacity-80"
                     >
                       <p className="text-sm text-primary truncate">{t.title}</p>
-                      <p className="text-xs font-mono tabular-nums text-warning mt-0.5">
+                      <p className="text-xs tabular-nums text-warning mt-0.5">
                         {[
                           t.dueDate && t.dueDate < today
                             ? `Fällig: ${formatShortDate(t.dueDate)}`
@@ -372,7 +372,7 @@ export default function WeeklyReviewModal({
                               <div className="flex items-center gap-2 mt-1">
                                 <span className="text-xs text-focus">Kein nächster Schritt</span>
                                 {p.dueDate && (
-                                  <span className="text-xs font-mono tabular-nums text-muted">
+                                  <span className="text-xs tabular-nums text-muted">
                                     · {formatCompactDate(p.dueDate)}
                                   </span>
                                 )}
@@ -471,65 +471,50 @@ export default function WeeklyReviewModal({
                               <div className="flex items-baseline justify-between gap-2">
                                 <p className="text-sm text-primary truncate">{p.title}</p>
                                 {p.dueDate && (
-                                  <span className="text-[11px] font-mono tabular-nums text-muted shrink-0">
+                                  <span className="text-[11px] tabular-nums text-muted shrink-0">
                                     {formatCompactDate(p.dueDate)}
                                   </span>
                                 )}
                               </div>
-                              {previewSteps.slice(0, 3).map(({ task: st, explicit, kind }) => {
-                                const compactDate =
-                                  kind === 'planned' && st.startDate
-                                    ? formatCompactDate(st.startDate)
-                                    : st.dueDate
-                                      ? formatCompactDate(st.dueDate)
-                                      : '';
-                                return (
-                                  <div
-                                    key={st.id}
-                                    className="flex items-center justify-between gap-2 text-xs text-secondary"
-                                  >
-                                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                                      {kind === 'waiting' ? (
-                                        <Clock
-                                          className="h-3.5 w-3.5 shrink-0 text-muted"
-                                          strokeWidth={1.6}
-                                        />
-                                      ) : kind === 'planned' ? (
-                                        <Calendar
-                                          className="h-3.5 w-3.5 shrink-0 text-muted"
-                                          strokeWidth={1.6}
-                                        />
-                                      ) : (
-                                        <CornerDownRight
-                                          className="h-3.5 w-3.5 shrink-0 text-muted"
-                                          strokeWidth={1.6}
-                                        />
-                                      )}
-                                      <span className="truncate">{st.title}</span>
-                                    </span>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {compactDate && (
-                                        <span className="font-mono tabular-nums text-[11px] text-muted bg-elevated px-1.5 py-0.5 rounded">
-                                          {compactDate}
-                                        </span>
-                                      )}
-                                      {!explicit && (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            onUpdateTask(st.id, { projectId: p.id })
-                                          }
-                                          title="Fest verknüpfen"
-                                          aria-label="Fest verknüpfen"
-                                          className="p-1 text-muted hover:text-primary"
-                                        >
-                                          <Link2 className="h-3.5 w-3.5" strokeWidth={1.7} />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                              {previewSteps.slice(0, 3).map(({ task: st, explicit, kind }) => (
+                                <div
+                                  key={st.id}
+                                  className="flex items-center justify-between gap-2 text-xs text-secondary"
+                                >
+                                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                                    {kind === 'waiting' ? (
+                                      <Clock
+                                        className="h-3.5 w-3.5 shrink-0 text-muted"
+                                        strokeWidth={1.6}
+                                      />
+                                    ) : kind === 'planned' ? (
+                                      <Calendar
+                                        className="h-3.5 w-3.5 shrink-0 text-muted"
+                                        strokeWidth={1.6}
+                                      />
+                                    ) : (
+                                      <CornerDownRight
+                                        className="h-3.5 w-3.5 shrink-0 text-muted"
+                                        strokeWidth={1.6}
+                                      />
+                                    )}
+                                    <span className="truncate">{st.title}</span>
+                                  </span>
+                                  {!explicit && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateTask(st.id, { projectId: p.id })
+                                      }
+                                      title="Fest verknüpfen"
+                                      aria-label="Fest verknüpfen"
+                                      className="p-1 text-muted hover:text-primary shrink-0"
+                                    >
+                                      <Link2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
                             </div>
                           );
                         })}
@@ -574,7 +559,7 @@ export default function WeeklyReviewModal({
                           <span>{t.waitingFor || 'Offen'}</span>
                           <span className="mx-1.5 text-muted">·</span>
                           <span
-                            className={`font-mono tabular-nums ${
+                            className={`tabular-nums ${
                               isLong ? 'text-warning font-medium' : 'text-muted'
                             }`}
                           >
@@ -619,7 +604,7 @@ export default function WeeklyReviewModal({
                 <div className="flex items-baseline justify-between">
                   <p className="text-[13px] font-medium text-secondary">Termine (7 Tage)</p>
                   {totalWeekMinutes > 0 && (
-                    <span className="text-xs font-mono tabular-nums text-muted">
+                    <span className="text-xs tabular-nums text-muted">
                       {formatDurationHours(totalWeekMinutes, { approx: true })} geblockt
                     </span>
                   )}
@@ -643,7 +628,11 @@ export default function WeeklyReviewModal({
                             className="flex items-baseline justify-between gap-3 text-sm py-0.5"
                           >
                             <span className="text-primary truncate">{ev.title}</span>
-                            <span className="text-xs font-mono tabular-nums text-secondary shrink-0">
+                            <span
+                              className={`text-xs tabular-nums text-secondary shrink-0 ${
+                                ev.allDay ? '' : 'font-mono'
+                              }`}
+                            >
                               {ev.allDay
                                 ? 'Ganztägig'
                                 : ev.endTime
@@ -672,7 +661,7 @@ export default function WeeklyReviewModal({
                         className="flex items-baseline justify-between gap-3 text-sm"
                       >
                         <span className="text-primary truncate">{t.title}</span>
-                        <span className="text-xs font-mono tabular-nums text-muted shrink-0">
+                        <span className="text-xs tabular-nums text-muted shrink-0">
                           {formatCompactDate(t.startDate)}
                         </span>
                       </div>

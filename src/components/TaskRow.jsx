@@ -4,16 +4,10 @@ import {
   Star,
   ArrowRight,
   Repeat,
-  CalendarClock,
-  Plus,
-  Calendar,
-  Square,
-  Clock,
-  CornerDownRight
+  CalendarClock
 } from 'lucide-react';
 import {
   formatShortDate,
-  formatCompactDate,
   formatDayCount,
   toISODate,
   addDays,
@@ -25,15 +19,13 @@ const CONTEXT_LABEL_MAP = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.la
 
 export default function TaskRow({
   task,
-  variant = 'task', // 'task' | 'planned' | 'project' | 'waiting'
+  variant = 'task', // 'task' | 'waiting'
   projectName = '',
-  projectStepInfo = null,
   onToggleDone,
   onToggleFocus,
   onSelect,
   onDeferTask,
   onUpdateTask,
-  onSpawnNextAction,
   staleAction = null
 }) {
   const [deferMenuOpen, setDeferMenuOpen] = useState(false);
@@ -53,22 +45,23 @@ export default function TaskRow({
   const isLongWaiting = variant === 'waiting' && ageDays > 14;
 
   const metaParts = [];
-  if (projectName) metaParts.push({ text: projectName, mono: false });
-  if (variant !== 'planned' && task.dueDate) {
-    metaParts.push({ text: formatShortDate(task.dueDate), mono: true, overdue: isOverdue });
+  if (projectName) metaParts.push({ text: projectName });
+  if (task.dueDate) {
+    metaParts.push({ text: formatShortDate(task.dueDate), overdue: isOverdue });
   }
   if (variant === 'waiting') {
-    if (task.waitingFor) metaParts.push({ text: task.waitingFor, mono: false });
+    if (task.waitingFor) metaParts.push({ text: task.waitingFor });
+    if (task.startDate && task.startDate > today) {
+      metaParts.push({ text: `Ab ${formatShortDate(task.startDate)}` });
+    }
     metaParts.push({
       text: formatDayCount(ageDays),
-      mono: true,
       warning: isLongWaiting
     });
   }
-  if (task.contexts?.length > 0) {
+  if (variant !== 'waiting' && task.contexts?.length > 0) {
     metaParts.push({
-      text: task.contexts.map((c) => CONTEXT_LABEL_MAP[c] || c).join(' · '),
-      mono: false
+      text: task.contexts.map((c) => CONTEXT_LABEL_MAP[c] || c).join(' · ')
     });
   }
 
@@ -90,53 +83,26 @@ export default function TaskRow({
     setBreakingDown(false);
   };
 
-  const showProjectAddStep =
-    variant === 'project' &&
-    !isDone &&
-    onSpawnNextAction &&
-    projectStepInfo &&
-    !projectStepInfo.hasAnyStep;
-
   return (
     <div className="rounded-xl bg-surface border border-subtle px-3.5 py-3 transition-colors">
       <div className="flex items-start gap-2.5">
-        {/* Linke Affordance — nur bei echten ausführbaren Tasks eine Checkbox! */}
-        {variant === 'planned' ? (
+        <button
+          type="button"
+          onClick={() => onToggleDone(task)}
+          aria-label={isDone ? 'Als offen markieren' : 'Abhaken'}
+          className="-ml-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg group"
+        >
           <span
-            aria-hidden="true"
-            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center text-muted"
+            className={`flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
+              isDone
+                ? 'border-focus bg-focus text-on-accent'
+                : 'border-muted group-hover:border-primary'
+            }`}
           >
-            <Calendar className="h-4 w-4" strokeWidth={1.6} />
+            {isDone && <Check className="h-3 w-3" strokeWidth={2.5} />}
           </span>
-        ) : variant === 'project' ? (
-          <button
-            type="button"
-            onClick={() => onSelect(task)}
-            aria-label="Projekt öffnen"
-            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center text-secondary hover:text-primary transition-colors"
-          >
-            <Square className="h-4 w-4" strokeWidth={1.6} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => onToggleDone(task)}
-            aria-label={isDone ? 'Als offen markieren' : 'Abhaken'}
-            className="-ml-1.5 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg group"
-          >
-            <span
-              className={`flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
-                isDone
-                  ? 'border-focus bg-focus text-on-accent'
-                  : 'border-muted group-hover:border-primary'
-              }`}
-            >
-              {isDone && <Check className="h-3 w-3" strokeWidth={2.5} />}
-            </span>
-          </button>
-        )}
+        </button>
 
-        {/* Hauptinhalt */}
         <button
           type="button"
           onClick={() => onSelect(task)}
@@ -158,17 +124,17 @@ export default function TaskRow({
           </p>
 
           {metaParts.length > 0 && (
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-secondary">
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-secondary">
               {metaParts.map((part, idx) => (
                 <span
                   key={idx}
-                  className={`${part.mono ? 'font-mono tabular-nums' : ''} ${
+                  className={
                     part.overdue
                       ? 'text-focus font-medium'
                       : part.warning
                         ? 'text-warning font-medium'
                         : ''
-                  }`}
+                  }
                 >
                   {idx > 0 && <span className="mr-2 text-muted">·</span>}
                   {part.text}
@@ -176,74 +142,9 @@ export default function TaskRow({
               ))}
             </p>
           )}
-
-          {/* Projekt-Status ohne abgeschnittenes Präfix: Icon + voller Titel + kompaktes Datums-Tag rechts */}
-          {variant === 'project' && projectStepInfo && (
-            <div className="mt-2">
-              {!projectStepInfo.hasAnyStep ? (
-                <p className="text-xs text-focus">Kein nächster Schritt</p>
-              ) : (
-                (() => {
-                  const isNext = projectStepInfo.activeNext.length > 0;
-                  const entry = isNext
-                    ? projectStepInfo.activeNext[0].task
-                    : projectStepInfo.plannedOrWaiting[0].task;
-                  const totalSteps =
-                    projectStepInfo.activeNext.length +
-                    projectStepInfo.plannedOrWaiting.length;
-                  const isWaitingStep = entry.status === 'waiting';
-                  const compactDate =
-                    !isNext && entry.startDate
-                      ? formatCompactDate(entry.startDate)
-                      : entry.dueDate
-                        ? formatCompactDate(entry.dueDate)
-                        : '';
-                  return (
-                    <div className="flex items-center justify-between gap-2 text-xs text-secondary">
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        {isWaitingStep ? (
-                          <Clock className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.6} />
-                        ) : !isNext ? (
-                          <Calendar className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.6} />
-                        ) : (
-                          <CornerDownRight
-                            className="h-3.5 w-3.5 shrink-0 text-muted"
-                            strokeWidth={1.6}
-                          />
-                        )}
-                        <span className="truncate">{entry.title}</span>
-                        {totalSteps > 1 && (
-                          <span className="font-mono tabular-nums text-muted shrink-0">
-                            +{totalSteps - 1}
-                          </span>
-                        )}
-                      </span>
-                      {compactDate && (
-                        <span className="font-mono tabular-nums text-[11px] text-muted bg-elevated px-1.5 py-0.5 rounded shrink-0">
-                          {compactDate}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })()
-              )}
-            </div>
-          )}
         </button>
 
-        {/* Rechte Aktionen (min. 44px Touch-Target bei Icons) */}
         <div className="flex items-center gap-1 shrink-0">
-          {showProjectAddStep && (
-            <button
-              type="button"
-              onClick={() => onSpawnNextAction(task)}
-              className="inline-flex items-center gap-1 px-2.5 min-h-[36px] text-xs font-medium text-focus bg-focus-soft rounded-lg hover:opacity-90 transition-opacity"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={1.9} />
-              Schritt
-            </button>
-          )}
-
           {isOverdue && !isChronicDefer && onDeferTask && (
             <button
               type="button"
@@ -266,9 +167,7 @@ export default function TaskRow({
               onClick={() => onToggleFocus(task)}
               aria-label={task.isFocus ? 'Fokus entfernen' : 'Als Fokus markieren'}
               className={`-mr-1.5 -mt-1 flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
-                task.isFocus
-                  ? 'text-focus'
-                  : 'text-muted hover:text-secondary'
+                task.isFocus ? 'text-focus' : 'text-muted hover:text-secondary'
               }`}
             >
               <Star
@@ -307,7 +206,7 @@ export default function TaskRow({
               }}
               className="px-3 min-h-[36px] bg-canvas border border-subtle rounded-lg text-secondary hover:text-primary"
             >
-              Irgendwann
+              Später
             </button>
           )}
         </div>
@@ -318,7 +217,7 @@ export default function TaskRow({
         <div className="mt-3 ml-9 p-3 rounded-lg bg-canvas border border-subtle space-y-2.5">
           <p className="text-xs text-secondary">
             Bereits{' '}
-            <span className="font-mono tabular-nums text-warning font-medium">
+            <span className="tabular-nums text-warning font-medium">
               {task.deferCount}×
             </span>{' '}
             verschoben — zu groß oder nicht mehr relevant?
@@ -343,7 +242,7 @@ export default function TaskRow({
                   }
                   className="px-3 min-h-[36px] bg-surface border border-subtle rounded-lg text-secondary hover:text-primary"
                 >
-                  Irgendwann
+                  Später
                 </button>
               )}
               <button
@@ -378,7 +277,7 @@ export default function TaskRow({
       {/* Sanfte Altlast-Erinnerung */}
       {staleAction && !isChronicDefer && (
         <div className="mt-2.5 pl-9 flex items-center justify-between gap-2 text-xs text-secondary">
-          <span className="font-mono tabular-nums text-warning">
+          <span className="tabular-nums text-warning">
             Seit {formatDayCount(staleAction.days)} offen
           </span>
           <button
@@ -386,7 +285,7 @@ export default function TaskRow({
             onClick={staleAction.onPark}
             className="inline-flex items-center gap-1 font-medium text-primary hover:text-focus transition-colors py-1"
           >
-            In Irgendwann parken
+            In Später parken
             <ArrowRight className="h-3 w-3" strokeWidth={1.75} />
           </button>
         </div>

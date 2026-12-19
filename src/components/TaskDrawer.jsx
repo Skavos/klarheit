@@ -138,7 +138,7 @@ export default function TaskDrawer({
               <option value="next">Nächste</option>
               <option value="projects">Projekte</option>
               <option value="waiting">Warten</option>
-              <option value="someday">Irgendwann</option>
+              <option value="someday">Später</option>
               <option value="done">Erledigt</option>
             </select>
           </div>
@@ -167,7 +167,7 @@ export default function TaskDrawer({
               type="date"
               value={form.startDate || ''}
               onChange={(e) => save({ startDate: e.target.value })}
-              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 
@@ -177,7 +177,7 @@ export default function TaskDrawer({
               type="date"
               value={form.dueDate || ''}
               onChange={(e) => save({ dueDate: e.target.value, deferCount: 0 })}
-              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary font-mono tabular-nums focus:outline-none focus:border-focus"
+              className="w-full px-2.5 py-2 bg-canvas border border-subtle rounded-lg text-primary tabular-nums focus:outline-none focus:border-focus"
             />
           </div>
 

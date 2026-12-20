@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Star, ArrowRight, Repeat, CalendarClock } from 'lucide-react';
+import { Star, Repeat, CalendarClock } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import AutoTextarea from './ui/AutoTextarea';
 import LinkText from './ui/LinkText';
 import TaskMeta from './TaskMeta';
-import { formatSince, toISODate } from '../utils/dates';
+import { toISODate } from '../utils/dates';
 
 /**
  * Einheitliche Aufgabenzeile (Heute, Nächste, Warten, Projekt-Detail, Erledigt).
@@ -20,7 +20,6 @@ export default function TaskRow({
   onSelect,
   onDeferTask,
   onUpdateTask,
-  staleAction = null,
   flat = false
 }) {
   const [deferOpen, setDeferOpen] = useState(false);
@@ -109,9 +108,7 @@ export default function TaskRow({
       {deferOpen && canPlan && (
         <div className="space-y-2 pb-2 pl-11 pr-2">
           <DateField
-            value=""
-            clearable={false}
-            pickLabel="Anderes Datum"
+            mode="pick"
             onChange={(d) => {
               if (!d) return;
               setDeferOpen(false);
@@ -176,16 +173,6 @@ export default function TaskRow({
         </div>
       )}
 
-      {/* Sanfte Altlast-Erinnerung */}
-      {staleAction && !isChronicDefer && (
-        <div className="flex items-center justify-between gap-2 pb-1 pl-11 pr-1 text-xs">
-          <span className="tabular-nums text-warning">{formatSince(staleAction.days)} unverändert</span>
-          <button type="button" onClick={staleAction.onPark} className="btn btn-sm btn-ghost">
-            In Später parken
-            <ArrowRight className="h-3 w-3" strokeWidth={1.8} />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

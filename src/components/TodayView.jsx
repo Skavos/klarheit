@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { Cloud, Check, X, Plus, Compass, ChevronDown, FolderKanban } from 'lucide-react';
+import { Cloud, Check, X, Plus, ChevronDown, FolderKanban } from 'lucide-react';
 import TaskRow from './TaskRow';
 import Segmented from './ui/Segmented';
 import Chip, { ChipRow } from './ui/Chip';
@@ -30,7 +30,6 @@ export default function TodayView({
   events,
   nextcloud,
   focusDoneTodayIds = [],
-  reviewNudge = null,
   onOpenSyncSettings,
   onOpenFocusPicker,
   onSelectEvent,
@@ -168,24 +167,6 @@ export default function TodayView({
 
   return (
     <div className="space-y-8">
-      {/* Zeitgesteuerter Wochencheck-Hinweis (nur wenn letzter Check ≥ 7 Tage her) */}
-      {reviewNudge && (
-        <div className="card flex items-center justify-between gap-2 py-1 pl-3.5 pr-1">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Compass className="h-4 w-4 shrink-0 text-accent" strokeWidth={1.7} />
-            <p className="text-xs tabular-nums text-secondary">Letzter Wochencheck vor {reviewNudge.days} Tagen</p>
-          </div>
-          <div className="flex shrink-0 items-center">
-            <button type="button" onClick={reviewNudge.onStart} className="btn btn-sm btn-ghost text-accent">
-              Starten
-            </button>
-            <button type="button" onClick={reviewNudge.onDismiss} aria-label="Hinweis ausblenden" className="icon-btn">
-              <X className="h-4 w-4" strokeWidth={1.7} />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Morgen-Fokus-Check-In */}
       {staleFocusTasks.length > 0 && (
         <section className="card space-y-3 p-4">

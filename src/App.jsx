@@ -57,7 +57,6 @@ function AppShell() {
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [reviewNudgeDismissed, setReviewNudgeDismissed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
   const [toast, setToast] = useState(null);
@@ -505,11 +504,6 @@ function AppShell() {
               events={data.events}
               nextcloud={data.settings.nextcloud}
               focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
-              reviewNudge={
-                reviewDue && !reviewNudgeDismissed
-                  ? { days: daysSinceReview, onStart: () => setReviewOpen(true), onDismiss: () => setReviewNudgeDismissed(true) }
-                  : null
-              }
               onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectEvent={setSelectedEvent}
@@ -689,7 +683,6 @@ function AppShell() {
         onFollowUp={handleFollowUp}
         onApplyWeekFocus={handleApplyWeekFocus}
         onFinishReview={() => {
-          setReviewNudgeDismissed(false);
           store.updateSettings({ lastReviewAt: toISODate() });
         }}
       />

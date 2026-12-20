@@ -29,6 +29,9 @@ export default function InboxView({ tasks, onAddTask, onUpdateTask, onToggleDone
   const keyboard = useKeyboard();
 
   const inboxTasks = tasks.filter((t) => t.status === 'inbox');
+  const [chosenId, setActiveId] = useState(null);
+  // Aktive Karte: die angetippte, sonst die oberste — nach jeder Entscheidung rückt die nächste nach
+  const activeId = inboxTasks.some((t) => t.id === chosenId) ? chosenId : inboxTasks[0]?.id;
   const hasText = Boolean(quickTitle.trim());
 
   // Eingabeleiste nur dann zeigen, wenn sie selbst fokussiert ist oder keine Triage/Tastatur aktiv ist
@@ -132,6 +135,27 @@ export default function InboxView({ tasks, onAddTask, onUpdateTask, onToggleDone
         <div className="space-y-2.5">
           {inboxTasks.map((task) => {
             const isEditing = clarifyingId === task.id;
+            const isActive = task.id === activeId;
+
+            // Kompakte Karte: nur Titel — Antippen holt sie nach vorn (eine Entscheidung zur Zeit)
+            if (!isActive) {
+              return (
+                <div key={task.id} className="card relative flex items-start px-1.5 py-0.5">
+                  <TaskCheck done={false} onToggle={() => onToggleDone(task)} label={`„${task.title}“ sofort erledigt`} />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClarifyingId(null);
+                      setActiveId(task.id);
+                    }}
+                    className="min-h-[44px] min-w-0 flex-1 break-words py-2.5 pr-3 text-left text-[15px] leading-snug text-secondary"
+                  >
+                    {task.title}
+                  </button>
+                </div>
+              );
+            }
+
             return (
               <div key={task.id} ref={isEditing ? triageRef : undefined} className="card px-1.5 pb-3 pt-1.5">
                 <div className="relative flex items-start">

@@ -1,11 +1,10 @@
 import React from 'react';
-import { FolderKanban, CalendarDays, Clock3, UserRound, CalendarClock, Hourglass } from 'lucide-react';
+import { FolderKanban, CalendarDays, UserRound, CalendarClock, Hourglass } from 'lucide-react';
 import { MetaRow, MetaItem, MetaChip } from './ui/Meta';
-import { CONTEXT_TAGS, TIME_SLOTS } from '../utils/caldav';
+import { CONTEXT_TAGS } from '../utils/caldav';
 import { formatDate, formatSince, taskAgeDays, toISODate } from '../utils/dates';
 
 export const CONTEXT_LABEL = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]));
-export const TIME_SLOT_LABEL = Object.fromEntries(TIME_SLOTS.map((s) => [s.id, s.label]));
 
 /** Einheitliche, typisierte Metadaten einer Aufgabe (überall gleich). */
 export default function TaskMeta({ task, variant = 'task', projectName = '', hideDue = false, className = '' }) {
@@ -42,9 +41,6 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', hid
         <MetaItem icon={CalendarDays} tone={overdue ? 'accent' : 'default'}>
           {formatDate(task.dueDate, { relative: true, weekday: true })}
         </MetaItem>
-      )}
-      {task.timeSlot && TIME_SLOT_LABEL[task.timeSlot] && (
-        <MetaItem icon={Clock3}>{TIME_SLOT_LABEL[task.timeSlot]}</MetaItem>
       )}
       {(task.contexts || []).map((c) => (
         <MetaChip key={c}>{CONTEXT_LABEL[c] || c}</MetaChip>

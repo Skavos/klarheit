@@ -3,7 +3,7 @@ import { Plus, ChevronDown, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import LinkText from './ui/LinkText';
 import Chip, { ChipRow } from './ui/Chip';
-import { toISODate, isDeferred, isStaleTask, taskAgeDays, formatDate } from '../utils/dates';
+import { toISODate, isDeferred, taskAgeDays, formatDate } from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 export const LIST_TABS = [
@@ -224,25 +224,14 @@ export default function ListsView({
     // Nächste & Warten
     return (
       <div className="card divide-y divide-subtle overflow-hidden">
-        {filteredTasks.map((task) => {
-          const stale = tab === 'next' && isStaleTask(task, today);
-          return (
-            <TaskRow
-              key={task.id}
-              {...rowProps(task)}
-              variant={tab === 'waiting' ? 'waiting' : 'task'}
-              onToggleFocus={tab === 'waiting' ? undefined : onToggleFocus}
-              staleAction={
-                stale
-                  ? {
-                      days: taskAgeDays(task, today),
-                      onPark: () => onUpdateTask(task.id, { status: 'someday', isFocus: false })
-                    }
-                  : null
-              }
-            />
-          );
-        })}
+        {filteredTasks.map((task) => (
+          <TaskRow
+            key={task.id}
+            {...rowProps(task)}
+            variant={tab === 'waiting' ? 'waiting' : 'task'}
+            onToggleFocus={tab === 'waiting' ? undefined : onToggleFocus}
+          />
+        ))}
       </div>
     );
   };

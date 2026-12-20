@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Trash2, Star } from 'lucide-react';
+import { Trash2, Star, ChevronDown } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
 import { useConfirm } from './ui/ConfirmDialog';
-import { CONTEXT_TAGS, TIME_SLOTS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, daysBetween } from '../utils/dates';
+import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
+import { toISODate, formatDate } from '../utils/dates';
 
 export const LIST_OPTIONS = [
   { value: 'inbox', label: 'Inbox' },
@@ -25,6 +25,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const [waitingFor, setWaitingFor] = useState('');
 
   const [loadedId, setLoadedId] = useState(null);
+  const [showMore, setShowMore] = useState(false);
 
   // Lokale Textfelder nur beim Öffnen einer anderen Aufgabe neu befüllen (kein Cursor-Springen)
   if (task && task.id !== loadedId) {
@@ -32,6 +33,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     setTitle(task.title || '');
     setDetails(task.details || '');
     setWaitingFor(task.waitingFor || '');
+    setShowMore(false);
   }
 
   if (!task) return null;
@@ -49,7 +51,15 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const isCustomRrule = Boolean(currentRrule && !presetValues.has(currentRrule));
 
   const today = toISODate();
-  const focusDays = task.isFocus && !isDone ? daysBetween(task.focusStartedAt || task.createdAt || today, today) : 0;
+  const projectTitle = projects.find((p) => p.id === task.projectId)?.title;
+  const moreSummary = [
+    ...(task.contexts || []).map((c) => CONTEXT_TAGS.find((t) => t.id === c)?.label || c),
+    projectTitle,
+    task.startDate ? `Ab ${formatDate(task.startDate)}` : '',
+    task.hasRecurrence ? 'Wiederholt sich' : ''
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   const handleRecurrenceChange = (nextRrule) => {
     const patch = { rrule: nextRrule, hasRecurrence: Boolean(nextRrule) };
@@ -134,74 +144,20 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         )}
       </Field>
 
-      {focusDays > 3 && (
-        <p className="text-xs leading-relaxed text-warning">
-          Liegt schon ein paar Tage im Fokus – kleineren Startschritt formulieren?
-        </p>
-      )}
+      <DateField label="Fällig" value={task.dueDate || ''} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
 
-      <div>
-        <span className="field-label">Modus</span>
-        <ChipRow>
-          {CONTEXT_TAGS.map((ctx) => (
-            <Chip key={ctx.id} active={(task.contexts || []).includes(ctx.id)} onClick={() => toggleContext(ctx.id)}>
-              {ctx.label}
-            </Chip>
-          ))}
-        </ChipRow>
-      </div>
-
-      {!isDone && (
-        <div>
-          <span className="field-label">Zeitfenster</span>
-          <ChipRow>
-            {TIME_SLOTS.map((slot) => (
-              <Chip
-                key={slot.id}
-                active={task.timeSlot === slot.id}
-                onClick={() => save({ timeSlot: task.timeSlot === slot.id ? '' : slot.id })}
-              >
-                {slot.label}
-              </Chip>
+      <Field label="Liste">
+        {(id) => (
+          <select id={id} value={task.status} onChange={(e) => save({ status: e.target.value })} className="input">
+            {LIST_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
             ))}
-          </ChipRow>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 min-[400px]:gap-3">
-        <Field label="Liste">
-          {(id) => (
-            <select id={id} value={task.status} onChange={(e) => save({ status: e.target.value })} className="input">
-              {LIST_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              <option value="done">Erledigt</option>
-            </select>
-          )}
-        </Field>
-
-        {projects.length > 0 && (
-          <Field label="Projekt">
-            {(id) => (
-              <select
-                id={id}
-                value={task.projectId || ''}
-                onChange={(e) => save({ projectId: e.target.value })}
-                className="input"
-              >
-                <option value="">Keines</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+            <option value="done">Erledigt</option>
+          </select>
         )}
-      </div>
+      </Field>
 
       {task.status === 'waiting' && (
         <Field label="Wartet auf">
@@ -222,21 +178,78 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      <DateField label="Startdatum" value={task.startDate || ''} onChange={(v) => save({ startDate: v })} />
-      <DateField label="Fällig" value={task.dueDate || ''} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
+      {/* Progressive Disclosure: Seltenes bleibt eingeklappt — sichtbar bleibt nur, was gesetzt ist */}
+      <div className="border-t border-subtle pt-1">
+        <button
+          type="button"
+          onClick={() => setShowMore((v) => !v)}
+          aria-expanded={showMore}
+          className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
+        >
+          <span className="min-w-0">
+            <span className="block text-[13px] font-medium text-secondary">Weitere Details</span>
+            {!showMore && moreSummary && <span className="block truncate text-xs text-muted">{moreSummary}</span>}
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showMore ? 'rotate-180' : ''}`}
+            strokeWidth={1.8}
+          />
+        </button>
 
-      <Field label="Wiederholung">
-        {(id) => (
-          <select id={id} value={currentRrule} onChange={(e) => handleRecurrenceChange(e.target.value)} className="input">
-            {RECURRENCE_OPTIONS.map((opt) => (
-              <option key={opt.value || 'none'} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-            {isCustomRrule && <option value={currentRrule}>Benutzerdefiniert (Tasks.org)</option>}
-          </select>
+        {showMore && (
+          <div className="space-y-5 pb-1 pt-3">
+            <div>
+              <span className="field-label">Modus</span>
+              <ChipRow>
+                {CONTEXT_TAGS.map((ctx) => (
+                  <Chip key={ctx.id} active={(task.contexts || []).includes(ctx.id)} onClick={() => toggleContext(ctx.id)}>
+                    {ctx.label}
+                  </Chip>
+                ))}
+              </ChipRow>
+            </div>
+
+            {projects.length > 0 && (
+              <Field label="Projekt">
+                {(id) => (
+                  <select
+                    id={id}
+                    value={task.projectId || ''}
+                    onChange={(e) => save({ projectId: e.target.value })}
+                    className="input"
+                  >
+                    <option value="">Keines</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            )}
+
+            <DateField
+              label="Startdatum (taucht erst dann auf)"
+              value={task.startDate || ''}
+              onChange={(v) => save({ startDate: v })}
+            />
+
+            <Field label="Wiederholung">
+              {(id) => (
+                <select id={id} value={currentRrule} onChange={(e) => handleRecurrenceChange(e.target.value)} className="input">
+                  {RECURRENCE_OPTIONS.map((opt) => (
+                    <option key={opt.value || 'none'} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                  {isCustomRrule && <option value={currentRrule}>Benutzerdefiniert (Tasks.org)</option>}
+                </select>
+              )}
+            </Field>
+          </div>
         )}
-      </Field>
+      </div>
     </Sheet>
   );
 }

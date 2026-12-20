@@ -34,18 +34,29 @@ export default {
         surface: 'var(--bg-surface)',
         elevated: 'var(--bg-surface-elevated)',
         subtle: 'var(--border-subtle)',
+        strong: 'rgb(var(--border-strong-rgb) / <alpha-value>)',
         primary: 'var(--text-primary)',
         secondary: 'var(--text-secondary)',
         muted: 'var(--text-muted)',
+        accent: 'var(--accent-text)',
         focus: {
-          DEFAULT: 'var(--accent-focus)',
-          soft: 'var(--accent-focus-soft)'
+          DEFAULT: 'rgb(var(--accent-fill-rgb) / <alpha-value>)',
+          soft: 'var(--accent-soft)'
         },
         warning: {
-          DEFAULT: 'var(--accent-warning)',
-          soft: 'var(--accent-warning-soft)'
+          DEFAULT: 'var(--warning)',
+          soft: 'var(--warning-soft)'
+        },
+        danger: {
+          DEFAULT: 'rgb(var(--danger-rgb) / <alpha-value>)',
+          soft: 'var(--danger-soft)',
+          fill: 'var(--danger-fill)'
         },
         'on-accent': 'var(--text-on-accent)'
+      },
+      borderRadius: {
+        card: 'var(--radius-card)',
+        control: 'var(--radius-control)'
       }
     }
   },

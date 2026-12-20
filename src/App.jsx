@@ -1,35 +1,21 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import {
-  Inbox,
-  ListTodo,
-  CalendarDays,
-  Plus,
-  WifiOff,
-  RefreshCw,
-  Compass,
-  RotateCcw,
-  Settings,
-  CheckSquare,
-  X
-} from 'lucide-react';
+import { Inbox, ListTodo, CalendarDays, Plus, WifiOff, RefreshCw, Compass, RotateCcw, Settings } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
-import {
-  formatHeaderDate,
-  formatShortDate,
-  toISODate,
-  daysBetween,
-  isActiveFocusToday
-} from './utils/dates';
+import { useKeyboard } from './hooks/useKeyboard';
+import { formatHeaderDate, formatDate, toISODate, addDays, daysBetween, isActiveFocusToday } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
+import { ConfirmProvider, useConfirm } from './components/ui/ConfirmDialog';
+import Sheet from './components/ui/Sheet';
 import TodayView from './components/TodayView';
 import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
-import TaskDrawer from './components/TaskDrawer';
-import QuickCaptureModal from './components/QuickCaptureModal';
-import EventModal from './components/EventModal';
-import FocusPickerModal from './components/FocusPickerModal';
-import WeeklyReviewModal from './components/WeeklyReviewModal';
-import SyncSettingsModal from './components/SyncSettingsModal';
+import TaskSheet from './components/TaskSheet';
+import ProjectSheet from './components/ProjectSheet';
+import CaptureSheet from './components/CaptureSheet';
+import EventSheet from './components/EventSheet';
+import FocusPickerSheet from './components/FocusPickerSheet';
+import WeeklyReviewSheet from './components/WeeklyReviewSheet';
+import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
   { id: 'today', label: 'Heute', icon: CalendarDays },
@@ -37,22 +23,42 @@ const NAV_ITEMS = [
   { id: 'lists', label: 'Listen', icon: ListTodo }
 ];
 
+const PAGE_TITLE = { today: 'Heute', inbox: 'Inbox', lists: 'Listen' };
+
+// Kontext-abhängige Vorbelegung des Capture-Sheets je Listen-Tab
+const LIST_TAB_PRESET = {
+  next: { status: 'next' },
+  projects: { status: 'projects' },
+  planned: { status: 'next', startDate: 'tomorrow' },
+  waiting: { status: 'waiting' },
+  someday: { status: 'someday' }
+};
+
 export default function App() {
+  return (
+    <ConfirmProvider>
+      <AppShell />
+    </ConfirmProvider>
+  );
+}
+
+function AppShell() {
   const store = useLocalStore();
   const { data, syncStatus } = store;
+  const confirm = useConfirm();
+  const keyboard = useKeyboard();
 
   const [view, setView] = useState('today');
+  const [listsTab, setListsTab] = useState('next');
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
-  const [eventModalDate, setEventModalDate] = useState('');
-  const [eventModalOpen, setEventModalOpen] = useState(false);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
-  const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewNudgeDismissed, setReviewNudgeDismissed] = useState(false);
-  const [syncOpen, setSyncOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -61,125 +67,94 @@ export default function App() {
 
   const showToast = useCallback((message, { undoAction = null, secondaryAction = null } = {}) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ message, undoAction, secondaryAction });
+    setToast({ message, undoAction, secondaryAction, key: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), 5500);
   }, []);
 
+  useEffect(() => () => toastTimerRef.current && clearTimeout(toastTimerRef.current), []);
+
+  const inboxCount = useMemo(() => data.tasks.filter((t) => t.status === 'inbox').length, [data.tasks]);
+  const activeFocusTasks = useMemo(() => data.tasks.filter((t) => isActiveFocusToday(t, today)), [data.tasks, today]);
+  const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
+  const selectedTask = useMemo(() => data.tasks.find((t) => t.id === selectedTaskId) || null, [data.tasks, selectedTaskId]);
+  const selectedProject = useMemo(
+    () => data.tasks.find((t) => t.id === selectedProjectId && t.status === 'projects') || null,
+    [data.tasks, selectedProjectId]
+  );
+
+  // Wird eine Aufgabe im Editor zum Projekt, wechselt die Ansicht nahtlos zur Projekt-Detailansicht
   useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
+    if (selectedTask?.status === 'projects') {
+      setSelectedProjectId(selectedTask.id);
+      setSelectedTaskId(null);
+    }
+  }, [selectedTask]);
+
+  // Gelöschte / abgeschlossene Elemente schließen ihr Sheet
+  useEffect(() => {
+    if (selectedTaskId && !selectedTask) setSelectedTaskId(null);
+    if (selectedProjectId && !selectedProject) setSelectedProjectId(null);
+  }, [selectedTaskId, selectedTask, selectedProjectId, selectedProject]);
+
+  const daysSinceReview = data.settings.lastReviewAt ? daysBetween(data.settings.lastReviewAt, today) : null;
+  const reviewDue = daysSinceReview !== null && daysSinceReview >= 7;
+
+  const anySheetOpen = Boolean(
+    selectedTaskId ||
+      selectedProjectId ||
+      selectedEvent ||
+      captureOpen ||
+      focusPickerOpen ||
+      reviewOpen ||
+      settingsOpen ||
+      focusNudgeTask
+  );
+
+  const openCapture = useCallback((preset = null) => {
+    const resolved = preset ? { ...preset } : null;
+    if (resolved?.startDate === 'tomorrow') resolved.startDate = addDays(toISODate(), 1);
+    setCapturePreset(resolved);
+    setCaptureOpen(true);
   }, []);
 
-  // Desktop-Shortcuts: Esc schließt Modals, n = Aufgabe, e = Termin, r = Sync, 1/2/3 = Tabs
+  const openContextCapture = () => {
+    if (view === 'lists') openCapture(LIST_TAB_PRESET[listsTab] || null);
+    else openCapture(null);
+  };
+
+  const selectItem = useCallback((t) => {
+    if (t.status === 'projects') setSelectedProjectId(t.id);
+    else setSelectedTaskId(t.id);
+  }, []);
+
+  // Desktop-Shortcuts (Esc übernimmt das Sheet-Primitive)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (selectedTaskId) setSelectedTaskId(null);
-        else if (fabMenuOpen) setFabMenuOpen(false);
-        else if (focusPickerOpen) setFocusPickerOpen(false);
-        else if (eventModalOpen) {
-          setEventModalOpen(false);
-          setSelectedEvent(null);
-        } else if (captureOpen) setCaptureOpen(false);
-        else if (reviewOpen) setReviewOpen(false);
-        else if (syncOpen) setSyncOpen(false);
-        else if (focusNudgeTask) setFocusNudgeTask(null);
-        return;
-      }
-
-      const tag = document.activeElement?.tagName;
-      const isTyping =
-        tag === 'INPUT' ||
-        tag === 'TEXTAREA' ||
-        tag === 'SELECT' ||
-        document.activeElement?.isContentEditable;
-      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (
-        selectedTaskId ||
-        captureOpen ||
-        eventModalOpen ||
-        focusPickerOpen ||
-        reviewOpen ||
-        syncOpen
-      ) {
-        return;
-      }
-
+      const el = document.activeElement;
+      const isTyping = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey || anySheetOpen) return;
       if (e.key === 'n') {
         e.preventDefault();
-        setCapturePreset(null);
-        setCaptureOpen(true);
+        openCapture(null);
       } else if (e.key === 'e') {
         e.preventDefault();
-        setSelectedEvent(null);
-        setEventModalDate(toISODate());
-        setEventModalOpen(true);
+        openCapture({ mode: 'event' });
       } else if (e.key === 'r' && syncStatus.connected && !syncStatus.offline) {
         e.preventDefault();
         store.syncNow();
-      } else if (e.key === '1') {
-        setView('today');
-      } else if (e.key === '2') {
-        setView('inbox');
-      } else if (e.key === '3') {
-        setView('lists');
-      }
+      } else if (e.key === '1') setView('today');
+      else if (e.key === '2') setView('inbox');
+      else if (e.key === '3') setView('lists');
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    selectedTaskId,
-    fabMenuOpen,
-    focusPickerOpen,
-    captureOpen,
-    eventModalOpen,
-    reviewOpen,
-    syncOpen,
-    focusNudgeTask,
-    syncStatus.connected,
-    syncStatus.offline,
-    store
-  ]);
+  }, [anySheetOpen, openCapture, syncStatus.connected, syncStatus.offline, store]);
 
-  const inboxCount = useMemo(
-    () => data.tasks.filter((t) => t.status === 'inbox').length,
-    [data.tasks]
-  );
-
-  const activeFocusTasks = useMemo(
-    () => data.tasks.filter((t) => isActiveFocusToday(t, today)),
-    [data.tasks, today]
-  );
-
-  const openProjects = useMemo(
-    () => data.tasks.filter((t) => t.status === 'projects'),
-    [data.tasks]
-  );
-
-  const selectedTask = useMemo(
-    () => data.tasks.find((t) => t.id === selectedTaskId) || null,
-    [data.tasks, selectedTaskId]
-  );
-
-  const daysSinceReview = useMemo(() => {
-    if (!data.settings.lastReviewAt) return null;
-    return daysBetween(data.settings.lastReviewAt, today);
-  }, [data.settings.lastReviewAt, today]);
-
-  const reviewOverdue = daysSinceReview !== null && daysSinceReview > 7;
-
-  const openQuickCapture = (preset = null) => {
-    setFabMenuOpen(false);
-    setCapturePreset(preset);
-    setCaptureOpen(true);
-  };
+  // --- Aufgaben ---
 
   const handleToggleDone = (task) => {
     const wasDone = task.status === 'done';
 
-    // Wiederkehrende Aufgabe (Tasks.org RRULE): sicher auf den nächsten Zyklus fortschreiben
     if (!wasDone && task.hasRecurrence) {
       const nextRec = computeNextRecurrence(task, today);
       if (nextRec && !nextRec.donePermanently) {
@@ -194,7 +169,7 @@ export default function App() {
         });
         if (wasFocusTask) store.recordFocusDoneToday(task.id, true);
         if (res) {
-          showToast(`Erledigt · Nächster Termin: ${formatShortDate(nextRec.nextDate)}`, {
+          showToast(`Erledigt. Nächster Termin: ${formatDate(nextRec.nextDate, { relative: true, weekday: true })}`, {
             undoAction: () => {
               if (wasFocusTask) store.recordFocusDoneToday(task.id, false);
               store.restoreTask(res.previous);
@@ -209,66 +184,79 @@ export default function App() {
     const restoreAsFocus = wasDone && task.focusDate === today;
     const res = store.updateTask(task.id, {
       status: nextStatus,
-      isFocus: restoreAsFocus ? true : false,
+      isFocus: restoreAsFocus,
       ...(restoreAsFocus ? { focusDate: today } : {})
     });
-    if (!res) return;
+    if (!res || wasDone) return;
 
-    if (!wasDone) {
-      const isProject = task.status === 'projects';
-      const parentProject =
-        !isProject && task.projectId
-          ? openProjects.find((p) => p.id === task.projectId)
-          : null;
+    const isProject = task.status === 'projects';
+    const parentProject = !isProject && task.projectId ? openProjects.find((p) => p.id === task.projectId) : null;
 
-      let toastText = isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt';
-      if (parentProject) {
-        const remainingTasks = data.tasks.map((t) =>
-          t.id === task.id ? { ...t, status: 'done' } : t
-        );
-        const stepInfo = findProjectSteps(parentProject, remainingTasks, today);
-        if (!stepInfo.hasAnyStep) {
-          toastText = `Letzter Schritt für „${parentProject.title}“ erledigt`;
-        }
+    let toastText = isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt';
+    if (parentProject) {
+      const remaining = data.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t));
+      if (!findProjectSteps(parentProject, remaining, today).hasAnyStep) {
+        toastText = `Letzter Schritt für „${parentProject.title}“ erledigt`;
       }
-
-      showToast(toastText, {
-        undoAction: () => store.restoreTask(res.previous),
-        secondaryAction: !isProject
-          ? {
-              label: '+ Nächster Schritt',
-              onClick: () =>
-                openQuickCapture({
-                  heading: parentProject
-                    ? `Nächster Schritt · ${parentProject.title}`
-                    : 'Anschluss-Schritt erfassen',
-                  status: 'next',
-                  projectId: parentProject?.id || ''
-                })
-            }
-          : null
-      });
     }
+
+    showToast(toastText, {
+      undoAction: () => store.restoreTask(res.previous),
+      secondaryAction: !isProject
+        ? {
+            label: '+ Nächster Schritt',
+            onClick: () =>
+              openCapture({
+                heading: parentProject ? `Nächster Schritt: ${parentProject.title}` : 'Anschluss-Schritt erfassen',
+                status: 'next',
+                projectId: parentProject?.id || ''
+              })
+          }
+        : null
+    });
   };
 
   const handleDeleteTask = (task) => {
     const deleted = store.deleteTask(task.id);
-    if (!deleted) return;
-    showToast('Gelöscht', {
-      undoAction: () => store.restoreTask(deleted)
+    if (deleted) showToast('Aufgabe gelöscht', { undoAction: () => store.restoreTask(deleted) });
+  };
+
+  const handleConfirmDeleteTask = async (task) => {
+    const ok = await confirm({
+      title: 'Aufgabe löschen?',
+      message: `„${task.title}“ wird gelöscht. Direkt danach kannst du es noch rückgängig machen.`,
+      confirmLabel: 'Aufgabe löschen'
     });
+    if (ok) handleDeleteTask(task);
   };
 
   const handleDeferTask = (task, newDueDate) => {
-    const res = store.updateTask(task.id, {
-      dueDate: newDueDate,
-      deferCount: (task.deferCount || 0) + 1
-    });
-    if (!res) return;
-    showToast('Neu terminiert', {
-      undoAction: () => store.restoreTask(res.previous)
-    });
+    const res = store.updateTask(task.id, { dueDate: newDueDate, deferCount: (task.deferCount || 0) + 1 });
+    if (res) {
+      showToast(`Neu geplant: ${formatDate(newDueDate, { relative: true, weekday: true })}`, {
+        undoAction: () => store.restoreTask(res.previous)
+      });
+    }
   };
+
+  const handleBulkReschedule = (list, newDueDate, label) => {
+    const previous = list
+      .map((t) => store.updateTask(t.id, { dueDate: newDueDate, deferCount: (t.deferCount || 0) + 1 }))
+      .filter(Boolean)
+      .map((r) => r.previous);
+    if (previous.length > 0) {
+      showToast(`${previous.length} Aufgaben neu geplant: ${label}`, {
+        undoAction: () => previous.forEach((p) => store.restoreTask(p))
+      });
+    }
+  };
+
+  const setFocus = (task) =>
+    store.updateTask(task.id, {
+      isFocus: true,
+      focusDate: today,
+      status: task.status === 'inbox' ? 'next' : task.status
+    });
 
   const handleToggleFocus = (task) => {
     if (task.isFocus && (!task.focusDate || task.focusDate >= today)) {
@@ -279,11 +267,7 @@ export default function App() {
       setFocusNudgeTask(task);
       return;
     }
-    store.updateTask(task.id, {
-      isFocus: true,
-      focusDate: today,
-      status: task.status === 'inbox' ? 'next' : task.status
-    });
+    setFocus(task);
   };
 
   const handleConfirmStaleFocus = (task) => {
@@ -296,309 +280,222 @@ export default function App() {
 
   const handleReleaseStaleFocus = (task) => {
     const res = store.updateTask(task.id, { isFocus: false, focusDate: '' });
-    if (res) {
-      showToast('Zurück in „Nächste“', {
-        undoAction: () => store.restoreTask(res.previous)
-      });
-    }
+    if (res) showToast('Zurück in „Nächste“', { undoAction: () => store.restoreTask(res.previous) });
   };
 
   const handleReleaseAllStaleFocus = (staleList) => {
-    for (const t of staleList) {
-      store.updateTask(t.id, { isFocus: false, focusDate: '' });
-    }
-    showToast('Fokus für heute freigeräumt');
+    const previous = staleList.map((t) => store.updateTask(t.id, { isFocus: false, focusDate: '' })).filter(Boolean);
+    showToast('Fokus für heute freigeräumt', {
+      undoAction: () => previous.forEach((r) => store.restoreTask(r.previous))
+    });
   };
+
+  const handleSpawnNextAction = (project) =>
+    openCapture({ heading: `Nächster Schritt: ${project.title}`, status: 'next', projectId: project.id });
+
+  // Wochencheck: Nachhaken legt eine neue Aufgabe in „Nächste“ an
+  const handleFollowUp = (task) => {
+    const base = task.title.replace(/^Nachhaken:\s*/i, '');
+    const who = (task.waitingFor || '').trim();
+    const created = store.addTask({
+      title: `Nachhaken: ${base}${who ? ` (${who})` : ''}`,
+      status: 'next',
+      projectId: task.projectId || ''
+    });
+    showToast(`Aufgabe „${created.title}“ in „Nächste“ angelegt`, {
+      undoAction: () => store.deleteTask(created.id)
+    });
+  };
+
+  // Wochencheck Schritt 5: vorgemerkte Fokus-Aufgaben für den Wochenstart
+  const handleApplyWeekFocus = (ids) => {
+    const dow = new Date().getDay();
+    const weekStart = dow === 6 ? addDays(today, 2) : dow === 0 ? addDays(today, 1) : today;
+    const pickSet = new Set(ids);
+    for (const t of activeFocusTasks) {
+      if (!pickSet.has(t.id)) store.updateTask(t.id, { isFocus: false, focusDate: '' });
+    }
+    const activeIds = new Set(activeFocusTasks.map((t) => t.id));
+    for (const id of ids) {
+      if (!activeIds.has(id)) store.updateTask(id, { isFocus: true, focusDate: weekStart });
+    }
+  };
+
+  // --- Projekte ---
+
+  const handleDeleteProject = (project, linked) => {
+    const relinked = linked.map((t) => store.updateTask(t.id, { projectId: '' })).filter(Boolean);
+    const deleted = store.deleteTask(project.id);
+    if (!deleted) return;
+    showToast('Projekt gelöscht, Aufgaben bleiben erhalten', {
+      undoAction: () => {
+        store.restoreTask(deleted);
+        relinked.forEach((r) => store.restoreTask(r.previous));
+      }
+    });
+  };
+
+  const handleCompleteProject = (project) => {
+    setSelectedProjectId(null);
+    handleToggleDone(project);
+  };
+
+  // --- Termine ---
 
   const handleToggleCalendarVisibility = (calHref) => {
     const cur = data.settings.nextcloud?.hiddenCalendars || [];
-    const next = cur.includes(calHref)
-      ? cur.filter((h) => h !== calHref)
-      : [...cur, calHref];
-    store.updateNextcloudSettings({ hiddenCalendars: next });
-  };
-
-  const handleSpawnNextAction = (projectTask) => {
-    openQuickCapture({
-      heading: `Nächster Schritt · ${projectTask.title}`,
-      status: 'next',
-      projectId: projectTask.id
+    store.updateNextcloudSettings({
+      hiddenCalendars: cur.includes(calHref) ? cur.filter((h) => h !== calHref) : [...cur, calHref]
     });
   };
 
   const handleDeleteEvent = (ev) => {
     const deleted = store.deleteEvent(ev);
-    if (!deleted) return;
-    showToast('Termin entfernt', {
-      undoAction: () => store.restoreEvent(deleted)
-    });
-  };
-
-  const handleOpenEventModal = (dateIso = today) => {
-    setFabMenuOpen(false);
-    setSelectedEvent(null);
-    setEventModalDate(dateIso);
-    setEventModalOpen(true);
-  };
-
-  const handleSelectEvent = (ev) => {
-    setSelectedEvent(ev);
-    setEventModalOpen(true);
+    if (deleted) showToast('Termin gelöscht', { undoAction: () => store.restoreEvent(deleted) });
   };
 
   const handleUpdateEvent = (id, patch) => {
     const res = store.updateEvent(id, patch);
-    if (res) {
-      showToast('Termin aktualisiert', {
-        undoAction: () => store.restoreEvent(res.previous)
-      });
-    }
+    if (res) showToast('Termin aktualisiert', { undoAction: () => store.restoreEvent(res.previous) });
   };
 
-  const pageTitle = {
-    today: 'Heute',
-    inbox: 'Inbox',
-    lists: 'Listen'
-  }[view];
+  const handleAddTask = (partial) => {
+    const created = store.addTask(partial);
+    if (partial.status === 'projects') showToast(`Projekt „${created.title}“ angelegt`);
+    return created;
+  };
+
+  const hiddenCalendars = data.settings.nextcloud?.hiddenCalendars || [];
+  const hideBottomChrome = keyboard.open;
 
   return (
-    <div className="min-h-screen bg-canvas text-primary flex flex-col sm:flex-row">
+    <div className="flex min-h-screen flex-col bg-canvas text-primary sm:flex-row">
       {/* Desktop: ruhige Seitenleiste */}
-      <aside className="hidden sm:flex sm:w-56 sm:flex-col sm:justify-between border-r border-subtle p-5 shrink-0">
+      <aside className="hidden shrink-0 border-r border-subtle p-5 sm:flex sm:w-56 sm:flex-col sm:justify-between">
         <div className="space-y-7">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <span className="inline-block h-2 w-2 rounded-full bg-focus" />
-              <span className="font-serif text-lg tracking-[-0.01em] text-primary">
-                Klarheit
-              </span>
+              <span className="font-serif text-lg tracking-[-0.01em] text-primary">Klarheit</span>
             </div>
-            {/* Sync-Indikator nur aktiv sichtbar, wenn wirklich synchronisiert wird */}
             {syncStatus.syncing && (
-              <RefreshCw
-                className="h-3.5 w-3.5 animate-spin text-focus"
-                strokeWidth={1.7}
-                aria-label="Synchronisiert"
-              />
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-accent" strokeWidth={1.7} aria-label="Synchronisiert" />
             )}
           </div>
 
           <nav className="space-y-1">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-              const active = view === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setView(id)}
-                  className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors ${
-                    active
-                      ? 'bg-elevated text-primary font-medium'
-                      : 'text-secondary hover:text-primary hover:bg-surface'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4" strokeWidth={1.6} />
-                    {label}
-                  </span>
-                  {id === 'inbox' && inboxCount > 0 && (
-                    <span className="text-xs tabular-nums text-muted">
-                      {inboxCount}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setView(id)}
+                aria-current={view === id ? 'page' : undefined}
+                className={`flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 text-sm transition-colors ${
+                  view === id ? 'bg-elevated font-medium text-primary' : 'text-secondary hover:bg-surface hover:text-primary'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4" strokeWidth={1.7} />
+                  {label}
+                </span>
+                {id === 'inbox' && inboxCount > 0 && <span className="text-xs tabular-nums text-secondary">{inboxCount}</span>}
+              </button>
+            ))}
           </nav>
 
           <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => openQuickCapture(null)}
-              className="w-full min-h-[40px] flex items-center justify-center gap-1.5 py-2 text-xs font-medium bg-focus text-on-accent rounded-lg hover:opacity-90 transition-opacity"
-            >
-              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+            <button type="button" onClick={() => openCapture(null)} className="btn btn-primary w-full">
+              <Plus className="h-4 w-4" strokeWidth={2} />
               Aufgabe
             </button>
-            <button
-              type="button"
-              onClick={() => handleOpenEventModal(today)}
-              className="w-full min-h-[38px] flex items-center justify-center gap-1.5 py-1.5 text-xs text-secondary hover:text-primary bg-surface hover:bg-elevated border border-subtle rounded-lg transition-colors"
-            >
-              <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <button type="button" onClick={() => openCapture({ mode: 'event' })} className="btn btn-secondary w-full">
+              <CalendarDays className="h-4 w-4" strokeWidth={1.7} />
               Termin
             </button>
           </div>
         </div>
 
-        <div className="space-y-1 pt-5 border-t border-subtle text-xs">
+        <div className="space-y-1 border-t border-subtle pt-5">
           <button
             type="button"
             onClick={() => setReviewOpen(true)}
-            className="w-full min-h-[38px] flex items-center justify-between px-2.5 py-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
+            className="flex min-h-[44px] w-full items-center justify-between rounded-lg px-2.5 text-xs text-secondary hover:bg-surface hover:text-primary"
           >
             <span className="flex items-center gap-2">
-              <Compass className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Compass className="h-4 w-4" strokeWidth={1.7} />
               Wochencheck
             </span>
-            {reviewOverdue && (
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-focus"
-                title="Wochencheck wieder fällig"
-              />
-            )}
+            {reviewDue && <span className="h-2 w-2 rounded-full bg-focus" aria-label="wieder fällig" />}
           </button>
-
           <button
             type="button"
-            onClick={() => setSyncOpen(true)}
-            className="w-full min-h-[38px] flex items-center justify-between px-2.5 py-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
+            onClick={() => setSettingsOpen(true)}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-lg px-2.5 text-xs text-secondary hover:bg-surface hover:text-primary"
           >
             <span className="flex items-center gap-2">
-              <Settings className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Settings className="h-4 w-4" strokeWidth={1.7} />
               Einstellungen
             </span>
-            {syncStatus.offline && syncStatus.connected && (
-              <span className="text-[11px] text-muted">Offline</span>
-            )}
+            {syncStatus.offline && syncStatus.connected && <span className="text-[11px] text-secondary">Offline</span>}
           </button>
         </div>
       </aside>
 
-      {/* Hauptbereich */}
-      <main className="flex-1 min-w-0 pb-32 sm:pb-12">
-        <div className="max-w-2xl mx-auto px-5 sm:px-10 pt-6 sm:pt-10">
-          {/* Ruhiger Top-Header (max. 2 Icons auf Mobile: Wochencheck + Einstellungen) */}
-          <header className="flex items-start justify-between gap-4 pb-6">
-            <div>
-              <h1 className="font-serif text-[28px] leading-tight font-normal tracking-[-0.01em] text-primary">
-                {pageTitle}
+      {/* Hauptbereich — ≥ 88 px Luft über FAB & Navigation */}
+      <main className="min-w-0 flex-1 pb-32 sm:pb-12">
+        <div className="mx-auto max-w-2xl px-5 pt-6 sm:px-10 sm:pt-10">
+          <header className="flex items-start justify-between gap-3 pb-6">
+            <div className="min-w-0">
+              <h1 className="font-serif text-[28px] font-normal leading-tight tracking-[-0.01em] text-primary">
+                {PAGE_TITLE[view]}
               </h1>
-              {view === 'today' && (
-                <p className="text-xs text-secondary mt-1">{formatHeaderDate()}</p>
-              )}
+              {view === 'today' && <p className="mt-1 text-xs text-secondary">{formatHeaderDate()}</p>}
             </div>
 
-            {/* Mobile Utility Actions: nur 2 ruhige Icons (+ Sync-Spinner ausschließlich bei aktivem Sync) */}
-            <div className="flex items-center gap-0.5 sm:hidden -mr-2">
+            <div className="-mr-2 flex shrink-0 items-center gap-1 sm:hidden">
               {syncStatus.syncing && (
-                <span
-                  aria-label="Synchronisiert"
-                  className="flex h-11 w-9 items-center justify-center text-focus"
-                >
+                <span aria-label="Synchronisiert" className="flex h-11 w-8 items-center justify-center text-accent">
                   <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.7} />
                 </span>
               )}
               <button
                 type="button"
                 onClick={() => setReviewOpen(true)}
-                aria-label="Wochencheck"
-                className="relative flex h-11 w-11 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
+                aria-label={reviewDue ? 'Wochencheck – wieder fällig' : 'Wochencheck'}
+                className="relative inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-subtle bg-surface px-3.5 text-xs font-medium text-secondary transition-colors hover:text-primary"
               >
-                <Compass className="h-[19px] w-[19px]" strokeWidth={1.6} />
-                {reviewOverdue && (
-                  <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-focus" />
-                )}
+                <Compass className="h-4 w-4" strokeWidth={1.7} />
+                Check
+                {reviewDue && <span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full bg-focus" />}
               </button>
               <button
                 type="button"
-                onClick={() => setSyncOpen(true)}
-                aria-label="Einstellungen"
-                className={`relative flex h-11 w-11 items-center justify-center rounded-lg transition-colors ${
-                  syncStatus.error
-                    ? 'text-focus'
-                    : 'text-secondary hover:text-primary hover:bg-surface'
-                }`}
+                onClick={() => setSettingsOpen(true)}
+                aria-label={syncStatus.error ? 'Einstellungen – Sync-Fehler' : 'Einstellungen'}
+                className={`icon-btn relative ${syncStatus.error ? 'text-accent' : ''}`}
               >
-                <Settings className="h-[19px] w-[19px]" strokeWidth={1.6} />
-                {syncStatus.error && (
-                  <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-focus" />
-                )}
+                <Settings className="h-[19px] w-[19px]" strokeWidth={1.7} />
+                {syncStatus.error && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-focus" />}
               </button>
             </div>
           </header>
 
-          {/* Ruhiger Offline-Status (erscheint nur wenn tatsächlich offline) */}
           {syncStatus.offline && syncStatus.connected && (
-            <div className="mb-5 px-3.5 py-2.5 rounded-xl border border-subtle bg-surface flex items-center justify-between gap-2 text-xs text-secondary">
+            <div className="card mb-5 flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-secondary">
               <span className="inline-flex items-center gap-2">
-                <WifiOff className="h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.6} />
+                <WifiOff className="h-4 w-4 shrink-0" strokeWidth={1.7} />
                 Offline — Änderungen bleiben lokal und syncen später
               </span>
-              {syncStatus.pendingCount > 0 && (
-                <span className="shrink-0 tabular-nums text-muted">
-                  {syncStatus.pendingCount}
-                </span>
-              )}
+              {syncStatus.pendingCount > 0 && <span className="shrink-0 tabular-nums">{syncStatus.pendingCount}</span>}
             </div>
           )}
 
-          {/* Sync-Fehlerzeile (erscheint nur bei echtem Online-Fehler) */}
           {!syncStatus.offline && syncStatus.error && (
-            <div className="mb-5 px-3.5 py-2.5 rounded-xl border border-focus/30 bg-surface flex items-center justify-between gap-2 text-xs">
-              <span className="text-focus">{syncStatus.error}</span>
-              <button
-                type="button"
-                onClick={() => store.syncNow()}
-                className="shrink-0 font-medium text-primary underline underline-offset-2"
-              >
+            <div className="mb-5 flex items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger-soft py-1 pl-3.5 pr-1 text-xs">
+              <span className="text-danger">{syncStatus.error}</span>
+              <button type="button" onClick={() => store.syncNow()} className="btn btn-sm btn-ghost shrink-0 text-primary">
                 Erneut
               </button>
-            </div>
-          )}
-
-          {/* Sanftes WIP-Limit Nudge (3 Fokus-Aufgaben) */}
-          {focusNudgeTask && (
-            <div className="mb-6 p-4 rounded-xl bg-surface border border-subtle space-y-3">
-              <p className="text-xs leading-relaxed text-primary">
-                Du hast bereits <strong className="font-medium">3 Fokus-Aufgaben</strong> für heute.
-                Möchtest du eine andere dafür freigeben?
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {activeFocusTasks.map((ft) => (
-                  <button
-                    key={ft.id}
-                    type="button"
-                    onClick={() => {
-                      store.updateTask(ft.id, { isFocus: false, focusDate: '' });
-                      store.updateTask(focusNudgeTask.id, {
-                        isFocus: true,
-                        focusDate: today,
-                        status:
-                          focusNudgeTask.status === 'inbox' ? 'next' : focusNudgeTask.status
-                      });
-                      setFocusNudgeTask(null);
-                    }}
-                    className="px-2.5 min-h-[36px] text-xs bg-canvas hover:bg-elevated border border-subtle rounded-lg text-secondary hover:text-primary truncate max-w-[240px] transition-colors"
-                  >
-                    Tauschen: {ft.title}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center justify-between pt-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    store.updateTask(focusNudgeTask.id, {
-                      isFocus: true,
-                      focusDate: today,
-                      status:
-                        focusNudgeTask.status === 'inbox' ? 'next' : focusNudgeTask.status
-                    });
-                    setFocusNudgeTask(null);
-                  }}
-                  className="text-muted hover:text-primary py-1"
-                >
-                  Trotzdem als 4. setzen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFocusNudgeTask(null)}
-                  className="font-medium text-primary py-1"
-                >
-                  Belassen
-                </button>
-              </div>
             </div>
           )}
 
@@ -607,30 +504,23 @@ export default function App() {
               tasks={data.tasks}
               events={data.events}
               nextcloud={data.settings.nextcloud}
-              focusDoneTodayIds={
-                data.settings.focusDoneToday?.date === today
-                  ? data.settings.focusDoneToday.ids || []
-                  : []
-              }
+              focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
               reviewNudge={
-                reviewOverdue && !reviewNudgeDismissed
-                  ? {
-                      days: daysSinceReview,
-                      onStart: () => setReviewOpen(true),
-                      onDismiss: () => setReviewNudgeDismissed(true)
-                    }
+                reviewDue && !reviewNudgeDismissed
+                  ? { days: daysSinceReview, onStart: () => setReviewOpen(true), onDismiss: () => setReviewNudgeDismissed(true) }
                   : null
               }
-              onOpenSyncSettings={() => setSyncOpen(true)}
+              onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
-              onSelectEvent={handleSelectEvent}
+              onSelectEvent={setSelectedEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onConfirmStaleFocus={handleConfirmStaleFocus}
               onReleaseStaleFocus={handleReleaseStaleFocus}
               onReleaseAllStaleFocus={handleReleaseAllStaleFocus}
-              onSelectTask={(t) => setSelectedTaskId(t.id)}
+              onSelectTask={selectItem}
               onDeferTask={handleDeferTask}
+              onBulkReschedule={handleBulkReschedule}
               onUpdateTask={store.updateTask}
             />
           )}
@@ -641,16 +531,19 @@ export default function App() {
               onAddTask={store.addTask}
               onUpdateTask={store.updateTask}
               onToggleDone={handleToggleDone}
-              onSelectTask={(t) => setSelectedTaskId(t.id)}
+              onSelectTask={selectItem}
+              onDeleteTask={handleConfirmDeleteTask}
             />
           )}
 
           {view === 'lists' && (
             <ListsView
               tasks={data.tasks}
+              tab={listsTab}
+              onTabChange={setListsTab}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
-              onSelectTask={(t) => setSelectedTaskId(t.id)}
+              onSelectTask={selectItem}
               onUpdateTask={store.updateTask}
               onDeferTask={handleDeferTask}
               onSpawnNextAction={handleSpawnNextAction}
@@ -659,199 +552,223 @@ export default function App() {
         </div>
       </main>
 
-      {/* Globaler 5-Sekunden-Undo-Toast */}
+      {/* Abschluss-Snackbar: Nachricht + einzeilige Compact-Buttons (brechen als Gruppe um, nie gequetscht) */}
       {toast && (
-        <div className="fixed left-4 right-4 sm:left-auto sm:right-6 bottom-36 sm:bottom-6 z-40 flex justify-center sm:justify-end pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl bg-elevated text-primary text-xs border border-subtle shadow-lg">
-            <span>{toast.message}</span>
-            {toast.secondaryAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  const fn = toast.secondaryAction.onClick;
-                  setToast(null);
-                  fn();
-                }}
-                className="font-medium text-secondary hover:text-primary underline underline-offset-2"
-              >
-                {toast.secondaryAction.label}
-              </button>
-            )}
-            {toast.undoAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  const fn = toast.undoAction;
-                  setToast(null);
-                  fn();
-                }}
-                className="inline-flex items-center gap-1 font-medium text-focus"
-              >
-                <RotateCcw className="h-3 w-3" strokeWidth={2} />
-                Rückgängig
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Mobile: einheitlicher, harmonischer FAB mit Schnellmenü (Aufgabe / Termin) — kein doppeltes Plus */}
-      {view !== 'inbox' && (
-        <>
-          {fabMenuOpen && (
-            <div
-              className="sm:hidden fixed inset-0 z-30 bg-[var(--scrim)] backdrop-blur-[1px]"
-              onClick={() => setFabMenuOpen(false)}
-            />
-          )}
-          <div className="sm:hidden fixed right-5 bottom-20 z-30 flex flex-col items-end gap-2">
-            {fabMenuOpen && (
-              <div className="flex flex-col gap-1.5 p-1.5 rounded-xl bg-surface border border-subtle shadow-lg">
+        <div
+          className="pointer-events-none fixed inset-x-4 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
+          style={{ bottom: hideBottomChrome ? keyboard.inset + 16 : 'calc(8.5rem + env(safe-area-inset-bottom))' }}
+          role="status"
+          aria-live="polite"
+        >
+          <div
+            key={toast.key}
+            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-subtle bg-elevated py-1.5 pl-4 pr-1.5 text-primary shadow-lg"
+          >
+            <span className="line-clamp-2 min-w-0 flex-[1_1_12rem] py-1.5 text-[13px] leading-snug">{toast.message}</span>
+            <span className="ml-auto flex shrink-0 items-center">
+              {toast.secondaryAction && (
                 <button
                   type="button"
-                  onClick={() => openQuickCapture(null)}
-                  className="min-h-[44px] px-3.5 flex items-center gap-2.5 text-sm text-primary hover:bg-elevated rounded-lg transition-colors"
+                  onClick={() => {
+                    const fn = toast.secondaryAction.onClick;
+                    setToast(null);
+                    fn();
+                  }}
+                  className="btn btn-sm btn-ghost text-primary"
                 >
-                  <CheckSquare className="h-4 w-4 text-focus" strokeWidth={1.7} />
-                  Aufgabe
+                  {toast.secondaryAction.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleOpenEventModal(today)}
-                  className="min-h-[44px] px-3.5 flex items-center gap-2.5 text-sm text-primary hover:bg-elevated rounded-lg transition-colors"
-                >
-                  <CalendarDays className="h-4 w-4 text-secondary" strokeWidth={1.7} />
-                  Termin
-                </button>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setFabMenuOpen((v) => !v)}
-              aria-label={fabMenuOpen ? 'Menü schließen' : 'Neu erstellen'}
-              className={`flex h-12 w-12 items-center justify-center rounded-full border border-subtle shadow-md active:scale-95 transition-all ${
-                fabMenuOpen
-                  ? 'bg-elevated text-primary'
-                  : 'bg-focus text-on-accent'
-              }`}
-            >
-              {fabMenuOpen ? (
-                <X className="h-5 w-5" strokeWidth={1.9} />
-              ) : (
-                <Plus className="h-5 w-5" strokeWidth={2} />
               )}
-            </button>
+              {toast.undoAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = toast.undoAction;
+                    setToast(null);
+                    fn();
+                  }}
+                  className="btn btn-sm btn-ghost text-accent"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
+                  Rückgängig
+                </button>
+              )}
+            </span>
           </div>
-        </>
+        </div>
       )}
 
-      {/* Mobile: Ruhige 3-Tab-Navigation unten (min. 44px Touch-Targets) */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-canvas/95 backdrop-blur-md border-t border-subtle safe-bottom">
-        <div className="grid grid-cols-3 h-14">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = view === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setFabMenuOpen(false);
-                  setView(id);
-                }}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
-                  active ? 'text-primary font-medium' : 'text-muted'
-                }`}
-              >
-                <div className="relative">
-                  <Icon
-                    className={`h-[18px] w-[18px] ${active ? 'text-focus' : ''}`}
-                    strokeWidth={active ? 1.9 : 1.5}
-                  />
-                  {id === 'inbox' && inboxCount > 0 && (
-                    <span className="absolute -top-1 -right-3 text-[10px] tabular-nums font-medium text-focus">
-                      {inboxCount}
-                    </span>
-                  )}
-                </div>
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Mobile FAB: ein Tipp → Capture-Sheet (kontextabhängig vorbelegt) */}
+      {view !== 'inbox' && !hideBottomChrome && (
+        <button
+          type="button"
+          onClick={openContextCapture}
+          aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu erfassen'}
+          className="fixed right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-focus text-on-accent shadow-lg transition-transform active:scale-95 sm:hidden"
+          style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
+        >
+          <Plus className="h-6 w-6" strokeWidth={2} />
+        </button>
+      )}
 
-      {/* Modals & Drawers */}
-      <QuickCaptureModal
+      {/* Mobile: 3-Tab-Navigation (blendet sich bei offener Tastatur aus) */}
+      {!hideBottomChrome && (
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-canvas/95 backdrop-blur-md sm:hidden">
+          <div className="grid h-14 grid-cols-3">
+            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+              const active = view === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setView(id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+                    active ? 'font-medium text-primary' : 'text-secondary'
+                  }`}
+                >
+                  <span className="relative">
+                    <Icon className={`h-5 w-5 ${active ? 'text-accent' : ''}`} strokeWidth={active ? 1.9 : 1.6} />
+                    {id === 'inbox' && inboxCount > 0 && (
+                      <span className="absolute -right-3.5 -top-1 text-[10px] font-medium tabular-nums text-accent">{inboxCount}</span>
+                    )}
+                  </span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Sheets */}
+      <CaptureSheet
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
-        onAddTask={store.addTask}
-        projects={openProjects}
         preset={capturePreset}
+        projects={openProjects}
+        calendars={data.settings.nextcloud?.calendars || []}
+        nextcloudConnected={syncStatus.connected}
+        onAddTask={handleAddTask}
+        onAddEvent={(ev) => {
+          store.addEvent(ev);
+          showToast(`Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}`);
+        }}
       />
 
-      <FocusPickerModal
+      <FocusPickerSheet
         open={focusPickerOpen}
         onClose={() => setFocusPickerOpen(false)}
         tasks={data.tasks}
+        projects={openProjects}
         onPickTask={handleToggleFocus}
-        onCreateNewFocusTask={() =>
-          openQuickCapture({
-            heading: 'Neue Fokus-Aufgabe',
-            status: 'next',
-            isFocus: true
-          })
-        }
+        onCreateNewFocusTask={() => openCapture({ heading: 'Neue Fokus-Aufgabe', status: 'next', isFocus: true })}
       />
 
-      <EventModal
-        open={eventModalOpen}
+      <EventSheet
+        open={Boolean(selectedEvent)}
         event={selectedEvent}
-        onClose={() => {
-          setEventModalOpen(false);
-          setSelectedEvent(null);
-        }}
-        onAddEvent={(ev) => {
-          store.addEvent(ev);
-          showToast('Termin gespeichert');
-        }}
+        onClose={() => setSelectedEvent(null)}
         onUpdateEvent={handleUpdateEvent}
         onDeleteEvent={handleDeleteEvent}
         calendars={data.settings.nextcloud?.calendars || []}
-        defaultDate={eventModalDate}
         nextcloudConnected={syncStatus.connected}
       />
 
-      <WeeklyReviewModal
+      <WeeklyReviewSheet
         open={reviewOpen}
         onClose={() => setReviewOpen(false)}
         tasks={data.tasks}
         events={data.events}
+        hiddenCalendars={hiddenCalendars}
         lastReviewAt={data.settings.lastReviewAt}
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
-        onSelectTask={(t) => setSelectedTaskId(t.id)}
+        onToggleDone={handleToggleDone}
+        onSelectTask={selectItem}
+        onFollowUp={handleFollowUp}
+        onApplyWeekFocus={handleApplyWeekFocus}
         onFinishReview={() => {
           setReviewNudgeDismissed(false);
           store.updateSettings({ lastReviewAt: toISODate() });
         }}
       />
 
-      <TaskDrawer
-        task={selectedTask}
-        projects={openProjects}
-        onClose={() => setSelectedTaskId(null)}
-        onUpdate={store.updateTask}
-        onDelete={handleDeleteTask}
-        onToggleFocus={handleToggleFocus}
-      />
+      {selectedProject && (
+        <ProjectSheet
+          project={selectedProject}
+          tasks={data.tasks}
+          onClose={() => setSelectedProjectId(null)}
+          onUpdate={store.updateTask}
+          onAddTask={store.addTask}
+          onToggleDone={handleToggleDone}
+          onToggleFocus={handleToggleFocus}
+          onSelectTask={selectItem}
+          onDeferTask={handleDeferTask}
+          onDeleteProject={handleDeleteProject}
+          onCompleteProject={handleCompleteProject}
+        />
+      )}
 
-      <SyncSettingsModal
-        open={syncOpen}
-        onClose={() => setSyncOpen(false)}
-        darkMode={data.settings.darkMode}
-        onToggleDarkMode={() =>
-          store.updateSettings({ darkMode: !data.settings.darkMode })
+      {selectedTask && selectedTask.status !== 'projects' && (
+        <TaskSheet
+          task={selectedTask}
+          projects={openProjects}
+          onClose={() => setSelectedTaskId(null)}
+          onUpdate={store.updateTask}
+          onDelete={handleDeleteTask}
+          onToggleFocus={handleToggleFocus}
+        />
+      )}
+
+      {/* Sanftes WIP-Limit (3 Fokus-Aufgaben) — als Sheet, damit es auch über Editoren sichtbar ist */}
+      <Sheet
+        open={Boolean(focusNudgeTask)}
+        onClose={() => setFocusNudgeTask(null)}
+        title="Schon 3 im Fokus"
+        subtitle="Möchtest du eine andere dafür freigeben? Weniger ist hier mehr."
+        size="sm"
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setFocus(focusNudgeTask);
+                setFocusNudgeTask(null);
+              }}
+              className="btn btn-ghost -ml-3"
+            >
+              Trotzdem als 4. setzen
+            </button>
+            <button type="button" onClick={() => setFocusNudgeTask(null)} className="btn btn-secondary">
+              Belassen
+            </button>
+          </div>
         }
+        bodyClassName="space-y-2"
+      >
+        {activeFocusTasks.map((ft) => (
+          <button
+            key={ft.id}
+            type="button"
+            onClick={() => {
+              store.updateTask(ft.id, { isFocus: false, focusDate: '' });
+              setFocus(focusNudgeTask);
+              setFocusNudgeTask(null);
+            }}
+            className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-lg border border-subtle bg-canvas px-3.5 py-2 text-left text-sm hover:bg-elevated"
+          >
+            <span className="min-w-0 break-words text-primary">{ft.title}</span>
+            <span className="shrink-0 text-xs font-medium text-accent">Tauschen</span>
+          </button>
+        ))}
+      </Sheet>
+
+      <SettingsSheet
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        darkMode={data.settings.darkMode}
+        onToggleDarkMode={() => store.updateSettings({ darkMode: !data.settings.darkMode })}
         nextcloud={data.settings.nextcloud}
         syncStatus={syncStatus}
         lastBackupAt={data.settings.lastBackupAt}

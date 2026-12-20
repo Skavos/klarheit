@@ -1,3 +1,14 @@
+/*
+ * Datum & Zeit — Single Source of Truth.
+ * Alle sichtbaren Datumsangaben der App laufen über formatDate / formatHeaderDate /
+ * formatDateNumeric / formatSince / formatTimeRange. Deterministisch (kein ICU-Zufall).
+ */
+
+const WEEKDAYS_SHORT = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
+const WEEKDAYS_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const MONTHS_SHORT = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+const MONTHS_LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
 export function toISODate(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -5,9 +16,13 @@ export function toISODate(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
+function parseISO(isoDate) {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
 export function addDays(isoDate, days) {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
+  const dt = parseISO(isoDate);
   dt.setDate(dt.getDate() + days);
   return toISODate(dt);
 }
@@ -21,63 +36,54 @@ export function daysBetween(isoA, isoB) {
   return Math.floor((b - a) / 86400000);
 }
 
-export function formatShortDate(isoDate) {
+/**
+ * formatDate('2026-12-22')                       → '22. Dez.'
+ * formatDate('2026-12-22', { weekday: true })    → 'Di., 22. Dez.'
+ * formatDate('2026-12-21', { relative: true })   → 'Morgen'
+ * Jahr (2-stellig) nur, wenn es vom aktuellen abweicht und > 60 Tage entfernt ist: '31. Dez. 27'
+ */
+export function formatDate(isoDate, { weekday = false, relative = false, today = toISODate() } = {}) {
   if (!isoDate) return '';
   const clean = isoDate.slice(0, 10);
-  const today = toISODate();
   const diff = daysBetween(today, clean);
-  if (diff === 0) return 'Heute';
-  if (diff === 1) return 'Morgen';
-  if (diff === -1) return 'Gestern';
-  const [y, m, d] = clean.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  const showYear = Math.abs(diff) > 180 && y !== new Date().getFullYear();
-  return dt.toLocaleDateString('de-DE', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    ...(showYear ? { year: '2-digit' } : {})
-  });
+  if (relative) {
+    if (diff === 0) return 'Heute';
+    if (diff === 1) return 'Morgen';
+    if (diff === -1) return 'Gestern';
+  }
+  const dt = parseISO(clean);
+  const showYear = dt.getFullYear() !== Number(today.slice(0, 4)) && Math.abs(diff) > 60;
+  const base = `${dt.getDate()}. ${MONTHS_SHORT[dt.getMonth()]}`;
+  const withYear = showYear ? `${base} ${String(dt.getFullYear()).slice(2)}` : base;
+  return weekday ? `${WEEKDAYS_SHORT[dt.getDay()]}, ${withYear}` : withYear;
 }
 
-export function formatCompactDate(isoDate) {
+/** '22.12.2026' */
+export function formatDateNumeric(isoDate) {
   if (!isoDate) return '';
-  const clean = isoDate.slice(0, 10);
-  const today = toISODate();
-  const diff = daysBetween(today, clean);
-  if (diff === 0) return 'Heute';
-  if (diff === 1) return 'Morgen';
-  if (diff === -1) return 'Gestern';
-  const [y, m, d] = clean.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  const showYear = Math.abs(diff) > 180 && y !== new Date().getFullYear();
-  return dt
-    .toLocaleDateString('de-DE', {
-      day: 'numeric',
-      month: 'short',
-      ...(showYear ? { year: '2-digit' } : {})
-    })
-    .replace(/\.$/, '');
+  const dt = parseISO(isoDate);
+  return `${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}.${dt.getFullYear()}`;
 }
 
+/** 'Sonntag, 20. Dezember' */
+export function formatHeaderDate(date = new Date()) {
+  return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()}. ${MONTHS_LONG[date.getMonth()]}`;
+}
+
+/** 'Seit heute' · 'Seit gestern' · 'Seit 5 Tagen' */
+export function formatSince(days) {
+  const n = Math.max(0, Number(days) || 0);
+  if (n === 0) return 'Seit heute';
+  if (n === 1) return 'Seit gestern';
+  return `Seit ${n} Tagen`;
+}
+
+/** 'heute' · 'gestern' · 'vor 5 Tagen' */
 export function formatDaysAgo(days) {
   if (days === null || days === undefined || Number.isNaN(days)) return '';
   if (days <= 0) return 'heute';
   if (days === 1) return 'gestern';
   return `vor ${days} Tagen`;
-}
-
-export function formatDayCount(days) {
-  const n = Math.max(0, Number(days) || 0);
-  return `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
-}
-
-export function formatHeaderDate(date = new Date()) {
-  return date.toLocaleDateString('de-DE', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long'
-  });
 }
 
 export function formatRelativeTime(isoTimestamp) {
@@ -90,6 +96,31 @@ export function formatRelativeTime(isoTimestamp) {
   if (hours < 24) return `vor ${hours} Std.`;
   const days = Math.floor(hours / 24);
   return `vor ${days} ${days === 1 ? 'Tag' : 'Tagen'}`;
+}
+
+/** 'Ganztägig' · '09:00–10:30' · '09:00' */
+export function formatTimeRange(ev) {
+  if (!ev) return '';
+  if (ev.allDay) return 'Ganztägig';
+  if (ev.startTime && ev.endTime) return `${ev.startTime}–${ev.endTime}`;
+  return ev.startTime || '';
+}
+
+export function formatDurationHours(minutes, { approx = false } = {}) {
+  if (!minutes || minutes <= 0) return '';
+  if (minutes < 60) return `${minutes} Min.`;
+  const hours = minutes / 60;
+  const rounded = approx ? Math.round(hours) : Math.round(hours * 2) / 2;
+  return `${approx ? 'ca. ' : ''}${String(rounded).replace('.', ',')} Std.`;
+}
+
+/** 1-Tap-Schnelldaten (überall identisch) */
+export function quickDates(today = toISODate()) {
+  return [
+    { id: 'today', label: 'Heute', value: today },
+    { id: 'tomorrow', label: 'Morgen', value: addDays(today, 1) },
+    { id: 'nextweek', label: 'Nächste Woche', value: addDays(today, 7) }
+  ];
 }
 
 export function isDeferred(task, today = toISODate()) {
@@ -108,8 +139,7 @@ export function isActiveFocusToday(task, today = toISODate()) {
 
 export function isStaleTask(task, today = toISODate()) {
   if (task.status !== 'next' || isDeferred(task, today)) return false;
-  const ref = (task.updatedAt || task.createdAt || today).slice(0, 10);
-  return daysBetween(ref, today) >= 14;
+  return taskAgeDays(task, today) >= 14;
 }
 
 export function taskAgeDays(task, today = toISODate()) {
@@ -124,6 +154,23 @@ export function parseTimeMinutes(hhmm) {
   return h * 60 + m;
 }
 
+/** Zeitstatus eines Termins relativ zu „jetzt“: 'past' | 'now' | 'future' */
+export function eventTimeState(ev, today = toISODate(), nowMinutes = minutesNow()) {
+  if (ev.date < today) return 'past';
+  if (ev.date > today) return 'future';
+  if (ev.allDay) return 'now';
+  const start = parseTimeMinutes(ev.startTime);
+  const end = parseTimeMinutes(ev.endTime) ?? (start != null ? start + 60 : null);
+  if (start == null) return 'future';
+  if (end != null && end <= nowMinutes) return 'past';
+  if (start <= nowMinutes) return 'now';
+  return 'future';
+}
+
+export function minutesNow(date = new Date()) {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
 export function calcBookedMinutes(eventsForDay) {
   const intervals = [];
   for (const ev of eventsForDay) {
@@ -134,7 +181,7 @@ export function calcBookedMinutes(eventsForDay) {
     intervals.push([start, end]);
   }
   if (intervals.length === 0) return 0;
-  // Merge overlapping intervals so double-booked slots aren't counted twice
+  // Überlappende Intervalle zusammenführen (Doppelbuchungen nicht doppelt zählen)
   intervals.sort((a, b) => a[0] - b[0]);
   const merged = [intervals[0]];
   for (let i = 1; i < intervals.length; i++) {
@@ -148,12 +195,23 @@ export function calcBookedMinutes(eventsForDay) {
   return merged.reduce((sum, [s, e]) => sum + (e - s), 0);
 }
 
-export function formatDurationHours(minutes, { approx = false } = {}) {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return `${minutes} Min.`;
-  const hours = minutes / 60;
-  const rounded = approx ? Math.round(hours) : Math.round(hours * 2) / 2;
-  return `${approx ? 'ca. ' : ''}${String(rounded).replace('.', ',')} Std.`;
+/** Termine sortiert (ganztägig zuerst, dann nach Beginn) */
+export function sortEvents(a, b) {
+  if (a.date !== b.date) return a.date.localeCompare(b.date);
+  if (a.allDay && !b.allDay) return -1;
+  if (!a.allDay && b.allDay) return 1;
+  return (a.startTime || '').localeCompare(b.startTime || '');
+}
+
+/** Lückenlose Tagesliste (inkl. freier Tage) für Tageskarten */
+export function buildDays(events, fromIso, count) {
+  const days = [];
+  for (let i = 0; i < count; i++) {
+    const date = addDays(fromIso, i);
+    const dayEvents = events.filter((e) => e.date === date).sort(sortEvents);
+    days.push({ date, events: dayEvents, bookedMinutes: calcBookedMinutes(dayEvents) });
+  }
+  return days;
 }
 
 export function toCalDavUtcStamp(date = new Date()) {

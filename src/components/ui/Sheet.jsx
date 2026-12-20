@@ -1,0 +1,127 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { useKeyboard } from '../../hooks/useKeyboard';
+
+// Stapel offener Sheets: Esc schließt nur das oberste, Scroll-Lock solange eines offen ist.
+const stack = [];
+
+function lockScroll() {
+  document.body.style.overflow = stack.length > 0 ? 'hidden' : '';
+}
+
+const SIZES = {
+  sm: 'sm:max-w-sm',
+  md: 'sm:max-w-md',
+  lg: 'sm:max-w-lg'
+};
+
+/**
+ * Einziges Modal-/Bottom-Sheet-Primitive der App.
+ * - Serif-Titel, optionaler Untertitel
+ * - × schließt (verwirft); auto-speichernde Editoren blenden × aus und nutzen „Fertig“ im Footer
+ * - Footer liegt in der Daumenzone und bleibt über der Tastatur
+ */
+export default function Sheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  eyebrow,
+  headerAside,
+  footer,
+  children,
+  size = 'md',
+  showClose = true,
+  fixedHeight = false,
+  role = 'dialog',
+  as: Tag = 'div',
+  formProps,
+  bodyClassName = 'space-y-5'
+}) {
+  const titleId = useId();
+  const tokenRef = useRef(null);
+  const [z, setZ] = useState(50);
+  const { inset } = useKeyboard();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const token = {};
+    tokenRef.current = token;
+    stack.push(token);
+    setZ(50 + stack.length * 2);
+    lockScroll();
+
+    const onKey = (e) => {
+      if (e.key === 'Escape' && stack[stack.length - 1] === token) {
+        e.stopPropagation();
+        onCloseRef.current?.();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const idx = stack.indexOf(token);
+      if (idx >= 0) stack.splice(idx, 1);
+      lockScroll();
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-x-0 top-0 flex items-end justify-center bg-[var(--scrim)] backdrop-blur-[2px] sm:items-center"
+      style={{ zIndex: z, bottom: inset }}
+      onClick={onClose}
+    >
+      <Tag
+        role={role}
+        aria-modal="true"
+        aria-labelledby={title ? titleId : undefined}
+        onClick={(e) => e.stopPropagation()}
+        {...(Tag === 'form' ? formProps : {})}
+        className={`flex w-full flex-col border-t border-subtle bg-surface sm:rounded-xl sm:border ${
+          SIZES[size]
+        } rounded-t-2xl ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
+      >
+        {/* Griff als ruhiger Hinweis auf Bottom-Sheet */}
+        <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
+          <span className="h-1 w-9 rounded-full bg-strong/40" />
+        </div>
+
+        {(title || showClose || headerAside) && (
+          <header className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
+            <div className="min-w-0 flex-1">
+              {eyebrow && <div className="mb-1">{eyebrow}</div>}
+              {title && (
+                <h2 id={titleId} className="sheet-title">
+                  {title}
+                </h2>
+              )}
+              {subtitle && <p className="mt-1 text-xs leading-relaxed text-secondary">{subtitle}</p>}
+            </div>
+            <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
+              {headerAside}
+              {showClose && (
+                <button type="button" onClick={onClose} aria-label="Schließen" className="icon-btn">
+                  <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                </button>
+              )}
+            </div>
+          </header>
+        )}
+
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 ${bodyClassName}`}>
+          {children}
+        </div>
+
+        {footer && (
+          <footer className="safe-bottom shrink-0 border-t border-subtle px-5 pt-3 sm:pb-4">{footer}</footer>
+        )}
+        {!footer && <div className="safe-bottom shrink-0" />}
+      </Tag>
+    </div>
+  );
+}

@@ -218,13 +218,11 @@ export default function TodayView({
     return CONTEXT_TAGS.filter((c) => used.has(c.id));
   }, [tasks, today]);
 
-  // Leere Fokus-Slots (Zeigarnik-Effekt) berechnen
-  const emptySlotNumbers = useMemo(() => {
-    if (contextFilter) return [];
-    if (allFocusToday.length === 0 && doneFocusTodayCount > 0) return [];
-    const remaining = Math.max(0, 3 - allFocusToday.length);
-    return Array.from({ length: remaining }, (_, i) => allFocusToday.length + i + 1);
-  }, [allFocusToday.length, doneFocusTodayCount, contextFilter]);
+  // Leere Fokus-Slots: bei 0 Aufgaben 3 einladende Slots; ab 1 Aufgabe nur noch 1 ruhiger Slot (kein Über-Commitment-Nudge)
+  const showAllThreeEmptySlots =
+    !contextFilter && allFocusToday.length === 0 && doneFocusTodayCount === 0;
+  const showSingleAddFocusSlot =
+    !contextFilter && allFocusToday.length > 0 && allFocusToday.length < 3;
 
   const renderEventRow = (ev) => {
     const isSecondaryCal =
@@ -511,22 +509,40 @@ export default function TodayView({
             </p>
           )}
 
-          {/* Interaktive leere Fokus-Slots (Zeigarnik-Effekt) */}
-          {emptySlotNumbers.map((slotNum) => (
+          {/* Bei 0 Fokus-Aufgaben: 3 ruhige Slots als sanfter Start-Anker */}
+          {showAllThreeEmptySlots &&
+            [1, 2, 3].map((slotNum) => (
+              <button
+                key={slotNum}
+                type="button"
+                onClick={onOpenFocusPicker}
+                className="w-full min-h-[52px] px-4 py-3 rounded-xl border border-dashed border-subtle hover:bg-surface flex items-center gap-3 text-left transition-colors group"
+              >
+                <span className="tabular-nums text-xs text-muted group-hover:text-focus transition-colors w-4 text-center">
+                  {slotNum}
+                </span>
+                <span className="text-sm text-muted group-hover:text-secondary transition-colors">
+                  Fokus-Aufgabe wählen
+                </span>
+              </button>
+            ))}
+
+          {/* Ab 1 Fokus-Aufgabe: nur noch 1 ruhiger Slot statt mehrerer leerer Kästen */}
+          {showSingleAddFocusSlot && (
             <button
-              key={slotNum}
               type="button"
               onClick={onOpenFocusPicker}
-              className="w-full min-h-[52px] px-4 py-3 rounded-xl border border-dashed border-subtle hover:bg-surface flex items-center gap-3 text-left transition-colors group"
+              className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-dashed border-subtle hover:bg-surface flex items-center gap-2.5 text-left transition-colors group"
             >
-              <span className="tabular-nums text-xs text-muted group-hover:text-focus transition-colors w-4 text-center">
-                {slotNum}
-              </span>
+              <Plus
+                className="h-4 w-4 text-muted group-hover:text-focus transition-colors shrink-0"
+                strokeWidth={1.7}
+              />
               <span className="text-sm text-muted group-hover:text-secondary transition-colors">
-                Fokus-Aufgabe wählen
+                Weiteren Fokus wählen
               </span>
             </button>
-          ))}
+          )}
         </div>
       </section>
 

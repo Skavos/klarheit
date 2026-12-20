@@ -195,6 +195,26 @@ export function useLocalStore() {
   const queueRef = useRef(queue);
   const syncingRef = useRef(false);
   const syncChainRef = useRef(Promise.resolve());
+  const debounceTimersRef = useRef(new Map());
+
+  const persistQueue = useCallback((nextQueue) => {
+    queueRef.current = nextQueue;
+    setQueue(nextQueue);
+    try {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(nextQueue));
+    } catch (err) {
+      console.error('Queue speichern fehlgeschlagen:', err);
+    }
+  }, []);
+
+  const mutateQueue = useCallback(
+    (updater) => {
+      const nextQueue = updater(queueRef.current);
+      persistQueue(nextQueue);
+      return nextQueue;
+    },
+    [persistQueue]
+  );
 
   useEffect(() => {
     dataRef.current = data;
@@ -205,14 +225,14 @@ export function useLocalStore() {
     }
   }, [data]);
 
+  // Clear pending debounce timers on unmount
   useEffect(() => {
-    queueRef.current = queue;
-    try {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
-    } catch (err) {
-      console.error('Queue speichern fehlgeschlagen:', err);
-    }
-  }, [queue]);
+    const timers = debounceTimersRef.current;
+    return () => {
+      for (const id of timers.values()) clearTimeout(id);
+      timers.clear();
+    };
+  }, []);
 
   // Apply dark mode + theme-color meta
   useEffect(() => {
@@ -245,22 +265,8 @@ export function useLocalStore() {
     return putTaskToNextcloud(nc, op.task, op.targetListHref);
   }, []);
 
-  const enqueueAndPush = useCallback(
-    (op) => {
-      const nc = dataRef.current.settings.nextcloud;
-      if (!nc?.enabled) return;
-
-      const entityKey =
-        op.entityKey ||
-        (op.eventId ? `event:${op.eventId}` : op.taskId || op.task?.id || '');
-      const opWithId = { ...op, entityKey, taskId: op.taskId || op.task?.id || '', opId: generateUid() };
-      setQueue((prev) => coalesceQueue(prev, opWithId));
-
-      // If offline, leave cleanly queued without attempting a failing network call
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        return;
-      }
-
+  const dispatchOp = useCallback(
+    (opWithId) => {
       // Serialize network writes so rapid edits/moves never race with each other or syncNow()
       syncChainRef.current = syncChainRef.current.then(async () => {
         const activeOp = queueRef.current.find((item) => item.opId === opWithId.opId);
@@ -275,12 +281,22 @@ export function useLocalStore() {
         if (activeOp.type === 'deleteEvent' && activeOp.eventId && !activeOp.href) {
           const latestEv = dataRef.current.events.find((e) => e.id === activeOp.eventId);
           if (latestEv?.href) opToRun = { ...activeOp, href: latestEv.href };
-        } else if (activeOp.taskId && activeOp.type !== 'delete' && activeOp.type !== 'putEvent' && activeOp.type !== 'deleteEvent') {
+        } else if (
+          activeOp.taskId &&
+          activeOp.type !== 'delete' &&
+          activeOp.type !== 'putEvent' &&
+          activeOp.type !== 'deleteEvent'
+        ) {
           const latestTask = dataRef.current.tasks.find((t) => t.id === activeOp.taskId);
           if (latestTask && latestTask.href && !activeOp.task?.href) {
             opToRun = {
               ...activeOp,
-              task: { ...activeOp.task, href: latestTask.href, etag: latestTask.etag, rawIcs: latestTask.rawIcs }
+              task: {
+                ...activeOp.task,
+                href: latestTask.href,
+                etag: latestTask.etag,
+                rawIcs: latestTask.rawIcs
+              }
             };
           }
         } else if (activeOp.taskId && activeOp.type === 'delete' && !activeOp.href) {
@@ -292,7 +308,7 @@ export function useLocalStore() {
 
         try {
           const result = await executeOpOnNextcloud(latestNc, opToRun);
-          setQueue((prev) => prev.filter((item) => item.opId !== opWithId.opId));
+          mutateQueue((prev) => prev.filter((item) => item.opId !== opWithId.opId));
           if (result && opToRun.type === 'putEvent' && opToRun.event?.id) {
             setData((prev) => ({
               ...prev,
@@ -326,7 +342,6 @@ export function useLocalStore() {
           }
           setSyncStatus((s) => (s.error ? { ...s, error: '' } : s));
         } catch (err) {
-          // Only show error banner if genuinely online; when offline, stay calm and queued
           if (typeof navigator === 'undefined' || navigator.onLine) {
             setSyncStatus((s) => ({
               ...s,
@@ -336,7 +351,49 @@ export function useLocalStore() {
         }
       });
     },
-    [executeOpOnNextcloud]
+    [executeOpOnNextcloud, mutateQueue]
+  );
+
+  const enqueueAndPush = useCallback(
+    (op, { debounceMs = 0 } = {}) => {
+      const nc = dataRef.current.settings.nextcloud;
+      if (!nc?.enabled) return;
+
+      const entityKey =
+        op.entityKey ||
+        (op.eventId ? `event:${op.eventId}` : op.taskId || op.task?.id || '');
+      const opWithId = {
+        ...op,
+        entityKey,
+        taskId: op.taskId || op.task?.id || '',
+        opId: generateUid()
+      };
+
+      // Update queueRef synchronously BEFORE scheduling network dispatch (fixes microtask race)
+      mutateQueue((prev) => coalesceQueue(prev, opWithId));
+
+      // Cancel any earlier debounced push for this entity
+      if (entityKey && debounceTimersRef.current.has(entityKey)) {
+        clearTimeout(debounceTimersRef.current.get(entityKey));
+        debounceTimersRef.current.delete(entityKey);
+      }
+
+      // If offline, leave cleanly queued without attempting a failing network call
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return;
+      }
+
+      if (debounceMs > 0 && entityKey) {
+        const timerId = setTimeout(() => {
+          debounceTimersRef.current.delete(entityKey);
+          dispatchOp(opWithId);
+        }, debounceMs);
+        debounceTimersRef.current.set(entityKey, timerId);
+      } else {
+        dispatchOp(opWithId);
+      }
+    },
+    [mutateQueue, dispatchOp]
   );
 
   const syncNow = useCallback(
@@ -344,6 +401,10 @@ export function useLocalStore() {
       const nc = overrideNcConfig || dataRef.current.settings.nextcloud;
       if (!nc?.enabled || syncingRef.current) return false;
       if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+
+      // Cancel pending debounce timers (their latest coalesced ops are already in queueRef.current)
+      for (const id of debounceTimersRef.current.values()) clearTimeout(id);
+      debounceTimersRef.current.clear();
 
       syncingRef.current = true;
       setSyncStatus({ syncing: true, error: '' });
@@ -356,18 +417,12 @@ export function useLocalStore() {
       }
 
       try {
-        // 1. Flush pending offline operations first
+        // 1. Flush pending offline operations incrementally so succeeded ops are never re-sent on partial failure
         const pending = [...queueRef.current];
-        const remaining = [];
         for (const op of pending) {
-          try {
-            await executeOpOnNextcloud(nc, op);
-          } catch (err) {
-            remaining.push(op);
-            throw err;
-          }
+          await executeOpOnNextcloud(nc, op);
+          mutateQueue((prev) => prev.filter((item) => item.opId !== op.opId));
         }
-        setQueue(remaining);
 
         // 2. Pull fresh events & tasks from Nextcloud
         const { events, tasks } = await pullAllFromNextcloud(nc);
@@ -402,7 +457,7 @@ export function useLocalStore() {
         syncingRef.current = false;
       }
     },
-    [executeOpOnNextcloud]
+    [executeOpOnNextcloud, mutateQueue]
   );
 
   // Auto-sync on mount, online reconnect, and tab focus (> 60s stale)
@@ -572,6 +627,12 @@ export function useLocalStore() {
       });
 
       if (nc?.enabled && targetListHref) {
+        const patchKeys = Object.keys(patch);
+        const isPureTextTyping =
+          !needsMove &&
+          patchKeys.length > 0 &&
+          patchKeys.every((k) => k === 'title' || k === 'details' || k === 'waitingFor');
+
         if (needsMove) {
           enqueueAndPush({
             type: 'move',
@@ -580,11 +641,14 @@ export function useLocalStore() {
             targetListHref
           });
         } else {
-          enqueueAndPush({
-            type: 'put',
-            task: finalTask,
-            targetListHref
-          });
+          enqueueAndPush(
+            {
+              type: 'put',
+              task: finalTask,
+              targetListHref
+            },
+            { debounceMs: isPureTextTyping ? 500 : 0 }
+          );
         }
       }
 
@@ -909,12 +973,12 @@ export function useLocalStore() {
   }, []);
 
   const resetToEmpty = useCallback(() => {
-    setQueue([]);
+    persistQueue([]);
     setData((prev) => createEmptyData(prev.settings));
-  }, []);
+  }, [persistQueue]);
 
   const resetToSample = useCallback(() => {
-    setQueue([]);
+    persistQueue([]);
     const sample = createInitialData();
     setData((prev) => ({
       ...sample,
@@ -923,7 +987,7 @@ export function useLocalStore() {
         darkMode: prev.settings.darkMode
       }
     }));
-  }, []);
+  }, [persistQueue]);
 
   return {
     data,

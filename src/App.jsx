@@ -6,7 +6,7 @@ import {
   Plus,
   WifiOff,
   RefreshCw,
-  CheckCircle2,
+  Compass,
   RotateCcw,
   Settings,
   CheckSquare,
@@ -51,6 +51,7 @@ export default function App() {
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [fabMenuOpen, setFabMenuOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewNudgeDismissed, setReviewNudgeDismissed] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
   const [toast, setToast] = useState(null);
@@ -162,10 +163,12 @@ export default function App() {
     [data.tasks, selectedTaskId]
   );
 
-  const reviewOverdue = useMemo(() => {
-    if (!data.settings.lastReviewAt) return false;
-    return daysBetween(data.settings.lastReviewAt, today) >= 7;
+  const daysSinceReview = useMemo(() => {
+    if (!data.settings.lastReviewAt) return null;
+    return daysBetween(data.settings.lastReviewAt, today);
   }, [data.settings.lastReviewAt, today]);
+
+  const reviewOverdue = daysSinceReview !== null && daysSinceReview > 7;
 
   const openQuickCapture = (preset = null) => {
     setFabMenuOpen(false);
@@ -435,7 +438,7 @@ export default function App() {
             className="w-full min-h-[38px] flex items-center justify-between px-2.5 py-1.5 rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
           >
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Compass className="h-3.5 w-3.5" strokeWidth={1.6} />
               Wochencheck
             </span>
             {reviewOverdue && (
@@ -492,7 +495,7 @@ export default function App() {
                 aria-label="Wochencheck"
                 className="relative flex h-11 w-11 items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-surface transition-colors"
               >
-                <CheckCircle2 className="h-[19px] w-[19px]" strokeWidth={1.6} />
+                <Compass className="h-[19px] w-[19px]" strokeWidth={1.6} />
                 {reviewOverdue && (
                   <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-focus" />
                 )}
@@ -608,6 +611,15 @@ export default function App() {
                 data.settings.focusDoneToday?.date === today
                   ? data.settings.focusDoneToday.ids || []
                   : []
+              }
+              reviewNudge={
+                reviewOverdue && !reviewNudgeDismissed
+                  ? {
+                      days: daysSinceReview,
+                      onStart: () => setReviewOpen(true),
+                      onDismiss: () => setReviewNudgeDismissed(true)
+                    }
+                  : null
               }
               onOpenSyncSettings={() => setSyncOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
@@ -818,7 +830,10 @@ export default function App() {
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
         onSelectTask={(t) => setSelectedTaskId(t.id)}
-        onFinishReview={() => store.updateSettings({ lastReviewAt: toISODate() })}
+        onFinishReview={() => {
+          setReviewNudgeDismissed(false);
+          store.updateSettings({ lastReviewAt: toISODate() });
+        }}
       />
 
       <TaskDrawer

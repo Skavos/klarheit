@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Cloud, Check, X, Plus } from 'lucide-react';
+import { Cloud, Check, X, Plus, Compass } from 'lucide-react';
 import TaskRow from './TaskRow';
 import {
   toISODate,
@@ -18,6 +18,7 @@ export default function TodayView({
   events,
   nextcloud,
   focusDoneTodayIds = [],
+  reviewNudge = null,
   onOpenSyncSettings,
   onOpenFocusPicker,
   onSelectEvent,
@@ -263,8 +264,45 @@ export default function TodayView({
     );
   };
 
+  const isPreviewRange = range !== 'today';
+  const calendarHeading =
+    range === 'tomorrow'
+      ? 'Vorschau · Morgen'
+      : range === 'week'
+        ? 'Vorschau · 7 Tage'
+        : 'Kalender';
+
   return (
     <div className="space-y-8">
+      {/* Zeitgesteuerter Wochencheck-Nudge (nur sichtbar, wenn letzter Check > 7 Tage her ist) */}
+      {reviewNudge && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-surface border border-subtle flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Compass className="h-4 w-4 shrink-0 text-focus" strokeWidth={1.6} />
+            <p className="text-xs text-secondary truncate tabular-nums">
+              Wochencheck zuletzt vor {reviewNudge.days} Tagen
+            </p>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={reviewNudge.onStart}
+              className="px-2.5 min-h-[36px] text-xs font-medium text-focus hover:opacity-80 transition-opacity"
+            >
+              Starten
+            </button>
+            <button
+              type="button"
+              onClick={reviewNudge.onDismiss}
+              aria-label="Hinweis ausblenden"
+              className="flex h-9 w-9 -mr-1.5 items-center justify-center rounded-lg text-muted hover:text-primary transition-colors"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.7} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Morgen-Fokus-Check-In: Fokus-Sterne von gestern bewusst übernehmen oder freigeben */}
       {staleFocusTasks.length > 0 && (
         <section className="p-4 rounded-xl bg-surface border border-subtle space-y-3">
@@ -315,10 +353,16 @@ export default function TodayView({
         </section>
       )}
 
-      {/* Kalender-Sektion (eigene visuelle Karte mit Segmented Control & Mikro-Kapazitätsbalken) */}
+      {/* Kalender-Sektion (eigene visuelle Karte mit klarer Vorschau-Kennzeichnung) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[13px] font-medium text-secondary">Kalender</h2>
+          <h2
+            className={`text-[13px] font-medium transition-colors ${
+              isPreviewRange ? 'text-primary' : 'text-secondary'
+            }`}
+          >
+            {calendarHeading}
+          </h2>
 
           {/* Konsistente Kapazitäts-Anzeige + klar sichtbarer Mikro-Balken */}
           <div className="flex items-center gap-2.5">
@@ -361,8 +405,12 @@ export default function TodayView({
           ))}
         </div>
 
-        {/* Termin-Liste in ruhiger Surface-Fläche (ohne 1px Trennlinien zwischen jeder Zeile) */}
-        <div className="rounded-xl bg-surface border border-subtle p-1.5">
+        {/* Termin-Liste in ruhiger Surface-Fläche (leicht abgesetzte Kante im Vorschau-Modus) */}
+        <div
+          className={`rounded-xl bg-surface border p-1.5 transition-colors ${
+            isPreviewRange ? 'border-focus/25' : 'border-subtle'
+          }`}
+        >
           {visibleEvents.length === 0 ? (
             <p className="px-3 py-4 text-sm text-muted">
               Keine Termine in diesem Zeitraum.

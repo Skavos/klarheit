@@ -6,6 +6,12 @@ export const CONTEXT_TAGS = [
   { id: '@unterwegs', label: 'Unterwegs', hint: 'Außer Haus erledigen' }
 ];
 
+export const TIME_SLOTS = [
+  { id: 'morning', label: 'Vormittag' },
+  { id: 'afternoon', label: 'Nachmittag' },
+  { id: 'evening', label: 'Abend' }
+];
+
 export const RECURRENCE_OPTIONS = [
   { value: '', label: 'Keine' },
   { value: 'FREQ=DAILY', label: 'Täglich' },
@@ -535,6 +541,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   let completedAt = '';
   let waitingFor = '';
   let focusDate = '';
+  let timeSlot = '';
   let projectId = '';
   let deferCount = 0;
   let hasRecurrence = false;
@@ -600,6 +607,11 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
       case 'X-KLARHEIT-FOCUS-DATE':
         focusDate = prop.value.trim().slice(0, 10);
         break;
+      case 'X-KLARHEIT-TIME-SLOT': {
+        const slot = prop.value.trim().toLowerCase();
+        if (['morning', 'afternoon', 'evening'].includes(slot)) timeSlot = slot;
+        break;
+      }
       case 'X-KLARHEIT-PROJECT-UID':
         projectId = prop.value.trim();
         break;
@@ -647,6 +659,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     startDate,
     isFocus: isCompleted ? false : isFocus,
     focusDate: focusDate || (isFocus ? completedAt || updatedAt || today : ''),
+    timeSlot,
     contexts,
     otherCategories,
     waitingFor,
@@ -714,6 +727,7 @@ const MANAGED_VTODO_PROPS = new Set([
   'LAST-MODIFIED',
   'DTSTAMP',
   'X-KLARHEIT-FOCUS-DATE',
+  'X-KLARHEIT-TIME-SLOT',
   'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
   'X-KLARHEIT-WAITING-FOR'
@@ -761,6 +775,9 @@ function buildManagedLines(task) {
 
   if (task.focusDate && (task.isFocus || task.status === 'done')) {
     lines.push(`X-KLARHEIT-FOCUS-DATE:${task.focusDate}`);
+  }
+  if (task.timeSlot && ['morning', 'afternoon', 'evening'].includes(task.timeSlot)) {
+    lines.push(`X-KLARHEIT-TIME-SLOT:${task.timeSlot}`);
   }
   if (task.projectId && task.projectId.trim()) {
     lines.push(`X-KLARHEIT-PROJECT-UID:${task.projectId.trim()}`);

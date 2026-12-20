@@ -13,9 +13,10 @@ import {
   addDays,
   taskAgeDays
 } from '../utils/dates';
-import { CONTEXT_TAGS } from '../utils/caldav';
+import { CONTEXT_TAGS, TIME_SLOTS } from '../utils/caldav';
 
 const CONTEXT_LABEL_MAP = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]));
+const TIME_SLOT_LABEL_MAP = Object.fromEntries(TIME_SLOTS.map((s) => [s.id, s.label]));
 
 export default function TaskRow({
   task,
@@ -63,6 +64,9 @@ export default function TaskRow({
     metaParts.push({
       text: task.contexts.map((c) => CONTEXT_LABEL_MAP[c] || c).join(' · ')
     });
+  }
+  if (variant !== 'waiting' && task.timeSlot && TIME_SLOT_LABEL_MAP[task.timeSlot]) {
+    metaParts.push({ text: TIME_SLOT_LABEL_MAP[task.timeSlot] });
   }
 
   const handleDeferChoice = (days) => {

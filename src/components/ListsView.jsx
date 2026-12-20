@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, Repeat } from 'lucide-react';
+import { Plus, Repeat, Check } from 'lucide-react';
 import TaskRow from './TaskRow';
 import {
   toISODate,
@@ -9,7 +9,7 @@ import {
   formatShortDate,
   formatCompactDate
 } from '../utils/dates';
-import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
+import { CONTEXT_TAGS, TIME_SLOTS, findProjectSteps } from '../utils/caldav';
 
 const TABS = [
   { id: 'next', label: 'Nächste' },
@@ -20,6 +20,7 @@ const TABS = [
 ];
 
 const CONTEXT_LABEL_MAP = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]));
+const TIME_SLOT_LABEL_MAP = Object.fromEntries(TIME_SLOTS.map((s) => [s.id, s.label]));
 
 export default function ListsView({
   tasks,
@@ -251,7 +252,7 @@ export default function ListsView({
             })}
           </div>
         ) : tab === 'planned' ? (
-          /* Geplant: Alle Aufgaben desselben Tages in EINER ruhigen Karte, ohne Kalender-Icon */
+          /* Geplant: Alle Aufgaben desselben Tages in EINER Karte + konsistente Checkboxen & Modus-Tags */
           <div className="space-y-4">
             {groupedPlanned.map(([dateIso, groupTasks]) => (
               <div key={dateIso} className="space-y-1.5">
@@ -269,29 +270,48 @@ export default function ListsView({
                         task.contexts.map((c) => CONTEXT_LABEL_MAP[c] || c).join(' · ')
                       );
                     }
+                    if (task.timeSlot && TIME_SLOT_LABEL_MAP[task.timeSlot]) {
+                      subMeta.push(TIME_SLOT_LABEL_MAP[task.timeSlot]);
+                    }
                     return (
-                      <button
+                      <div
                         key={task.id}
-                        type="button"
-                        onClick={() => onSelectTask(task)}
-                        className="w-full min-h-[44px] px-3.5 py-2.5 text-left hover:bg-elevated/40 transition-colors"
+                        className="flex items-start gap-1.5 px-2 py-1.5 hover:bg-elevated/40 transition-colors"
                       >
-                        <p className="text-[15px] text-primary leading-snug">
-                          {task.title}
-                          {task.hasRecurrence && (
-                            <Repeat
-                              className="inline-block h-3.5 w-3.5 ml-1.5 -mt-0.5 text-muted"
-                              strokeWidth={1.6}
-                              title="Wiederkehrende Aufgabe"
-                            />
-                          )}
-                        </p>
-                        {subMeta.length > 0 && (
-                          <p className="text-xs text-secondary mt-0.5">
-                            {subMeta.join(' · ')}
+                        <button
+                          type="button"
+                          onClick={() => onToggleDone(task)}
+                          aria-label="Abhaken"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg group"
+                        >
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full border border-muted group-hover:border-primary transition-colors">
+                            {task.status === 'done' && (
+                              <Check className="h-3 w-3" strokeWidth={2.5} />
+                            )}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSelectTask(task)}
+                          className="flex-1 min-w-0 py-2.5 pr-2 text-left"
+                        >
+                          <p className="text-[15px] text-primary leading-snug">
+                            {task.title}
+                            {task.hasRecurrence && (
+                              <Repeat
+                                className="inline-block h-3.5 w-3.5 ml-1.5 -mt-0.5 text-muted"
+                                strokeWidth={1.6}
+                                title="Wiederkehrende Aufgabe"
+                              />
+                            )}
                           </p>
-                        )}
-                      </button>
+                          {subMeta.length > 0 && (
+                            <p className="text-xs text-secondary mt-0.5">
+                              {subMeta.join(' · ')}
+                            </p>
+                          )}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

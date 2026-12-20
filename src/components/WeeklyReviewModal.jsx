@@ -573,6 +573,7 @@ export default function WeeklyReviewModal({
                           onClick={() =>
                             onUpdateTask(t.id, {
                               status: 'next',
+                              startDate: addDays(today, 1),
                               title: t.title.startsWith('Nachhaken:')
                                 ? t.title
                                 : `Nachhaken: ${t.title}`

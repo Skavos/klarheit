@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Trash2, Star } from 'lucide-react';
-import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate } from '../utils/dates';
+import { CONTEXT_TAGS, TIME_SLOTS, RECURRENCE_OPTIONS } from '../utils/caldav';
+import { toISODate, daysBetween } from '../utils/dates';
 
 export default function TaskDrawer({
   task,
@@ -34,6 +34,13 @@ export default function TaskDrawer({
   const presetValues = new Set(RECURRENCE_OPTIONS.map((o) => o.value));
   const currentRrule = form.rrule || '';
   const isCustomRrule = Boolean(currentRrule && !presetValues.has(currentRrule));
+
+  const today = toISODate();
+  const focusDays =
+    form.isFocus && form.status !== 'done'
+      ? daysBetween(form.focusStartedAt || form.createdAt || today, today)
+      : 0;
+  const showTaskAversionHint = focusDays > 3;
 
   const handleRecurrenceChange = (nextRrule) => {
     const patch = {
@@ -102,6 +109,13 @@ export default function TaskDrawer({
           className="w-full bg-canvas border border-subtle rounded-lg p-3 text-sm text-primary placeholder:text-muted focus:outline-none focus:border-focus"
         />
 
+        {/* Sanfte Hilfe gegen Task Aversion (nur im Detail-Drawer ab > 3 Tagen im Fokus) */}
+        {showTaskAversionHint && (
+          <p className="text-xs text-warning leading-relaxed">
+            Liegt schon ein paar Tage im Fokus – kleineren Startschritt formulieren?
+          </p>
+        )}
+
         {/* Modus-Chips */}
         <div>
           <span className="block text-xs text-secondary mb-2">Modus</span>
@@ -125,6 +139,32 @@ export default function TaskDrawer({
             })}
           </div>
         </div>
+
+        {/* Optionales Zeitfenster (Implementation Intentions — reibungsfrei ohne starres Timeblocking) */}
+        {form.status !== 'projects' && form.status !== 'done' && (
+          <div>
+            <span className="block text-xs text-secondary mb-2">Zeitfenster</span>
+            <div className="flex flex-wrap gap-1.5">
+              {TIME_SLOTS.map((slot) => {
+                const active = form.timeSlot === slot.id;
+                return (
+                  <button
+                    key={slot.id}
+                    type="button"
+                    onClick={() => save({ timeSlot: active ? '' : slot.id })}
+                    className={`px-3 min-h-[38px] text-xs rounded-lg border transition-colors ${
+                      active
+                        ? 'bg-elevated border-focus/40 text-primary font-medium'
+                        : 'bg-canvas border-subtle text-secondary hover:text-primary'
+                    }`}
+                  >
+                    {slot.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div className="col-span-2">

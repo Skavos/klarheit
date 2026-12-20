@@ -60,6 +60,11 @@ function normalizeTask(t) {
         : t.isFocus
           ? t.focusDate || t.updatedAt || today
           : '',
+    focusStartedAt:
+      t.isFocus && status !== 'done'
+        ? t.focusStartedAt || t.focusDate || t.createdAt || today
+        : '',
+    timeSlot: ['morning', 'afternoon', 'evening'].includes(t.timeSlot) ? t.timeSlot : '',
     contexts: normalizeContexts(t.contexts),
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
@@ -517,6 +522,8 @@ export function useLocalStore() {
         startDate: partial.startDate || '',
         isFocus: Boolean(partial.isFocus),
         focusDate: partial.isFocus ? today : '',
+        focusStartedAt: partial.isFocus ? today : '',
+        timeSlot: partial.timeSlot || '',
         contexts: partial.contexts || [],
         waitingFor: partial.waitingFor || '',
         projectId: partial.projectId || '',
@@ -572,6 +579,10 @@ export function useLocalStore() {
             ? patch.focusDate || (patch.isFocus === true ? today : existing.focusDate || today)
             : '';
 
+      const nextFocusStartedAt = nextIsFocus
+        ? existing.focusStartedAt || existing.focusDate || today
+        : '';
+
       const nextCompletedAt =
         nextStatus === 'done'
           ? patch.completedAt || existing.completedAt || today
@@ -584,6 +595,7 @@ export function useLocalStore() {
         originList: nextOriginList,
         isFocus: nextIsFocus,
         focusDate: nextFocusDate,
+        focusStartedAt: nextFocusStartedAt,
         completedAt: nextCompletedAt,
         updatedAt: today
       });

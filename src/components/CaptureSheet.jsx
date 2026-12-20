@@ -96,7 +96,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
         <div className="flex items-center justify-between gap-3">
           {mode === 'task' ? (
             <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="btn btn-ghost -ml-3">
-              {showMore ? 'Weniger' : '+ Optionen'}
+              {showMore ? 'Weniger Details' : '+ Weitere Details'}
             </button>
           ) : (
             <span />

@@ -22,6 +22,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const [details, setDetails] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
   const [whenWhere, setWhenWhere] = useState('');
+  const [planB, setPlanB] = useState('');
 
   const [loadedId, setLoadedId] = useState(null);
   const [showMore, setShowMore] = useState(false);
@@ -33,6 +34,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     setDetails(task.details || '');
     setWaitingFor(task.waitingFor || '');
     setWhenWhere(task.whenWhere || '');
+    setPlanB(task.planB || '');
     setShowMore(false);
   }
 
@@ -136,6 +138,22 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
                 save({ whenWhere: e.target.value });
               }}
               placeholder="z. B. nach dem Frühstück am Schreibtisch"
+              enterKeyHint="done"
+              className="input"
+            />
+          )}
+        </Field>
+      )}
+
+      {!isDone && task.planB && (
+        <Field label="Falls etwas dazwischenkommt">
+          {(id) => (
+            <input
+              id={id}
+              type="text"
+              value={planB}
+              onChange={(e) => setPlanB(e.target.value)}
+              onBlur={() => save({ planB })}
               enterKeyHint="done"
               className="input"
             />

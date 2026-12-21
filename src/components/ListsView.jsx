@@ -39,7 +39,8 @@ export default function ListsView({
   onToggleFocus,
   onSelectTask,
   onSpawnNextAction,
-  onOpenReview
+  onOpenReview,
+  onPlanWeek
 }) {
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
@@ -280,11 +281,16 @@ export default function ListsView({
         </div>
       )}
 
-      {/* Der Wochencheck gehört zu den Listen; „Heute“ meldet ihn nur, wenn er dran ist */}
+      {/* Beides freiwillig; „Heute“ erinnert nur ans Planen, und nur zu Wochenbeginn */}
       {onOpenReview && (
-        <button type="button" onClick={onOpenReview} className="btn btn-secondary w-full">
-          Wochencheck starten
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onPlanWeek} className="btn btn-secondary flex-1">
+            Woche planen
+          </button>
+          <button type="button" onClick={onOpenReview} className="btn btn-secondary flex-1">
+            Aufräumen
+          </button>
+        </div>
       )}
     </div>
   );

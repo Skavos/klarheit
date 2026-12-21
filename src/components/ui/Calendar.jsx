@@ -59,7 +59,7 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
 const REASON = { important: 'wichtig', due: 'fällig', start: 'startet' };
 
 /**
- * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochencheck.
+ * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochenplan.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
 export function DayList({ days, onSelectEvent, onSelectTask, showCalendarName }) {
@@ -98,19 +98,21 @@ export function DayList({ days, onSelectEvent, onSelectTask, showCalendarName })
                     nowMinutes={now}
                   />
                 ))}
-                {tasks.map(({ task, reason }) => (
-                  <button
+                {tasks.map(({ task, reason }) => {
+                  const Tag = onSelectTask ? 'button' : 'div';
+                  return (
+                  <Tag
                     key={task.id}
-                    type="button"
-                    onClick={() => onSelectTask(task)}
-                    className={`strip flex w-full items-stretch text-left hover:bg-elevated ${reason === 'important' ? 'strip-held' : ''}`}
+                    {...(onSelectTask ? { type: 'button', onClick: () => onSelectTask(task) } : {})}
+                    className={`strip flex w-full items-stretch text-left ${onSelectTask ? 'hover:bg-elevated' : ''} ${reason === 'important' ? 'strip-held' : ''}`}
                   >
                     <span className="flex w-[4.25rem] shrink-0 items-center pl-3.5 text-sm text-secondary">{REASON[reason]}</span>
                     <span className="strip-cell flex min-h-[48px] min-w-0 flex-1 items-center break-words px-3 py-2 text-base leading-snug text-primary">
                       {task.title}
                     </span>
-                  </button>
-                ))}
+                  </Tag>
+                  );
+                })}
               </div>
             )}
           </section>

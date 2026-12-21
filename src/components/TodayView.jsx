@@ -7,7 +7,6 @@ import {
   toISODate,
   addDays,
   formatDate,
-  formatDaysAgo,
   quickDates,
   isDeferred,
   isStaleFocus,
@@ -23,7 +22,7 @@ export const MAX_IMPORTANT = 3;
 const HEAVY_DAY_MINUTES = 300;
 
 /** Ein ruhiger Hinweis: Text links, eine Aktion rechts. */
-function Prompt({ text, action, onAction, onDismiss }) {
+function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
   return (
     <section className="strip flex items-stretch">
       <button
@@ -38,7 +37,7 @@ function Prompt({ text, action, onAction, onDismiss }) {
         <ChevronRight className="h-5 w-5 shrink-0 text-accent" strokeWidth={2} />
       </button>
       {onDismiss && (
-        <button type="button" onClick={onDismiss} aria-label="Heute nicht" className="strip-cell flex w-[48px] items-center justify-center text-secondary hover:bg-elevated">
+        <button type="button" onClick={onDismiss} aria-label={dismissLabel} className="strip-cell flex w-[48px] items-center justify-center text-secondary hover:bg-elevated">
           <X className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
       )}
@@ -64,8 +63,8 @@ export default function TodayView({
   onOpenFocusPicker,
   onOpenUpcoming,
   onOpenDayClose,
-  onOpenReview,
-  onSnoozeReview,
+  onPlanWeek,
+  onSnoozeWeekPlan,
   onSelectEvent,
   onToggleDone,
   onToggleFocus,
@@ -80,8 +79,7 @@ export default function TodayView({
   onUpdateTask,
   welcomeBack = false,
   dayClosed = false,
-  reviewDue = false,
-  lastReviewDays = null
+  weekPlanDue = false
 }) {
   const [showDone, setShowDone] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -147,7 +145,7 @@ export default function TodayView({
     staleCount: stale.length,
     overdueCount: overdue.length,
     welcomeBack,
-    reviewDue
+    weekPlanDue
   });
 
   const rowProps = (task) => ({
@@ -239,12 +237,13 @@ export default function TodayView({
           onAction={onOpenDayClose}
         />
       )}
-      {prompt === 'review' && (
+      {prompt === 'week' && (
         <Prompt
-          action="Wochencheck"
-          text={lastReviewDays === null ? 'Einmal alles durchsehen' : `Zuletzt ${formatDaysAgo(lastReviewDays)}`}
-          onAction={onOpenReview}
-          onDismiss={onSnoozeReview}
+          action="Woche planen"
+          text="Aussuchen, was fertig werden soll"
+          onAction={onPlanWeek}
+          onDismiss={onSnoozeWeekPlan}
+          dismissLabel="Diese Woche nicht"
         />
       )}
       {prompt === 'welcome' && (
@@ -267,7 +266,13 @@ export default function TodayView({
           <div className="rack">
             {stale.map((t) => (
               <div key={t.id} className="strip flex flex-wrap items-stretch">
-                <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words px-3.5 py-2.5 text-base leading-snug text-primary">{t.title}</span>
+                <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words px-3.5 py-2.5 text-base leading-snug text-primary">
+                  <span className="min-w-0">
+                    {t.title}
+                    {/* Ausweichplan genau dann zeigen, wenn er gebraucht wird */}
+                    {t.planB && <span className="block text-sm text-secondary">Dein Ausweichplan: {t.planB}</span>}
+                  </span>
+                </span>
                 <button type="button" onClick={() => onConfirmStaleFocus(t)} className="strip-cell ml-auto min-h-[48px] px-3.5 text-sm font-semibold text-accent hover:bg-elevated">
                   Heute
                 </button>

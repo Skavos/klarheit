@@ -8,7 +8,7 @@ Zweite, gründlichere Runde: Code, laufende App (393 × 852, 360 × 740, Desktop
 - **Listen:** fünf Reiter mit Zahlen, der letzte abgeschnitten.
 - **Inbox:** „Heute“ fehlte, der häufigste Weg („Nächster Schritt“) brauchte immer ein Formular, „Projekt“ und „Später“ gaben keine Rückmeldung.
 - **Text ging verloren,** wenn man das Erfassen-Fenster versehentlich zutippte.
-- **Der Wochencheck gab alten Aufgaben ohne Datum ein künstliches** („Morgen“).
+- **Der Wochencheck räumte vor allem auf** und plante erst im letzten von fünf Schritten. Außerdem gab er alten Aufgaben ohne Datum ein künstliches („Morgen“).
 - **Zurück-Taste** hatte keine Funktion für offene Fenster.
 - **Sprache:** „Deep“, „Modus“, „Fokus“, „Altlasten“, „versorgte Projekte“, „Gefahrenbereich“.
 - **Aussehen:** Creme, Terrakotta, Serifentitel und Inter sind das derzeit typische Bild generierter Oberflächen ([Beispielliste](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design)).
@@ -34,10 +34,12 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 |---|---|
 | **„Tag abschließen“** ab 18 Uhr: Erledigtes, dann „Was zählt morgen?“ (offenes Wichtiges ist vorausgewählt). Danach zeigt „Heute“ den nächsten Tag. | Ein konkreter Plan für Unerledigtes nimmt störende Gedanken daran ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/)). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). |
 | **Drei sichtbare Plätze** für „Heute wichtig“, eine vierte geht nach Rückfrage. | Die Grenze ist zu sehen, statt erst als Meldung zu kommen. Drei ist eine Faustregel, keine gemessene Zahl. |
+| **„Woche planen“ statt Wochencheck:** Überblick, höchstens drei Vorhaben, dann Tag, auf Wunsch Ort und Ausweichplan. Hinweis nur Sonntag bis Mittwoch, einmal wegtippen gilt für die Woche. „Aufräumen“ ist getrennt und freiwillig. | Kurzes Planen zu Wochenbeginn mit Zielen, Schritten und Ausweichplänen verringerte in einem Feldexperiment Unerledigtes und Grübeln ([Uhlig u. a. 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10952538/), 208 Beschäftigte; nur die Zusammenfassung gelesen). Für das Durchsehen aller Listen wurde kein solcher Beleg gefunden. |
+| **Ausweichplan** („Falls etwas dazwischenkommt“) erscheint, wenn eine Aufgabe liegen geblieben ist. | Dort wird er gebraucht; vorher wäre er nur Text. |
 | **„Wann und wo?“** als freiwilliges Feld, nur bei wichtigen Aufgaben. | Wenn-dann-Pläne wirken ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig aber meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). |
 | **Termine und Aufgaben kommender Tage zusammen** unter „Nächste Tage“. | Tagespläne verlieren bei vielen Unterbrechungen an Wirkung, Pläne mit Blick auf Störungen nicht ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). |
 | **Mehrfach Verschobenes:** Hinweis und „Kleiner machen“ erst beim Verschieben. | Wiederholtes Verschieben spricht eher für bestehende Absicht als für Aufgeben ([Auswertung von 24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Ein Dauerhinweis wäre ein Vorwurf. |
-| **Höchstens ein Hinweis** auf „Heute“. Reihenfolge: Tagesabschluss, Übriges von gestern, Rückkehr nach Pause, Wochencheck. | Mehrere Hinweise konkurrieren miteinander und mit den Aufgaben. |
+| **Höchstens ein Hinweis** auf „Heute“. Reihenfolge: Tagesabschluss, Übriges von gestern, Rückkehr nach Pause, Woche planen. | Mehrere Hinweise konkurrieren miteinander und mit den Aufgaben. |
 | **Inbox mit vier Ein-Tipp-Antworten,** Seltenes hinter „Mehr“, alles mit Rückgängig. | Umkehrbar statt Rückfrage. |
 | **Vier Listen ohne Zahlen,** Geplantes als Abschnitt in „Zu tun“, Filter erst ab acht Aufgaben. | Zu viel Auswahl schadet nicht immer ([Scheibehenne 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf)); der Filter kostete hier aber Platz, ohne bei kurzen Listen zu helfen. |
 | **Plus-Knopf in der Navigation,** Zurück-Taste schließt Fenster, verworfener Text lässt sich zurückholen. | Nichts verdeckt Inhalt, Verhalten wie in anderen Android-Apps. |
@@ -46,7 +48,7 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 
 ### Zum System dahinter
 
-Klarheit folgt weiter GTD (Inbox, nächste Schritte, Projekte, Warten, Später), weil die Nextcloud-Listen so aufgebaut sind. Belegt ist GTD als Ganzes nicht: Gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/), keine Wirksamkeitsstudie. Belegt sind einzelne Teile (Aufschreiben, konkret planen). Deshalb steht „Heute“ im Mittelpunkt und die Listen sind Vorrat.
+Klarheit folgt weiter GTD (Inbox, nächste Schritte, Projekte, Warten, Später), weil die Nextcloud-Listen so aufgebaut sind. Belegt ist GTD als Ganzes nicht: Gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/), keine Wirksamkeitsstudie. Belegt sind einzelne Teile (Aufschreiben, konkret planen). Planen hängt insgesamt stärker mit Wohlbefinden als mit Leistung zusammen ([Metaanalyse, 158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)). Deshalb steht „Heute“ im Mittelpunkt und die Listen sind Vorrat.
 
 ## Gestaltung
 
@@ -63,7 +65,7 @@ Vorbild sind die **Papierstreifen der Fluglotsen**: ein Streifen pro Vorgang mit
 ## Geprüft
 
 - `npm test`: Tageslogik, Hinweis-Reihenfolge, Abgleich, „Wann und wo?“ über Nextcloud-Format, alle Farbpaare (Haupttext ≥ 7:1).
-- Durchgeklickt im Browser (Chromium, Handygröße): Erfassen, Inbox, Verschieben, Aussuchen, Abschluss, Wochencheck, jeweils mit Rückgängig, dazu Zurück-Taste und Darstellung.
+- Durchgeklickt im Browser (Chromium, Handygröße): Erfassen, Inbox, Verschieben, Aussuchen, Tagesabschluss, Wochenplan, Aufräumen, jeweils mit Rückgängig, dazu Zurück-Taste und Darstellung.
 - Schrift 200 %: kein seitliches Scrollen, Zeilen brechen um.
 - Lighthouse (Handy-Simulation): vorher 98 / 100 / 100, nachher 99 / 100 / 100 (Leistung, Barrierefreiheit, Best Practices); LCP 2,0 → 1,8 s, CLS 0.
 

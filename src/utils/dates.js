@@ -154,7 +154,7 @@ export function isActiveFocusToday(task, today = toISODate()) {
   return !task.focusDate || task.focusDate === today;
 }
 
-/** Für einen späteren Tag als wichtig vorgemerkt (Tagesabschluss → morgen, Wochencheck → Montag) */
+/** Für einen späteren Tag als wichtig vorgemerkt (Tagesabschluss → morgen, Wochenplan → gewählter Tag) */
 export function isUpcomingFocus(task, today = toISODate()) {
   return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate > today);
 }
@@ -177,16 +177,51 @@ export function tasksOnDay(tasks, date) {
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
 }
 
+/** Tage, für die geplant wird: am Wochenende die kommende Woche, sonst der Rest der laufenden */
+export function planWeekDays(today = toISODate()) {
+  const dow = parseISO(today).getDay();
+  if (dow === 0 || dow === 6) return Array.from({ length: 7 }, (_, i) => addDays(today, (dow === 6 ? 2 : 1) + i));
+  return Array.from({ length: 8 - dow }, (_, i) => addDays(today, i));
+}
+
+/** Wochenplan anbieten: Sonntag bis Mittwoch, solange seit Samstag weder geplant noch weggetippt */
+export function isWeekPlanDue({ plannedAt = '', snoozedAt = '' }, today = toISODate()) {
+  const dow = parseISO(today).getDay();
+  if (dow > 3) return false;
+  const saturday = addDays(today, -dow - 1);
+  return (plannedAt || '').slice(0, 10) < saturday && (snoozedAt || '') < saturday;
+}
+
+/** Tagesvorschlag je Aufgabe: schon Geplantes bleibt, dann Fälligkeit, sonst der leerste Tag der Woche */
+export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
+  const load = Object.fromEntries(weekDates.map((d) => [d, 0]));
+  const important = (t) => (isActiveFocusToday(t, today) ? today : isUpcomingFocus(t, today) ? t.focusDate : '');
+  for (const t of tasks) if (important(t) in load) load[important(t)] += 1;
+  const result = {};
+  for (const t of picked) {
+    const earliest = t.startDate || '';
+    let day = weekDates.includes(important(t)) ? important(t) : '';
+    if (!day) {
+      const free = weekDates.filter((d) => d >= earliest && (!t.dueDate || d <= t.dueDate));
+      const pool = free.length > 0 ? free : weekDates;
+      day = pool.reduce((best, d) => (load[d] < load[best] ? d : best), pool[0]);
+      load[day] += 1;
+    }
+    result[t.id] = day;
+  }
+  return result;
+}
+
 /**
  * Höchstens EIN Hinweis auf „Heute“, der wichtigste zuerst:
- * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Wochencheck.
+ * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Woche planen.
  * Abends geht der Tagesabschluss vor, weil er auch die liegen gebliebene Auswahl abfragt.
  */
-export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, reviewDue }) {
+export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, weekPlanDue }) {
   if (evening && !dayClosed && hasTasks) return 'close';
   if (staleCount > 0) return 'stale';
   if (welcomeBack && overdueCount >= 2) return 'welcome';
-  if (reviewDue) return 'review';
+  if (weekPlanDue) return 'week';
   return null;
 }
 

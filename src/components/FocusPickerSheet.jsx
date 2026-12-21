@@ -39,7 +39,7 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
           : `Noch ${free === 1 ? 'ein Platz' : `${free} Plätze`} frei.`
       }
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {

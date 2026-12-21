@@ -18,10 +18,11 @@ test('keepLocalEdits: neuer Termin wird nicht doppelt, wenn der Server ihn unter
 test('„Wann und wo?“ und wichtiger Tag überstehen den Weg über Nextcloud', () => {
   const ics = serializeTaskToVtodoIcs({
     id: 'u1', uid: 'u1', title: 'Test', details: '', status: 'next', contexts: [], isFocus: true, focusDate: '2026-12-16',
-    whenWhere: 'nach dem Essen, am Tisch; kurz', dueDate: '', startDate: '', deferCount: 0
+    whenWhere: 'nach dem Essen, am Tisch; kurz', planB: 'abends; zu Hause', dueDate: '', startDate: '', deferCount: 0
   });
   const back = parseVtodoToTask(ics, { href: '/u1.ics', etag: '', listStatus: 'next', listHref: '/l/' });
   assert.equal(back.whenWhere, 'nach dem Essen, am Tisch; kurz');
+  assert.equal(back.planB, 'abends; zu Hause');
   assert.equal(back.isFocus, true);
   assert.equal(back.focusDate, '2026-12-16');
 });

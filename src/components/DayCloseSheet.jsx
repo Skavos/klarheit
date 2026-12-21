@@ -26,6 +26,8 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
     setPicks(
       tasks
         .filter((t) => isActiveFocusToday(t, today) || (isUpcomingFocus(t, today) && t.focusDate === tomorrow))
+        // Was der Wochenplan schon für morgen vorsieht, geht vor
+        .sort((a, b) => (a.focusDate === tomorrow ? 0 : 1) - (b.focusDate === tomorrow ? 0 : 1))
         .slice(0, MAX_IMPORTANT)
         .map((t) => t.id)
     );

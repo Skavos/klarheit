@@ -70,6 +70,7 @@ function normalizeTask(t) {
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
     whenWhere: t.whenWhere || '',
+    planB: t.planB || '',
     projectId: t.projectId || '',
     deferCount: Number(t.deferCount || 0),
     hasRecurrence: Boolean(t.hasRecurrence),
@@ -660,7 +661,7 @@ export function useLocalStore() {
         const isPureTextTyping =
           !needsMove &&
           patchKeys.length > 0 &&
-          patchKeys.every((k) => ['title', 'details', 'waitingFor', 'whenWhere'].includes(k));
+          patchKeys.every((k) => ['title', 'details', 'waitingFor', 'whenWhere', 'planB'].includes(k));
 
         if (needsMove) {
           enqueueAndPush({

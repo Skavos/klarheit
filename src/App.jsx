@@ -3,7 +3,7 @@ import { Inbox, ListTodo, CalendarDays, Plus, RefreshCw, Settings } from 'lucide
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isUpcomingFocus } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isStaleTask, isWeekPlanDue } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
@@ -17,7 +17,8 @@ import EventSheet from './components/EventSheet';
 import FocusPickerSheet from './components/FocusPickerSheet';
 import UpcomingSheet from './components/UpcomingSheet';
 import DayCloseSheet from './components/DayCloseSheet';
-import WeeklyReviewSheet from './components/WeeklyReviewSheet';
+import WeekPlanSheet from './components/WeekPlanSheet';
+import TidySheet from './components/TidySheet';
 import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
@@ -57,7 +58,8 @@ function AppShell() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
+  const [weekPlanOpen, setWeekPlanOpen] = useState(false);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [upcomingOpen, setUpcomingOpen] = useState(false);
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
@@ -108,8 +110,12 @@ function AppShell() {
     if (selectedProjectId && !selectedProject) setSelectedProjectId(null);
   }, [selectedTaskId, selectedTask, selectedProjectId, selectedProject]);
 
-  const daysSinceReview = data.settings.lastReviewAt ? daysBetween(data.settings.lastReviewAt, today) : null;
-  const reviewDue = daysSinceReview !== null && daysSinceReview >= 7;
+  const weekPlanDue =
+    data.tasks.filter((t) => t.status === 'next').length >= 3 &&
+    isWeekPlanDue({ plannedAt: data.settings.lastReviewAt, snoozedAt: data.settings.reviewSnoozedAt }, today);
+  const untidyCount = data.tasks.filter(
+    (t) => t.status === 'inbox' || (['next', 'waiting', 'someday'].includes(t.status) && t.dueDate && t.dueDate < today) || isStaleTask(t, today)
+  ).length;
 
   const anySheetOpen = Boolean(
     selectedTaskId ||
@@ -117,7 +123,8 @@ function AppShell() {
       selectedEvent ||
       captureOpen ||
       focusPickerOpen ||
-      reviewOpen ||
+      weekPlanOpen ||
+      tidyOpen ||
       upcomingOpen ||
       dayCloseOpen ||
       settingsOpen ||
@@ -283,7 +290,7 @@ function AppShell() {
     }
   };
 
-  // Einsortieren mit Rückmeldung und Rückweg (Inbox, Wochencheck, „Später“)
+  // Einsortieren mit Rückmeldung und Rückweg (Inbox, Aufräumen, „Später“)
   const handleMove = (task, patch, message) => {
     const res = store.updateTask(task.id, patch);
     if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
@@ -373,7 +380,7 @@ function AppShell() {
   const handleSpawnNextAction = (project) =>
     openCapture({ heading: `Nächster Schritt: ${project.title}`, status: 'next', projectId: project.id });
 
-  // Wochencheck: Nachfragen legt eine Aufgabe in „Zu tun“ an
+  // Aufräumen: Nachfragen legt eine Aufgabe in „Zu tun“ an
   const handleFollowUp = (task) => {
     const base = task.title.replace(/^(Nachhaken|Nachfragen):\s*/i, '');
     const who = (task.waitingFor || '').trim();
@@ -387,16 +394,34 @@ function AppShell() {
     });
   };
 
-  // Wochencheck Schritt 5: vorgemerkte Fokus-Aufgaben für den Wochenstart
-  const handleApplyWeekFocus = (ids) => {
-    const dow = new Date().getDay();
-    const weekStart = dow === 6 ? addDays(today, 2) : dow === 0 ? addDays(today, 1) : today;
-    const pickSet = new Set(ids);
-    for (const t of data.tasks) {
-      const marked = isActiveFocusToday(t, today) || isUpcomingFocus(t, today);
-      if (marked && !pickSet.has(t.id)) store.updateTask(t.id, { isFocus: false, focusDate: '' });
-      else if (!marked && pickSet.has(t.id)) store.updateTask(t.id, { isFocus: true, focusDate: weekStart });
+  // Wochenplan: Ausgesuchtes ist am gewählten Tag wichtig und taucht dort von selbst auf
+  const handleApplyWeek = (plans, removedIds) => {
+    const previous = [];
+    const lastPlanned = data.settings.lastReviewAt;
+    const patch = (id, changes) => {
+      const res = store.updateTask(id, changes);
+      if (res) previous.push(res.previous);
+    };
+    removedIds.forEach((id) => patch(id, { isFocus: false, focusDate: '' }));
+    for (const { id, date, whenWhere = '', planB = '' } of plans) {
+      const task = data.tasks.find((t) => t.id === id);
+      patch(id, {
+        isFocus: true,
+        focusDate: date,
+        whenWhere: whenWhere.trim(),
+        planB: planB.trim(),
+        ...(task?.startDate > date ? { startDate: '' } : {})
+      });
     }
+    store.updateSettings({ lastReviewAt: today });
+    showToast(plans.length > 0 ? 'Woche geplant' : 'Nichts eingeplant', {
+      // Aufräumen ist ein Angebot, kein Pflichtteil der Planung
+      secondaryAction: untidyCount > 0 ? { label: 'Aufräumen', onClick: () => setTidyOpen(true) } : null,
+      undoAction: () => {
+        store.updateSettings({ lastReviewAt: lastPlanned });
+        previous.forEach((t) => store.restoreTask(t));
+      }
+    });
   };
 
   // --- Projekte ---
@@ -563,8 +588,8 @@ function AppShell() {
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={() => setUpcomingOpen(true)}
               onOpenDayClose={() => setDayCloseOpen(true)}
-              onOpenReview={() => setReviewOpen(true)}
-              onSnoozeReview={() => store.updateSettings({ reviewSnoozedAt: today })}
+              onPlanWeek={() => setWeekPlanOpen(true)}
+              onSnoozeWeekPlan={() => store.updateSettings({ reviewSnoozedAt: today })}
               onSelectEvent={setSelectedEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
@@ -579,8 +604,7 @@ function AppShell() {
               onUpdateTask={store.updateTask}
               welcomeBack={awayDays >= 3}
               dayClosed={dayClosed}
-              reviewDue={reviewDue && data.settings.reviewSnoozedAt !== today}
-              lastReviewDays={daysSinceReview}
+              weekPlanDue={weekPlanDue}
             />
           )}
 
@@ -606,7 +630,8 @@ function AppShell() {
               onToggleFocus={handleToggleFocus}
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
-              onOpenReview={() => setReviewOpen(true)}
+              onOpenReview={() => setTidyOpen(true)}
+              onPlanWeek={() => setWeekPlanOpen(true)}
             />
           )}
         </div>
@@ -742,13 +767,20 @@ function AppShell() {
         nextcloudConnected={syncStatus.connected}
       />
 
-      <WeeklyReviewSheet
-        open={reviewOpen}
-        onClose={() => setReviewOpen(false)}
+      <WeekPlanSheet
+        open={weekPlanOpen}
+        onClose={() => setWeekPlanOpen(false)}
         tasks={data.tasks}
         events={data.events}
         hiddenCalendars={hiddenCalendars}
-        lastReviewAt={data.settings.lastReviewAt}
+        onAddTask={store.addTask}
+        onApply={handleApplyWeek}
+      />
+
+      <TidySheet
+        open={tidyOpen}
+        onClose={() => setTidyOpen(false)}
+        tasks={data.tasks}
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
         onMove={handleMove}
@@ -756,10 +788,6 @@ function AppShell() {
         onDeleteTask={handleDeleteTask}
         onSelectTask={selectItem}
         onFollowUp={handleFollowUp}
-        onApplyWeekFocus={handleApplyWeekFocus}
-        onFinishReview={() => {
-          store.updateSettings({ lastReviewAt: toISODate() });
-        }}
       />
 
       {selectedProject && (

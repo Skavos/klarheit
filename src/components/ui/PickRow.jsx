@@ -10,7 +10,7 @@ export default function PickRow({ task, picked, disabled = false, projectName = 
       onClick={onToggle}
       aria-pressed={picked}
       disabled={disabled}
-      className={`strip flex w-full items-stretch text-left ${picked ? 'strip-held' : 'hover:bg-elevated'} ${disabled ? 'opacity-60' : ''}`}
+      className={`strip flex w-full items-stretch text-left ${picked ? 'strip-held' : 'hover:bg-elevated'} ${disabled ? 'opacity-75' : ''}`}
     >
       <span className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2.5 pl-3.5 pr-2">
         <span className="block break-words text-base leading-snug text-primary">{task.title}</span>

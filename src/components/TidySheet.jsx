@@ -2,28 +2,20 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import TaskCheck from './ui/TaskCheck';
-import { DayList } from './ui/Calendar';
 import { MetaRow, MetaItem } from './ui/Meta';
-import PickRow from './ui/PickRow';
 import TaskMeta from './TaskMeta';
 import {
   toISODate,
-  addDays,
   daysBetween,
   isStaleTask,
-  isDeferred,
-  isActiveFocusToday,
-  isUpcomingFocus,
-  tasksOnDay,
   taskAgeDays,
   formatDate,
   formatSince,
-  buildDays,
   quickDates
 } from '../utils/dates';
 import { findProjectSteps } from '../utils/caldav';
 
-const STEPS = ['Inbox leeren', 'Liegengebliebenes', 'Projekte', 'Warten', 'Die nächsten 7 Tage'];
+const STEPS = ['Inbox leeren', 'Liegengebliebenes', 'Projekte', 'Warten'];
 const RESTING_DAYS = 14;
 
 function ReviewItem({ children, actions }) {
@@ -41,30 +33,24 @@ function ReviewItem({ children, actions }) {
 
 const itemButton = 'block min-h-[48px] w-full break-words px-3.5 py-2.5 text-left text-base leading-snug text-primary';
 
-export default function WeeklyReviewSheet({
+/** Listen aufräumen: Inbox, Liegengebliebenes, Projekte, Warten. Freiwillig, leere Schritte entfallen. */
+export default function TidySheet({
   open,
   onClose,
   tasks,
-  events,
-  hiddenCalendars = [],
-  lastReviewAt,
   onAddTask,
   onUpdateTask,
   onMove,
   onToggleDone,
   onDeleteTask,
   onSelectTask,
-  onFollowUp,
-  onApplyWeekFocus,
-  onFinishReview
+  onFollowUp
 }) {
   const [step, setStep] = useState(0);
-  const [finished, setFinished] = useState(null);
   const [projectDraftId, setProjectDraftId] = useState(null);
   const [nextStepText, setNextStepText] = useState('');
   const [showHealthy, setShowHealthy] = useState(false);
   const [showSomeday, setShowSomeday] = useState(false);
-  const [focusPicks, setFocusPicks] = useState([]);
 
   const today = toISODate();
 
@@ -107,29 +93,6 @@ export default function WeeklyReviewSheet({
     [tasks, today]
   );
 
-  const weekDays = useMemo(
-    () =>
-      buildDays(
-        events.filter((e) => !hiddenCalendars.includes(e.calendarHref)),
-        today,
-        7
-      ).map((d) => ({ ...d, tasks: tasksOnDay(tasks, d.date) })),
-    [events, hiddenCalendars, tasks, today]
-  );
-  const focusCandidates = useMemo(
-    () =>
-      tasks
-        .filter((t) => t.status === 'next' && !isDeferred(t, today))
-        .sort((a, b) => {
-          const fa = a.isFocus ? 0 : 1;
-          const fb = b.isFocus ? 0 : 1;
-          if (fa !== fb) return fa - fb;
-          return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
-        })
-        .slice(0, 12),
-    [tasks, today]
-  );
-
   const isEmptyStep = (i) =>
     (i === 0 && inbox.length === 0) ||
     (i === 1 && staleOrOverdue.length === 0) ||
@@ -139,23 +102,18 @@ export default function WeeklyReviewSheet({
   // Beim Öffnen: leere Schritte überspringen
   useEffect(() => {
     if (!open) return;
-    setFinished(null);
     setShowHealthy(false);
     setShowSomeday(false);
     setProjectDraftId(null);
-    setStep([0, 1, 2, 3].find((i) => !isEmptyStep(i)) ?? 4);
-    setFocusPicks(tasks.filter((t) => isActiveFocusToday(t, today) || isUpcomingFocus(t, today)).slice(0, 3).map((t) => t.id));
+    setStep([0, 1, 2, 3].find((i) => !isEmptyStep(i)) ?? -1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   if (!open) return null;
 
-  const daysSinceLastReview = lastReviewAt ? daysBetween(lastReviewAt, today) : null;
-  const goNext = () => {
-    let n = step + 1;
-    while (n < STEPS.length - 1 && isEmptyStep(n)) n += 1;
-    setStep(n);
-  };
+  // Nächster bzw. vorheriger Schritt mit Inhalt, sonst -1
+  const nextStep = [0, 1, 2, 3].find((i) => i > step && !isEmptyStep(i)) ?? -1;
+  const prevStep = [3, 2, 1, 0].find((i) => i < step && !isEmptyStep(i)) ?? -1;
 
   const addProjectStep = (e, project) => {
     e.preventDefault();
@@ -165,46 +123,19 @@ export default function WeeklyReviewSheet({
     setNextStepText('');
   };
 
-  const toggleFocusPick = (id) =>
-    setFocusPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 3 ? prev : [...prev, id]));
-
-  const finish = () => {
-    onApplyWeekFocus(focusPicks);
-    onFinishReview();
-    const weekAgo = addDays(today, -6);
-    const doneCount = tasks.filter((t) => t.status === 'done' && t.completedAt && t.completedAt >= weekAgo).length;
-    setFinished({ doneCount });
-  };
-
-  const close = () => {
-    setStep(0);
-    setFinished(null);
-    onClose();
-  };
-
-  const eyebrow = (
-    <p className="text-sm tabular-nums text-secondary">
-      Wochencheck, Schritt {step + 1} von {STEPS.length}
-    </p>
-  );
-
-  if (finished) {
+  if (step === -1) {
     return (
       <Sheet
         open
-        onClose={close}
-        title="Wochencheck fertig"
+        onClose={onClose}
+        title="Listen aufräumen"
         footer={
-          <button type="button" onClick={close} className="btn btn-primary w-full">
+          <button type="button" onClick={onClose} className="btn btn-primary w-full">
             Schließen
           </button>
         }
       >
-        <p className="text-base leading-relaxed text-primary">
-          {finished.doneCount === 0
-            ? 'Alles durchgesehen.'
-            : `${finished.doneCount === 1 ? '1 Aufgabe' : `${finished.doneCount} Aufgaben`} in den letzten sieben Tagen erledigt.`}
-        </p>
+        <p className="text-base text-primary">Alles ist sortiert.</p>
       </Sheet>
     );
   }
@@ -212,39 +143,29 @@ export default function WeeklyReviewSheet({
   return (
     <Sheet
       open
-      onClose={close}
+      onClose={onClose}
       fixedHeight
       size="lg"
-      eyebrow={eyebrow}
+      eyebrow={<p className="text-sm text-secondary">Listen aufräumen</p>}
       title={STEPS[step]}
       bodyClassName="space-y-3"
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => {
-              let n = step - 1;
-              while (n > 0 && isEmptyStep(n)) n -= 1;
-              setStep(Math.max(0, n));
-            }}
-            className={`btn btn-ghost -ml-3 ${step === 0 ? 'invisible' : ''}`}
+            onClick={() => setStep(prevStep)}
+            className={`btn btn-ghost -ml-3 ${prevStep === -1 ? 'invisible' : ''}`}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             Zurück
           </button>
-          {step < STEPS.length - 1 ? (
-            <button type="button" onClick={goNext} className="btn btn-primary min-w-[120px]">
-              Weiter
-            </button>
-          ) : (
-            <button type="button" onClick={finish} className="btn btn-primary">
-              Abschließen
-            </button>
-          )}
+          <button type="button" onClick={() => (nextStep === -1 ? onClose() : setStep(nextStep))} className="btn btn-primary min-w-[120px]">
+            {nextStep === -1 ? 'Fertig' : 'Weiter'}
+          </button>
         </div>
       }
     >
-      <div className="grid grid-cols-5 gap-[3px]" aria-hidden="true">
+      <div className="grid grid-cols-4 gap-[3px]" aria-hidden="true">
         {STEPS.map((label, idx) => (
           <span key={label} className={`h-[6px] rounded-[1px] ${idx <= step ? 'bg-focus' : 'bg-elevated'}`} />
         ))}
@@ -541,32 +462,6 @@ export default function WeeklyReviewSheet({
           </div>
         ))}
 
-      {/* 5 · Nächste 7 Tage, dann auswählen, womit die Woche anfängt */}
-      {step === 4 && (
-        <div className="space-y-7">
-          <DayList days={weekDays} onSelectTask={onSelectTask} />
-
-          {focusCandidates.length > 0 && (
-            <section className="space-y-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="section-title">Womit fängst du {[0, 6].includes(new Date().getDay()) ? 'am Montag' : 'heute'} an?</h3>
-                <span className="text-sm tabular-nums text-secondary">{focusPicks.length} von 3</span>
-              </div>
-              <div className="rack">
-                {focusCandidates.map((t) => (
-                  <PickRow
-                    key={t.id}
-                    task={t}
-                    picked={focusPicks.includes(t.id)}
-                    disabled={!focusPicks.includes(t.id) && focusPicks.length >= 3}
-                    onToggle={() => toggleFocusPick(t.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-      )}
     </Sheet>
   );
 }

@@ -545,6 +545,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   let projectId = '';
   let deferCount = 0;
   let whenWhere = '';
+  let planB = '';
   let hasRecurrence = false;
   let rrule = '';
   const rawCategories = [];
@@ -625,6 +626,9 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
       case 'X-KLARHEIT-WHEN-WHERE':
         whenWhere = unescapeIcsText(prop.value).trim();
         break;
+      case 'X-KLARHEIT-PLAN-B':
+        planB = unescapeIcsText(prop.value).trim();
+        break;
       default:
         break;
     }
@@ -668,6 +672,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     otherCategories,
     waitingFor,
     whenWhere,
+    planB,
     projectId,
     deferCount,
     hasRecurrence,
@@ -736,7 +741,8 @@ const MANAGED_VTODO_PROPS = new Set([
   'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
   'X-KLARHEIT-WAITING-FOR',
-  'X-KLARHEIT-WHEN-WHERE'
+  'X-KLARHEIT-WHEN-WHERE',
+  'X-KLARHEIT-PLAN-B'
 ]);
 
 function buildManagedLines(task) {
@@ -796,6 +802,9 @@ function buildManagedLines(task) {
   }
   if (task.whenWhere && task.whenWhere.trim()) {
     lines.push(`X-KLARHEIT-WHEN-WHERE:${escapeIcsText(task.whenWhere.trim())}`);
+  }
+  if (task.planB && task.planB.trim()) {
+    lines.push(`X-KLARHEIT-PLAN-B:${escapeIcsText(task.planB.trim())}`);
   }
   if (task.rrule && task.rrule.trim()) {
     lines.push(`RRULE:${task.rrule.trim()}`);

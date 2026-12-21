@@ -13,7 +13,10 @@ import {
   isActiveFocusToday,
   isUpcomingFocus,
   tasksOnDay,
-  pickPrompt
+  pickPrompt,
+  planWeekDays,
+  isWeekPlanDue,
+  suggestDays
 } from '../src/utils/dates.js';
 import { splitLinks } from '../src/utils/links.js';
 
@@ -117,10 +120,39 @@ test('tasksOnDay: jede Aufgabe einmal, wichtig vor fällig vor Start, Erledigtes
 });
 
 test('pickPrompt: höchstens ein Hinweis, der wichtigste zuerst', () => {
-  const all = { evening: true, dayClosed: false, hasTasks: true, staleCount: 2, overdueCount: 3, welcomeBack: true, reviewDue: true };
+  const all = { evening: true, dayClosed: false, hasTasks: true, staleCount: 2, overdueCount: 3, welcomeBack: true, weekPlanDue: true };
   assert.equal(pickPrompt(all), 'close');
   assert.equal(pickPrompt({ ...all, evening: false }), 'stale');
   assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0 }), 'welcome');
-  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, overdueCount: 1 }), 'review');
-  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, welcomeBack: false, reviewDue: false }), null);
+  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, overdueCount: 1 }), 'week');
+  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, welcomeBack: false, weekPlanDue: false }), null);
+});
+
+test('planWeekDays: am Wochenende die nächste Woche, sonst der Rest der laufenden', () => {
+  const span = (d) => { const w = planWeekDays(d); return [w[0], w.at(-1), w.length]; };
+  assert.deepEqual(span('2026-12-14'), ['2026-12-14', '2026-12-20', 7]); // Mo
+  assert.deepEqual(span('2026-12-18'), ['2026-12-18', '2026-12-20', 3]); // Fr
+  assert.deepEqual(span('2026-12-19'), ['2026-12-21', '2026-12-27', 7]); // Sa
+  assert.deepEqual(span('2026-12-20'), ['2026-12-21', '2026-12-27', 7]); // So
+});
+
+test('isWeekPlanDue: Sonntag bis Mittwoch, einmal pro Woche', () => {
+  const due = (today, plannedAt = '', snoozedAt = '') => isWeekPlanDue({ plannedAt, snoozedAt }, today);
+  assert.equal(due('2026-12-20', '2026-12-13'), true); // So
+  assert.equal(due('2026-12-23', '2026-12-13'), true); // Mi
+  assert.equal(due('2026-12-24', '2026-12-13'), false); // Do
+  assert.equal(due('2026-12-21', '2026-12-19'), false); // schon am Samstag geplant
+  assert.equal(due('2026-12-22', '2026-12-13', '2026-12-20'), false); // weggetippt gilt für die Woche
+  assert.equal(due('2026-12-27', '2026-12-20'), true); // nächster Sonntag
+});
+
+test('suggestDays: verteilt, hält Fälligkeit und Startdatum ein, lässt Geplantes stehen', () => {
+  const week = planWeekDays('2026-12-14');
+  const list = [
+    T({ id: 'fest', isFocus: true, focusDate: '2026-12-16' }),
+    T({ id: 'a' }),
+    T({ id: 'b', dueDate: '2026-12-15' }),
+    T({ id: 'c', startDate: '2026-12-17' })
+  ];
+  assert.deepEqual(suggestDays(list, list, week, '2026-12-14'), { fest: '2026-12-16', a: '2026-12-14', b: '2026-12-15', c: '2026-12-17' });
 });

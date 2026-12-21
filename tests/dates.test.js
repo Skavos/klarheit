@@ -55,8 +55,17 @@ test('buildDays: lückenlos inkl. freier Tage', () => {
   assert.equal(days[2].bookedMinutes, 60);
 });
 
-test('quickDates', () => {
+test('quickDates: Heute, Morgen, nächster Montag', () => {
+  // Donnerstag → Montag in 4 Tagen
+  assert.deepEqual(quickDates('2026-12-24').map((q) => q.value), ['2026-12-24', '2026-12-25', '2026-12-28']);
+  assert.equal(quickDates('2026-12-24')[2].label, 'Montag');
+  // Montag → der Montag darauf
+  assert.equal(quickDates('2026-12-21')[2].value, '2026-12-28');
+  // Samstag → übermorgen ist Montag
+  assert.equal(quickDates('2026-12-26')[2].value, '2026-12-28');
+  // Sonntag: „Morgen“ ist schon Montag → „In einer Woche“
   assert.deepEqual(quickDates(today).map((q) => q.value), ['2026-12-20', '2026-12-21', '2026-12-27']);
+  assert.equal(quickDates(today)[2].label, 'In einer Woche');
 });
 
 test('splitLinks: Roh-URLs → gekürzte Link-Chips', () => {

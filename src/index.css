@@ -4,8 +4,9 @@
 
 /*
  * Design-Tokens — Single Source of Truth.
- * Kontraste (geprüft gegen canvas / surface / elevated):
- *   Text primary/secondary/muted/accent/warning/danger  ≥ 4,5:1
+ * Kontraste (geprüft gegen canvas / surface / elevated, siehe tests/contrast.test.js):
+ *   Text primary/secondary                               ≥ 7:1 (AAA, auch draußen gut lesbar)
+ *   Text muted/accent/warning/danger                      ≥ 4,5:1
  *   border-strong (Eingaben, Checkboxen, gestrichelte Flächen) ≥ 3:1
  *   on-accent auf accent-fill und danger-fill            ≥ 4,5:1
  */
@@ -18,7 +19,7 @@
   --border-strong: #7E786E;
   --border-strong-rgb: 126 120 110;
   --text-primary: #1F1E1C;
-  --text-secondary: #56524C;
+  --text-secondary: #48443F;
   --text-muted: #67625A;
   --accent-fill: #B84C28;
   --accent-fill-rgb: 184 76 40;
@@ -45,7 +46,7 @@
   --border-strong: #77726A;
   --border-strong-rgb: 119 114 106;
   --text-primary: #EDEBE6;
-  --text-secondary: #B2AEA5;
+  --text-secondary: #BAB6AE;
   --text-muted: #9A958C;
   --accent-fill: #B4502B;
   --accent-fill-rgb: 180 80 43;
@@ -177,11 +178,34 @@
     mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
   }
 
+  /* Abhaken: Kreis füllt sich kurz, bevor die Zeile verschwindet */
+  .check-pop {
+    animation: check-pop 220ms ease-out;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check-pop {
+    animation: none;
   }
 }
 

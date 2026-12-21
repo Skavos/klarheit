@@ -6,7 +6,7 @@ import { formatDate, quickDates, toISODate } from '../../utils/dates';
  * Ruhige Datumsauswahl:
  * - EIN neutrales Feld zeigt das gewählte Datum auf Deutsch („Morgen, Mo., 21. Dez.“) —
  *   kein englischer Platzhalter, keine Signalfarbe.
- * - Darunter dezente 1-Tap-Abkürzungen (Heute / Morgen / Nächste Woche) ohne Aktiv-Hervorhebung.
+ * - Darunter dezente 1-Tap-Abkürzungen (Heute / Morgen / Montag) ohne Aktiv-Hervorhebung.
  * - Der native Picker liegt unsichtbar über dem Feld.
  * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (z. B. „Planen“ bei Überfälligem).
  */

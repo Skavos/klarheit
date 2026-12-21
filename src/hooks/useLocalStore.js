@@ -95,6 +95,8 @@ function loadState() {
         darkMode: prevSettings.darkMode !== undefined ? Boolean(prevSettings.darkMode) : true,
         lastBackupAt: prevSettings.lastBackupAt || '',
         lastReviewAt: prevSettings.lastReviewAt || '',
+        lastSeenDate: prevSettings.lastSeenDate || '',
+        dayClosedAt: prevSettings.dayClosedAt || '',
         focusDoneToday:
           prevSettings.focusDoneToday?.date === toISODate()
             ? prevSettings.focusDoneToday

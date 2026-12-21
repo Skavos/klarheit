@@ -5,7 +5,6 @@ import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
-import { useConfirm } from './ui/ConfirmDialog';
 import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
 import { toISODate, formatDate } from '../utils/dates';
 
@@ -19,7 +18,6 @@ export const LIST_OPTIONS = [
 
 /** „Aufgabe bearbeiten“ — speichert jede Änderung sofort (Fertig schließt nur). */
 export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onToggleFocus }) {
-  const confirm = useConfirm();
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
@@ -67,13 +65,8 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     save(patch);
   };
 
-  const handleDelete = async () => {
-    const ok = await confirm({
-      title: 'Aufgabe löschen?',
-      message: `„${task.title}“ wird gelöscht${task.href ? ' — auch in Nextcloud' : ''}. Direkt danach kannst du es noch rückgängig machen.`,
-      confirmLabel: 'Aufgabe löschen'
-    });
-    if (!ok) return;
+  // Kein Bestätigungsdialog: die Snackbar bietet 5 Sekunden „Rückgängig“ (auch für Nextcloud)
+  const handleDelete = () => {
     onClose();
     onDelete(task);
   };

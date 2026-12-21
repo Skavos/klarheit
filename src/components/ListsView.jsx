@@ -49,7 +49,19 @@ export default function ListsView({
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
   const today = toISODate();
-  const showModeFilters = tab === 'next' || tab === 'planned';
+  const isModeTab = tab === 'next' || tab === 'planned';
+
+  // Modus-Filter nur, wenn es in diesem Tab wirklich etwas zu filtern gibt (≥ 2 Modi im Einsatz)
+  const usedContexts = useMemo(
+    () =>
+      isModeTab
+        ? CONTEXT_TAGS.filter(
+            (c) => c.id === contextFilter || tasks.some((t) => matchesTab(t, tab, today) && (t.contexts || []).includes(c.id))
+          )
+        : [],
+    [isModeTab, tasks, tab, today, contextFilter]
+  );
+  const showModeFilters = isModeTab && (usedContexts.length >= 2 || Boolean(contextFilter));
 
   const handleSelectTab = (nextTab) => {
     onTabChange(nextTab);
@@ -61,14 +73,14 @@ export default function ListsView({
     () =>
       tasks
         .filter((t) => matchesTab(t, tab, today))
-        .filter((t) => !showModeFilters || !contextFilter || (t.contexts || []).includes(contextFilter))
+        .filter((t) => !isModeTab || !contextFilter || (t.contexts || []).includes(contextFilter))
         .sort((a, b) => {
           if (tab === 'planned') return (a.startDate || '').localeCompare(b.startDate || '');
           if (tab === 'waiting') return taskAgeDays(b, today) - taskAgeDays(a, today);
           if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
           return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
         }),
-    [tasks, tab, showModeFilters, contextFilter, today]
+    [tasks, tab, isModeTab, contextFilter, today]
   );
 
   const groupedPlanned = useMemo(() => {
@@ -268,7 +280,7 @@ export default function ListsView({
           <Chip active={!contextFilter} onClick={() => setContextFilter('')}>
             Alle
           </Chip>
-          {CONTEXT_TAGS.map((ctx) => (
+          {usedContexts.map((ctx) => (
             <Chip
               key={ctx.id}
               active={contextFilter === ctx.id}

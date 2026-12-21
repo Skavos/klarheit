@@ -20,7 +20,8 @@ const LIST_NAME = { inbox: 'Inbox', next: '„Nächste“', planned: '„Geplant
 
 /**
  * Unified Capture: ein Tipp auf + öffnet sofort dieses Sheet.
- * preset: { mode, status, projectId, isFocus, heading, startDate, eventDate }
+ * preset: { mode, title, status, projectId, isFocus, heading, startDate, eventDate }
+ * (title: vorausgefüllt, z. B. beim Teilen aus einer anderen App)
  */
 export default function CaptureSheet({ open, onClose, preset = null, projects = [], calendars = [], nextcloudConnected, onAddTask, onAddEvent }) {
   const [mode, setMode] = useState('task');
@@ -38,7 +39,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
   useEffect(() => {
     if (!open) return;
     setMode(preset?.mode || 'task');
-    setTitle('');
+    setTitle(preset?.title || '');
     setStatus(preset?.status || 'inbox');
     setProjectId(preset?.projectId || '');
     setContexts([]);

@@ -114,12 +114,21 @@ export function formatDurationHours(minutes, { approx = false } = {}) {
   return `${approx ? 'ca. ' : ''}${String(rounded).replace('.', ',')} Std.`;
 }
 
-/** 1-Tap-Schnelldaten (überall identisch) */
+/**
+ * 1-Tap-Schnelldaten (überall identisch): Heute · Morgen · Montag.
+ * Montag statt „+7 Tage“: ein Wochenstart ist ein natürlicher Neuanfang (Fresh-Start-Effekt).
+ * Sonntags ist „Morgen“ schon Montag — dann bietet der dritte Chip „In einer Woche“ an.
+ */
 export function quickDates(today = toISODate()) {
+  const daysToMonday = (8 - parseISO(today).getDay()) % 7 || 7;
+  const third =
+    daysToMonday === 1
+      ? { id: 'nextweek', label: 'In einer Woche', value: addDays(today, 7) }
+      : { id: 'monday', label: 'Montag', value: addDays(today, daysToMonday) };
   return [
     { id: 'today', label: 'Heute', value: today },
     { id: 'tomorrow', label: 'Morgen', value: addDays(today, 1) },
-    { id: 'nextweek', label: 'Nächste Woche', value: addDays(today, 7) }
+    third
   ];
 }
 

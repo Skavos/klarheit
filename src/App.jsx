@@ -4,7 +4,7 @@ import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { formatHeaderDate, formatDate, toISODate, addDays, daysBetween, isActiveFocusToday } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
-import { ConfirmProvider, useConfirm } from './components/ui/ConfirmDialog';
+import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet from './components/ui/Sheet';
 import TodayView from './components/TodayView';
 import InboxView from './components/InboxView';
@@ -45,7 +45,6 @@ export default function App() {
 function AppShell() {
   const store = useLocalStore();
   const { data, syncStatus } = store;
-  const confirm = useConfirm();
   const keyboard = useKeyboard();
 
   const [view, setView] = useState('today');
@@ -63,6 +62,14 @@ function AppShell() {
   const toastTimerRef = useRef(null);
 
   const today = toISODate();
+
+  // Wiedereinstieg: wie lange war die App zu? (einmal beim Start gemessen, danach auf heute gesetzt)
+  const [awayDays] = useState(() =>
+    data.settings.lastSeenDate ? daysBetween(data.settings.lastSeenDate, today) : 0
+  );
+  useEffect(() => {
+    if (data.settings.lastSeenDate !== today) store.updateSettings({ lastSeenDate: today });
+  }, [data.settings.lastSeenDate, today, store.updateSettings]);
 
   const showToast = useCallback((message, { undoAction = null, secondaryAction = null } = {}) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -115,6 +122,24 @@ function AppShell() {
     setCapturePreset(resolved);
     setCaptureOpen(true);
   }, []);
+
+  // App-Verknüpfungen & Android-Teilen: ?capture=1 · ?view=inbox · ?title=…&text=…&url=…
+  const launchHandledRef = useRef(false);
+  useEffect(() => {
+    if (launchHandledRef.current) return;
+    launchHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if ([...params.keys()].length === 0) return;
+    const shared = [params.get('title'), params.get('text'), params.get('url')]
+      .map((v) => (v || '').trim())
+      .filter(Boolean)
+      .filter((v, i, all) => all.findIndex((o) => o.includes(v)) === i)
+      .join(' ');
+    if (params.get('view') === 'inbox') setView('inbox');
+    if (shared) openCapture({ title: shared });
+    else if (params.get('capture')) openCapture(null);
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [openCapture]);
 
   const openContextCapture = () => {
     if (view === 'lists') openCapture(LIST_TAB_PRESET[listsTab] || null);
@@ -218,15 +243,6 @@ function AppShell() {
   const handleDeleteTask = (task) => {
     const deleted = store.deleteTask(task.id);
     if (deleted) showToast('Aufgabe gelöscht', { undoAction: () => store.restoreTask(deleted) });
-  };
-
-  const handleConfirmDeleteTask = async (task) => {
-    const ok = await confirm({
-      title: 'Aufgabe löschen?',
-      message: `„${task.title}“ wird gelöscht. Direkt danach kannst du es noch rückgängig machen.`,
-      confirmLabel: 'Aufgabe löschen'
-    });
-    if (ok) handleDeleteTask(task);
   };
 
   const handleDeferTask = (task, newDueDate) => {
@@ -360,7 +376,17 @@ function AppShell() {
 
   const handleAddTask = (partial) => {
     const created = store.addTask(partial);
-    if (partial.status === 'projects') showToast(`Projekt „${created.title}“ angelegt`);
+    let where = 'In der Inbox';
+    if (created.status === 'projects') where = 'Projekt angelegt';
+    else if (created.status === 'next' && created.startDate > today)
+      where = `Geplant ab ${formatDate(created.startDate, { relative: true, weekday: true })}`;
+    else if (created.isFocus) where = 'Im Fokus für heute';
+    else if (created.status === 'next') where = 'In „Nächste“';
+    else if (created.status === 'waiting') where = 'In „Warten“';
+    else if (created.status === 'someday') where = 'In „Später“';
+    showToast(created.status === 'projects' ? `Projekt „${created.title}“ angelegt` : `${where} gespeichert`, {
+      undoAction: () => store.deleteTask(created.id)
+    });
     return created;
   };
 
@@ -435,7 +461,7 @@ function AppShell() {
               <Settings className="h-4 w-4" strokeWidth={1.7} />
               Einstellungen
             </span>
-            {syncStatus.offline && syncStatus.connected && <span className="text-[11px] text-secondary">Offline</span>}
+            {syncStatus.offline && syncStatus.connected && <span className="text-xs text-secondary">Offline</span>}
           </button>
         </div>
       </aside>
@@ -460,12 +486,16 @@ function AppShell() {
               <button
                 type="button"
                 onClick={() => setReviewOpen(true)}
-                aria-label={reviewDue ? 'Wochencheck – wieder fällig' : 'Wochencheck'}
                 className="relative inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-subtle bg-surface px-3.5 text-xs font-medium text-secondary transition-colors hover:text-primary"
               >
                 <Compass className="h-4 w-4" strokeWidth={1.7} />
-                Check
-                {reviewDue && <span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full bg-focus" />}
+                Wochencheck
+                {reviewDue && (
+                  <>
+                    <span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full bg-focus" />
+                    <span className="sr-only">(wieder dran)</span>
+                  </>
+                )}
               </button>
               <button
                 type="button"
@@ -516,6 +546,12 @@ function AppShell() {
               onDeferTask={handleDeferTask}
               onBulkReschedule={handleBulkReschedule}
               onUpdateTask={store.updateTask}
+              welcomeBack={awayDays >= 3}
+              dayClosed={data.settings.dayClosedAt === today}
+              onCloseDay={() => {
+                store.updateSettings({ dayClosedAt: today });
+                showToast('Schönen Abend.');
+              }}
             />
           )}
 
@@ -526,7 +562,7 @@ function AppShell() {
               onUpdateTask={store.updateTask}
               onToggleDone={handleToggleDone}
               onSelectTask={selectItem}
-              onDeleteTask={handleConfirmDeleteTask}
+              onDeleteTask={handleDeleteTask}
             />
           )}
 
@@ -617,14 +653,17 @@ function AppShell() {
                   type="button"
                   onClick={() => setView(id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${
                     active ? 'font-medium text-primary' : 'text-secondary'
                   }`}
                 >
                   <span className="relative">
                     <Icon className={`h-5 w-5 ${active ? 'text-accent' : ''}`} strokeWidth={active ? 1.9 : 1.6} />
                     {id === 'inbox' && inboxCount > 0 && (
-                      <span className="absolute -right-3.5 -top-1 text-[10px] font-medium tabular-nums text-accent">{inboxCount}</span>
+                      <span className="absolute -right-4 -top-1 text-[11px] font-medium tabular-nums text-secondary">
+                        {inboxCount}
+                        <span className="sr-only"> in der Inbox</span>
+                      </span>
                     )}
                   </span>
                   <span>{label}</span>

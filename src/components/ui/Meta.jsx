@@ -33,7 +33,7 @@ export function MetaItem({ icon: Icon, tone = 'default', children, className = '
 /** Sehr dezenter Modus-Chip */
 export function MetaChip({ children }) {
   return (
-    <span className="inline-flex items-center rounded-md border border-subtle bg-canvas px-1.5 py-px text-[11px] text-secondary">
+    <span className="inline-flex items-center rounded-md border border-subtle bg-canvas px-1.5 py-px text-xs text-secondary">
       {children}
     </span>
   );

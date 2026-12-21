@@ -127,8 +127,8 @@ export default function TaskRow({
       {isChronicDefer && (
         <div className="mx-2 mb-2 ml-11 space-y-2.5 rounded-lg border border-subtle bg-canvas p-3">
           <p className="text-xs leading-relaxed text-secondary">
-            Bereits <span className="font-medium tabular-nums text-warning">{task.deferCount}×</span> verschoben —
-            zu groß oder nicht mehr relevant?
+            Schon <span className="tabular-nums">{task.deferCount}×</span> verschoben. Vielleicht ist der Schritt zu groß –
+            oder gerade nicht wichtig?
           </p>
           {!breakingDown ? (
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">

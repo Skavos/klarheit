@@ -41,15 +41,21 @@ export default function TodayView({
   onSelectTask,
   onDeferTask,
   onBulkReschedule,
-  onUpdateTask
+  onUpdateTask,
+  welcomeBack = false,
+  dayClosed = false,
+  onCloseDay
 }) {
   const [range, setRange] = useState('today');
   const [contextFilter, setContextFilter] = useState('');
   const [showDoneToday, setShowDoneToday] = useState(false);
-  const [bulkOpen, setBulkOpen] = useState(false);
+  // Nach ein paar Tagen Pause: Neu-Verteilen gleich anbieten statt einer Wand aus Überfälligem
+  const [bulkOpen, setBulkOpen] = useState(welcomeBack);
 
   const today = toISODate();
   const tomorrow = addDays(today, 1);
+  const yesterday = addDays(today, -1);
+  const isEvening = new Date().getHours() >= 18;
 
   const showCalendarName = (nextcloud?.calendars || []).length > 1;
   const hiddenCalendars = nextcloud?.hiddenCalendars;
@@ -161,19 +167,99 @@ export default function TodayView({
     return CONTEXT_TAGS.filter((c) => used.has(c.id));
   }, [tasks, today]);
 
+  const tomorrowEvents = useMemo(
+    () => filteredEvents.filter((e) => e.date === tomorrow).sort(sortEvents),
+    [filteredEvents, tomorrow]
+  );
+
+  // Tagesabschluss (abends): was geschafft ist, was morgen kommt — ein ruhiges Ende statt offener Schleifen
+  const showDayClose =
+    isEvening &&
+    !dayClosed &&
+    Boolean(onCloseDay) &&
+    (doneTodayTasks.length > 0 || tomorrowEvents.length > 0 || tomorrowTasks.length > 0);
+
+  const tomorrowLine = useMemo(() => {
+    const parts = [];
+    if (tomorrowEvents.length > 0) {
+      const firstTimed = tomorrowEvents.find((e) => !e.allDay && e.startTime);
+      parts.push(
+        `${tomorrowEvents.length} ${tomorrowEvents.length === 1 ? 'Termin' : 'Termine'}${
+          firstTimed ? ` ab ${firstTimed.startTime}` : ''
+        }`
+      );
+    }
+    if (tomorrowTasks.length > 0) {
+      parts.push(`${tomorrowTasks.length} ${tomorrowTasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}`);
+    }
+    return parts.length > 0 ? `Morgen: ${parts.join(', ')}` : 'Morgen ist noch frei.';
+  }, [tomorrowEvents, tomorrowTasks]);
+
+  const staleTitle = staleFocusTasks.every((t) => t.focusDate === yesterday) ? 'Fokus von gestern' : 'Fokus vom letzten Mal';
+
   const showAllThreeEmptySlots = !contextFilter && allFocusToday.length === 0 && doneFocusTodayCount === 0;
   const showSingleAddFocusSlot = !contextFilter && allFocusToday.length > 0 && allFocusToday.length < 3;
   const doneToggleRedundant = doneTodayTasks.length === doneFocusTodayCount;
 
   return (
     <div className="space-y-8">
+      {showDayClose && (
+        <section className="card space-y-3 p-4" aria-labelledby="day-close-title">
+          <h2 id="day-close-title" className="flex items-center gap-2 text-[13px] font-medium text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-focus" />
+            Tagesabschluss
+          </h2>
+
+          {doneTodayTasks.length > 0 && (
+            <div>
+              <p className="font-serif text-lg leading-snug text-primary">Heute erledigt: {doneTodayTasks.length}</p>
+              <ul className="mt-2 space-y-1.5">
+                {doneTodayTasks.slice(0, 3).map((t) => (
+                  <li key={t.id} className="flex items-start gap-2 text-sm text-secondary">
+                    <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={2.2} aria-hidden="true" />
+                    <span className="min-w-0 break-words">{t.title}</span>
+                  </li>
+                ))}
+                {doneTodayTasks.length > 3 && (
+                  <li className="pl-[22px] text-xs text-secondary">und {doneTodayTasks.length - 3} weitere</li>
+                )}
+              </ul>
+            </div>
+          )}
+
+          <p className="text-sm text-primary">{tomorrowLine}</p>
+          {allFocusToday.length > 0 && (
+            <p className="text-xs leading-relaxed text-secondary">
+              {allFocusToday.length === 1
+                ? '1 Fokus-Aufgabe ist noch offen'
+                : `${allFocusToday.length} Fokus-Aufgaben sind noch offen`}{' '}
+              – morgen früh entscheidest du neu.
+            </p>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {range !== 'tomorrow' && (tomorrowEvents.length > 0 || tomorrowTasks.length > 0) ? (
+              <button type="button" onClick={() => setRange('tomorrow')} className="btn btn-sm btn-ghost -ml-3">
+                Morgen ansehen
+              </button>
+            ) : (
+              <span />
+            )}
+            <button type="button" onClick={onCloseDay} className="btn btn-secondary">
+              <Check className="h-4 w-4 text-accent" strokeWidth={2.2} />
+              Tag abschließen
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Morgen-Fokus-Check-In */}
       {staleFocusTasks.length > 0 && (
         <section className="card space-y-3 p-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[13px] font-medium text-primary">
               <span className="h-1.5 w-1.5 rounded-full bg-focus" />
-              Fokus von gestern
+              {staleTitle}
             </h2>
             <button
               type="button"
@@ -184,7 +270,7 @@ export default function TodayView({
             </button>
           </div>
           <p className="text-xs leading-relaxed text-secondary">
-            Wähle bewusst, was heute wirklich zählt — alles andere geht schuldfrei zurück in „Nächste“.
+            Was davon zählt heute? Der Rest geht zurück in „Nächste“.
           </p>
           <div className="space-y-2">
             {staleFocusTasks.map((t) => (
@@ -219,7 +305,7 @@ export default function TodayView({
           <div className="flex items-center gap-2">
             <h2 className="section-title">Kalender</h2>
             {range !== 'today' && (
-              <span className="rounded-md border border-subtle bg-elevated px-1.5 py-px text-[11px] font-medium text-secondary">
+              <span className="rounded-md border border-subtle bg-elevated px-1.5 py-px text-xs font-medium text-secondary">
                 Vorschau
               </span>
             )}
@@ -415,7 +501,9 @@ export default function TodayView({
           {bulkOpen && overdueTasks.length >= 2 && (
             <div className="card space-y-2.5 p-3.5">
               <p className="text-xs leading-relaxed text-secondary">
-                {overdueTasks.length} überfällige Aufgaben gesammelt auf einen neuen Tag legen — ganz ohne Druck.
+                {welcomeBack
+                  ? `Schön, dass du wieder da bist. ${overdueTasks.length} Aufgaben sind liegen geblieben – leg sie gesammelt auf einen neuen Tag:`
+                  : `${overdueTasks.length} überfällige Aufgaben gesammelt auf einen neuen Tag legen:`}
               </p>
               <ChipRow>
                 {quickDates(today).map((q) => (

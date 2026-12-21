@@ -6,7 +6,7 @@ Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 - **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & direkt einstellbaren Wiederholungen).
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
-- **Wenig auf einmal:** drei Plätze für „Heute wichtig“, höchstens ein Hinweis gleichzeitig, keine roten Zähler, keine Serien. Liegengebliebenes lässt sich mit zwei Tipps verschieben, fast alles mit einem Tipp rückgängig machen.
+- **Wenig auf einmal:** höchstens drei Aufgaben unter „Heute wichtig“, höchstens ein Hinweis gleichzeitig, keine roten Zähler, keine Serien. Liegengebliebenes lässt sich mit zwei Tipps verschieben, fast alles mit einem Tipp rückgängig machen.
 - **Tag abschließen (ab 18 Uhr):** Erledigtes ansehen und festlegen, was morgen zählt. **Woche planen (Hinweis Sonntag bis Mittwoch):** höchstens drei Dinge aussuchen, Tag wählen, auf Wunsch Ort und Ausweichplan. **Aufräumen** der Listen ist davon getrennt und freiwillig.
 - **Schnell erfassen:** Langes Drücken aufs App-Icon → „Erfassen“ oder „Inbox“. Aus anderen Apps über **Teilen → Klarheit** (Text oder Link landet vorausgefüllt im Erfassen-Fenster).
 

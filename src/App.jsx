@@ -480,7 +480,7 @@ function AppShell() {
   const hideBottomChrome = keyboard.open;
 
   const shown = dayParts(dayClosed ? addDays(today, 1) : today);
-  const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-[4px] px-3 text-[0.9375rem]';
+  const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-lg px-3 text-[0.9375rem]';
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-primary sm:flex-row">
@@ -520,10 +520,10 @@ function AppShell() {
       <main className="min-w-0 flex-1 pb-24 sm:pb-12">
         <div className="mx-auto max-w-2xl px-4 pt-4 sm:px-10 sm:pt-8">
           <header className="pb-5">
-            <div className="flex items-stretch gap-[3px]">
+            <div className="flex items-center gap-2">
               {view === 'today' ? (
-                /* Kopfstreifen: der Tag, um den es geht */
-                <h1 key={shown.day} className={`strip flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 px-3.5 py-2.5 ${dayClosed ? 'rack-in' : ''}`}>
+                /* Kein Kasten: hier gibt es nichts anzutippen */
+                <h1 key={shown.day} className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 ${dayClosed ? 'rack-in' : ''}`}>
                   <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.045em]" aria-hidden="true">
                     {shown.day}
                   </span>
@@ -545,7 +545,7 @@ function AppShell() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
-                className={`${view === 'today' ? 'strip' : 'rounded-[4px]'} flex w-[48px] shrink-0 items-center justify-center hover:bg-elevated sm:hidden ${
+                className={`-mr-3 flex h-[48px] w-[48px] shrink-0 rounded-lg items-center justify-center hover:bg-elevated sm:hidden ${
                   syncStatus.syncing ? 'text-accent' : 'text-secondary'
                 }`}
               >
@@ -644,14 +644,14 @@ function AppShell() {
           style={{
             bottom: hideBottomChrome
               ? keyboard.inset + 12
-              : `calc(${view === 'inbox' || anySheetOpen ? '8.5rem' : '4.25rem'} + env(safe-area-inset-bottom))`
+              : `calc(${view === 'inbox' || anySheetOpen ? '9rem' : '4.75rem'} + env(safe-area-inset-bottom))`
           }}
           role="status"
           aria-live="polite"
         >
           <div
             key={toast.key}
-            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-1 rounded-[4px] bg-[var(--text-primary)] py-1 pl-4 pr-1 text-[var(--bg-canvas)]"
+            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-1 rounded-lg bg-[var(--bg-toast)] py-1 pl-4 pr-1 text-[var(--text-toast)]"
           >
             <span className="min-w-0 flex-[1_1_10rem] break-words py-2 text-[0.9375rem] leading-snug">{toast.message}</span>
             <span className="ml-auto flex shrink-0 items-center">
@@ -675,8 +675,8 @@ function AppShell() {
 
       {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Streifen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-surface sm:hidden">
-          <div className="grid h-14 grid-cols-4">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-surface sm:hidden">
+          <div className="grid h-16 grid-cols-4">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = view === id;
               return (
@@ -690,7 +690,6 @@ function AppShell() {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-0.5 text-[0.8125rem] ${active ? 'font-semibold text-accent' : 'text-secondary'}`}
                 >
-                  {active && <span aria-hidden="true" className="absolute inset-x-4 top-0 h-[3px] bg-focus" />}
                   <Icon className="h-5 w-5" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" />
                   <span className="tabular-nums">
                     {label}
@@ -703,9 +702,11 @@ function AppShell() {
               type="button"
               onClick={openContextCapture}
               aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu'}
-              className="flex items-center justify-center bg-focus text-on-accent active:opacity-90"
+              className="flex items-center justify-center active:opacity-80"
             >
-              <Plus className="h-7 w-7" strokeWidth={2} />
+              <span className="flex h-11 w-16 items-center justify-center rounded-lg bg-focus text-on-accent">
+                <Plus className="h-6 w-6" strokeWidth={2.2} />
+              </span>
             </button>
           </div>
         </nav>

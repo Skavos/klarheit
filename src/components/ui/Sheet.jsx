@@ -90,9 +90,9 @@ export default function Sheet({
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
         {...(Tag === 'form' ? formProps : {})}
-        className={`flex w-full flex-col bg-canvas sm:rounded-lg ${
+        className={`flex w-full flex-col border-t border-subtle bg-canvas sm:rounded-lg ${
           SIZES[size]
-        } rounded-t-lg ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
+        } rounded-t-2xl ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >
         {/* Griff als ruhiger Hinweis auf Bottom-Sheet */}
         <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">

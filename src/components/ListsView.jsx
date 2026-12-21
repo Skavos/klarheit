@@ -203,7 +203,7 @@ export default function ListsView({
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Listen" className="flex flex-wrap gap-[3px] rounded-[4px] bg-elevated p-[3px]">
+      <div role="tablist" aria-label="Listen" className="track flex flex-wrap gap-1">
         {LIST_TABS.map((t) => (
           <button
             key={t.id}
@@ -211,8 +211,8 @@ export default function ListsView({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => handleSelectTab(t.id)}
-            className={`min-h-[48px] grow basis-[22%] rounded-[2px] px-1 text-[0.9375rem] ${
-              tab === t.id ? 'bg-surface font-semibold text-primary' : 'text-secondary hover:text-primary'
+            className={`min-h-[44px] grow basis-[22%] rounded-[5px] px-1 text-[0.9375rem] ${
+              tab === t.id ? 'thumb' : 'text-secondary hover:text-primary'
             }`}
           >
             {t.label}

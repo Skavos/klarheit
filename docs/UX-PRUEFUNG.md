@@ -33,7 +33,7 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 | Änderung | Grund |
 |---|---|
 | **„Tag abschließen“** ab 18 Uhr: Erledigtes, dann „Was zählt morgen?“ (offenes Wichtiges ist vorausgewählt). Danach zeigt „Heute“ den nächsten Tag. | Ein konkreter Plan für Unerledigtes nimmt störende Gedanken daran ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/)). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). |
-| **Drei sichtbare Plätze** für „Heute wichtig“, eine vierte geht nach Rückfrage. | Die Grenze ist zu sehen, statt erst als Meldung zu kommen. Drei ist eine Faustregel, keine gemessene Zahl. |
+| **Höchstens drei** für „Heute wichtig“, eine vierte geht nach Rückfrage. | Die Grenze ist zu sehen, statt erst als Meldung zu kommen. Drei ist eine Faustregel, keine gemessene Zahl. |
 | **„Woche planen“ statt Wochencheck:** Überblick, höchstens drei Vorhaben, dann Tag, auf Wunsch Ort und Ausweichplan. Hinweis nur Sonntag bis Mittwoch, einmal wegtippen gilt für die Woche. „Aufräumen“ ist getrennt und freiwillig. | Kurzes Planen zu Wochenbeginn mit Zielen, Schritten und Ausweichplänen verringerte in einem Feldexperiment Unerledigtes und Grübeln ([Uhlig u. a. 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10952538/), 208 Beschäftigte; nur die Zusammenfassung gelesen). Für das Durchsehen aller Listen wurde kein solcher Beleg gefunden. |
 | **Ausweichplan** („Falls etwas dazwischenkommt“) erscheint, wenn eine Aufgabe liegen geblieben ist. | Dort wird er gebraucht; vorher wäre er nur Text. |
 | **„Wann und wo?“** als freiwilliges Feld, nur bei wichtigen Aufgaben. | Wenn-dann-Pläne wirken ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig aber meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). |
@@ -56,8 +56,10 @@ Vorbild sind die **Papierstreifen der Fluglotsen**: ein Streifen pro Vorgang mit
 
 - Links Kasten oder Uhrzeit, Mitte Text, rechts Aktion. Überall gleich.
 - Farbkante nur für „heute wichtig“ und den laufenden Termin.
-- Liegengebliebenes ist ein Stück herausgezogen statt rot. Das ist eine eigene Entscheidung, keine Regel aus der Flugsicherung.
-- Freier Platz ist eine Rille in der Leiste.
+- Liegengebliebenes trägt „Verschieben“ statt eines Sterns, ohne Rot.
+- Zusammengehöriges ist eine Fläche mit feinen Linien. Kästen gibt es nur um Antippbares, das Datum steht frei.
+- Tiefe ist in Hell und Dunkel gleich gedacht: was gewählt ist, liegt oben. Ein Test prüft das.
+- Nach dem ersten Blick auf dem echten Handy verworfen: leere Balken als „freie Plätze“ (wirkten wie nicht geladen), herausgezogene Zeilen (wirkten verrutscht) und Lücken zwischen den Streifen (wirkten im Dunkeln zerbrochen).
 - Schrift Commissioner, lokal eingebunden (kein Abruf bei Google). Humanistische Schriften sind auf einen Blick etwas besser lesbar ([Studie, kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)).
 - Dunkel in den Schiefertönen des Launchers Calm, damit es beim Wischen nicht aufblitzt.
 - Die Begriffe des Vorbilds kommen in der App nicht vor.

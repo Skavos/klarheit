@@ -8,9 +8,10 @@
  * Motiv: die Streifenleiste der Fluglotsen. Jede Aufgabe und jeder Termin ist ein Papierstreifen mit
  * festen Feldern (links Kasten oder Uhrzeit, Mitte Text, rechts Aktion) auf einer Metallleiste.
  *   - Farbige Halterkante links = heute wichtig oder läuft gerade. Sonst keine Farbe.
- *   - Leerer Platz = eingelassene Rille. Drei Plätze, mehr nicht.
- *   - Liegengebliebenes ist ein Stück herausgezogen statt rot (.strip-out).
- * Eine Schrift (Commissioner), kaum Rundungen, keine Schatten, keine Verläufe.
+ *   - Zusammengehöriges ist EINE Fläche mit feinen Linien, keine Reihe einzelner Kacheln.
+ *   - Tiefe in beiden Modi gleich: Hintergrund < Fläche < gewählt/gedrückt. Im Dunkeln heißt höher = heller.
+ *   - Kästen nur um das, was man antippen oder abhaken kann.
+ * Eine Schrift (Commissioner), keine Schatten, keine Verläufe.
  * Dunkel nimmt die Schiefertöne des Launchers „Calm“ auf: kein Helligkeitssprung beim Wischen.
  *
  * Kontraste (geprüft gegen canvas / surface / elevated, siehe tests/contrast.test.js):
@@ -23,7 +24,11 @@
   color-scheme: light;
   --bg-canvas: #D5DEE2; /* Leiste */
   --bg-surface: #FFFFFF; /* Streifen */
-  --bg-surface-elevated: #C3CED3; /* Rille, gedrückt */
+  --bg-surface-elevated: #C3CED3; /* gedrückt, gesperrt */
+  --bg-track: #C3CED3;
+  --bg-thumb: #FFFFFF;
+  --bg-toast: #0D1E26;
+  --text-toast: #FFFFFF;
   --border-subtle: rgba(13, 30, 38, 0.2);
   --border-strong: #56666E;
   --border-strong-rgb: 86 102 110;
@@ -47,9 +52,13 @@
 .dark {
   color-scheme: dark;
   --bg-canvas: #0E1012;
-  --bg-surface: #1C2024;
-  --bg-surface-elevated: #2A3036;
-  --border-subtle: rgba(232, 234, 237, 0.16);
+  --bg-surface: #1E2328;
+  --bg-surface-elevated: #2C333A;
+  --bg-track: #1E2328;
+  --bg-thumb: #3B444C;
+  --bg-toast: #3B444C; /* angehoben statt grellweiß */
+  --text-toast: #F2F4F6;
+  --border-subtle: rgba(232, 234, 237, 0.12);
   --border-strong: #858E97;
   --border-strong-rgb: 133 142 151;
   --text-primary: #E8EAED;
@@ -90,37 +99,51 @@
 }
 
 @layer components {
-  /* Leiste mit Streifen: der Spalt dazwischen ist die Leiste selbst */
+  /* Leiste: zusammenhängende Fläche, Streifen nur durch eine feine Linie getrennt */
   .rack {
-    @apply flex flex-col gap-[3px];
+    @apply flex flex-col gap-px;
   }
   .strip {
-    @apply relative rounded-sm bg-surface;
+    @apply relative overflow-hidden rounded-lg bg-surface;
     /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
     hyphens: auto;
     hyphenate-limit-chars: 12 5 4;
   }
+  .rack > .strip {
+    border-radius: 0;
+  }
+  .rack > .strip:first-child,
+  .rack > p + .strip {
+    @apply rounded-t-lg;
+  }
+  .rack > .strip:last-child {
+    @apply rounded-b-lg;
+  }
+  .strip:focus-visible,
+  .strip :focus-visible {
+    outline-offset: -3px;
+  }
   /* Farbige Halterkante */
   .strip-held::before {
     content: '';
-    @apply absolute inset-y-0 left-0 z-10 w-[6px] rounded-l-sm bg-focus;
+    @apply absolute inset-y-0 left-0 z-10 w-1 bg-focus;
   }
-  /* Liegengeblieben: ein Stück herausgezogen */
-  .strip-out {
-    @apply ml-4 -mr-2;
-  }
-  /* Feldtrennung im Streifen */
+  /* Feldtrennung, nur zwischen Uhrzeit und Text und zwischen zwei Aktionen */
   .strip-cell {
     @apply border-l border-subtle;
   }
-  /* Leerer Platz in der Leiste */
-  .slot {
-    @apply rounded-sm bg-elevated;
-    box-shadow: inset 0 2px 0 var(--border-subtle);
+  /* Umschalter: vertiefte Schiene, gewähltes Feld liegt obenauf (in Hell und Dunkel) */
+  .track {
+    @apply rounded-lg p-1;
+    background: var(--bg-track);
+  }
+  .thumb {
+    @apply rounded-[5px] font-semibold text-primary;
+    background: var(--bg-thumb);
   }
   /* Fläche für einen Hinweis oder eine Auswahl */
   .panel {
-    @apply rounded-sm bg-surface p-4;
+    @apply rounded-lg bg-surface p-4;
   }
 
   /* Typografie */
@@ -139,15 +162,19 @@
 
   /* Eingaben — Rahmen ≥ 3:1 */
   .input {
-    @apply w-full min-h-[48px] rounded-[4px] border border-strong bg-surface px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus;
+    @apply w-full min-h-[48px] rounded-lg border border-strong bg-surface px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus;
   }
 
   /* Buttons */
   .btn {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[4px] px-4 text-[0.9375rem] font-semibold leading-tight transition-[opacity,background-color,color] disabled:cursor-default disabled:opacity-40;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-4 text-[0.9375rem] font-semibold leading-tight transition-[opacity,background-color,color] disabled:cursor-default;
   }
   .btn-primary {
     @apply bg-focus text-on-accent hover:opacity-90;
+  }
+  /* Gesperrt: neutral und lesbar statt blasser Akzentfarbe */
+  .btn:disabled {
+    @apply border-transparent bg-elevated text-muted hover:opacity-100;
   }
   .btn-secondary {
     @apply border border-strong text-primary hover:bg-elevated;
@@ -165,12 +192,12 @@
     @apply tap min-h-[40px] px-3 text-sm;
   }
   .icon-btn {
-    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[4px] text-secondary transition-colors hover:bg-elevated hover:text-primary;
+    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-elevated hover:text-primary;
   }
 
   /* Auswahl (Liste, Tag, Filter) */
   .chip {
-    @apply tap inline-flex min-h-[40px] items-center gap-1.5 rounded-[4px] border border-strong px-3 text-sm text-primary transition-colors hover:bg-elevated;
+    @apply tap inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-strong px-3 text-sm text-primary transition-colors hover:bg-elevated;
   }
   .chip-active {
     @apply border-focus bg-focus font-semibold text-on-accent hover:bg-focus;

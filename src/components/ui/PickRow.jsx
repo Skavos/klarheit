@@ -16,7 +16,7 @@ export default function PickRow({ task, picked, disabled = false, projectName = 
         <span className="block break-words text-base leading-snug text-primary">{task.title}</span>
         <TaskMeta task={task} projectName={projectName} showContexts={showContexts} />
       </span>
-      <span className={`strip-cell flex w-[48px] shrink-0 items-center justify-center ${picked ? 'text-accent' : 'text-muted'}`}>
+      <span className={`flex w-[48px] shrink-0 items-center justify-center ${picked ? 'text-accent' : 'text-muted'}`}>
         <Star className="h-5 w-5" strokeWidth={1.8} fill={picked ? 'currentColor' : 'none'} aria-hidden="true" />
       </span>
     </button>

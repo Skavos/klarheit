@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, X, ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, Plus, X, ChevronDown, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import { EventList } from './ui/Calendar';
 import Chip, { ChipRow } from './ui/Chip';
@@ -37,7 +37,7 @@ function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
         <ChevronRight className="h-5 w-5 shrink-0 text-accent" strokeWidth={2} />
       </button>
       {onDismiss && (
-        <button type="button" onClick={onDismiss} aria-label={dismissLabel} className="strip-cell flex w-[48px] items-center justify-center text-secondary hover:bg-elevated">
+        <button type="button" onClick={onDismiss} aria-label={dismissLabel} className="flex w-[48px] items-center justify-center text-secondary hover:bg-elevated">
           <X className="h-[18px] w-[18px]" strokeWidth={2} />
         </button>
       )}
@@ -273,14 +273,14 @@ export default function TodayView({
                     {t.planB && <span className="block text-sm text-secondary">Dein Ausweichplan: {t.planB}</span>}
                   </span>
                 </span>
-                <button type="button" onClick={() => onConfirmStaleFocus(t)} className="strip-cell ml-auto min-h-[48px] px-3.5 text-sm font-semibold text-accent hover:bg-elevated">
+                <button type="button" onClick={() => onConfirmStaleFocus(t)} className="ml-auto min-h-[48px] px-3.5 text-sm font-semibold text-accent hover:bg-elevated">
                   Heute
                 </button>
                 <button
                   type="button"
                   onClick={() => onReleaseStaleFocus(t)}
                   aria-label={`„${t.title}“ zurück zu „Zu tun“`}
-                  className="strip-cell flex w-[48px] items-center justify-center text-secondary hover:bg-elevated"
+                  className="flex w-[48px] items-center justify-center text-secondary hover:bg-elevated"
                 >
                   <X className="h-[18px] w-[18px]" strokeWidth={2} />
                 </button>
@@ -294,30 +294,31 @@ export default function TodayView({
 
       <section className="space-y-1.5">
         <SectionHead title="Heute wichtig">
-          {heavyDay && important.length + importantDone < MAX_IMPORTANT && (
-            <span className="text-sm text-secondary">Viele Termine, lieber wenig vornehmen</span>
+          {freeSlots > 0 && (
+            <span className="text-sm tabular-nums text-secondary">
+              {heavyDay ? 'Viele Termine, lieber wenig' : freeSlots === MAX_IMPORTANT ? 'höchstens drei' : `noch Platz für ${freeSlots === 1 ? 'eine' : 'zwei'}`}
+            </span>
           )}
         </SectionHead>
         <div className="rack">
           {important.map((task) => (
             <TaskRow key={task.id} {...rowProps(task)} />
           ))}
-          {/* Freie Plätze: der erste ist beschriftet, die übrigen zeigen nur, wie viel noch hineinpasst */}
           {freeSlots > 0 && (
-            <button type="button" onClick={onOpenFocusPicker} className="slot flex min-h-[48px] w-full items-center px-3.5 text-left text-[0.9375rem] font-medium text-secondary hover:text-primary">
-              {important.length + importantDone === 0 ? 'Was zählt heute? Aussuchen' : 'Noch etwas aussuchen'}
+            <button type="button" onClick={onOpenFocusPicker} className="strip flex min-h-[52px] w-full items-center text-left text-base font-medium text-accent hover:bg-elevated">
+              <span className="flex w-[48px] shrink-0 items-center justify-center">
+                <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+              </span>
+              Aussuchen
             </button>
           )}
-          {Array.from({ length: Math.max(0, freeSlots - 1) }, (_, i) => (
-            <div key={i} className="slot h-4" aria-hidden="true" />
-          ))}
-          {important.length === 0 && importantDone > 0 && (
-            <p className="flex items-center gap-2 pt-1 text-[0.9375rem] text-primary">
-              <Check className="h-4 w-4 text-accent" strokeWidth={2.4} />
-              {importantDone === 1 ? 'Das Wichtige für heute ist erledigt.' : `Alle ${importantDone} wichtigen Aufgaben sind erledigt.`}
-            </p>
-          )}
         </div>
+        {important.length === 0 && importantDone > 0 && (
+          <p className="flex items-center gap-2 pt-1 text-[0.9375rem] text-primary">
+            <Check className="h-4 w-4 text-accent" strokeWidth={2.4} />
+            {importantDone === 1 ? 'Das Wichtige für heute ist erledigt.' : `Alle ${importantDone} wichtigen Aufgaben sind erledigt.`}
+          </p>
+        )}
       </section>
 
       {due.length > 0 && (
@@ -346,7 +347,7 @@ export default function TodayView({
                 >
                   <span className="min-w-0 break-words">
                     <span className="block text-base leading-snug text-primary">{task.title}</span>
-                    <span className="block text-sm text-secondary">Projekt, Ziel {formatDate(task.dueDate, { relative: true, weekday: true })}</span>
+                    <span className="block text-sm text-secondary">Projekt, Ziel {task.dueDate === today ? 'heute' : formatDate(task.dueDate, { weekday: true })}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                 </button>

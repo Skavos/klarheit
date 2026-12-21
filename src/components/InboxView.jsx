@@ -166,7 +166,7 @@ export default function InboxView({ tasks, inputRef, onAddTask, onMove, onMakeIm
       {!hideCapture && (
         <div
           className="fixed inset-x-0 z-20 bg-canvas px-4 pb-3 pt-2 sm:static sm:px-0"
-          style={{ bottom: captureFocused ? keyboard.inset : 'calc(3.5rem + env(safe-area-inset-bottom))' }}
+          style={{ bottom: captureFocused ? keyboard.inset : 'calc(4rem + env(safe-area-inset-bottom))' }}
         >
           <form onSubmit={submit} className="flex items-center gap-2">
             <input

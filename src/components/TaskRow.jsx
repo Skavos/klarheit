@@ -10,7 +10,7 @@ import { toISODate, isActiveFocusToday } from '../utils/dates';
 /**
  * Ein Streifen: links Kasten, Mitte Text, rechts Stern — überall gleich (Heute, Listen, Projekt, Erledigt).
  * Stretched-Button-Muster: die Mitte öffnet den Editor, Links und Aktionen liegen darüber.
- * `reschedule`: Liegengebliebenes ist ein Stück herausgezogen und trägt „Verschieben“ (nur auf „Heute“).
+ * `reschedule`: Liegengebliebenes trägt statt des Sterns „Verschieben“ (nur auf „Heute“).
  */
 export default function TaskRow({
   task,
@@ -47,7 +47,7 @@ export default function TaskRow({
   };
 
   return (
-    <div className={`strip ${isImportant ? 'strip-held' : ''} ${canMove ? 'strip-out' : ''}`}>
+    <div className={`strip ${isImportant ? 'strip-held' : ''}`}>
       <div className="relative flex flex-wrap items-stretch">
         <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} label={isDone ? undefined : `„${task.title}“ abhaken`} />
 
@@ -74,7 +74,7 @@ export default function TaskRow({
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-label={`„${task.title}“ verschieben`}
-            className="strip-cell relative z-10 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated"
+            className="relative z-10 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated"
           >
             Verschieben
           </button>
@@ -86,7 +86,7 @@ export default function TaskRow({
             onClick={() => onToggleFocus(task)}
             aria-label={isImportant ? 'Heute doch nicht wichtig' : 'Heute wichtig'}
             aria-pressed={isImportant}
-            className={`strip-cell relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-center hover:bg-elevated ${
+            className={`relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-center hover:bg-elevated ${
               isImportant ? 'text-accent' : 'text-muted'
             }`}
           >

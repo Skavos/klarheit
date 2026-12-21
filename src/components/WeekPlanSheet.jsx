@@ -189,7 +189,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
           {picked.map((t) => {
             const plan = plans[t.id] || {};
             return (
-              <section key={t.id} className="strip strip-held space-y-3 py-3 pl-5 pr-3.5">
+              <section key={t.id} className="strip space-y-3 p-3.5">
                 <h3 className="break-words text-base font-semibold leading-snug text-primary">{t.title}</h3>
                 <div role="group" aria-label={`Tag für „${t.title}“`} className="flex flex-wrap gap-[3px]">
                   {weekDates.map((d) => {
@@ -202,8 +202,8 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
                         aria-pressed={active}
                         aria-label={`${weekday}, ${day}.`}
                         onClick={() => setPlan(t.id, { date: d })}
-                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-[2px] text-sm leading-tight tabular-nums ${
-                          active ? 'bg-focus font-semibold text-on-accent' : 'bg-canvas text-primary hover:bg-elevated'
+                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-md text-sm leading-tight tabular-nums ${
+                          active ? 'bg-focus font-semibold text-on-accent' : 'bg-elevated text-primary'
                         }`}
                       >
                         <span>{weekday.slice(0, 2)}</span>
@@ -221,15 +221,18 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
                   enterKeyHint="next"
                   className="input"
                 />
-                <input
-                  type="text"
-                  value={plan.planB || ''}
-                  onChange={(e) => setPlan(t.id, { planB: e.target.value })}
-                  placeholder="Falls etwas dazwischenkommt …"
-                  aria-label={`Falls etwas dazwischenkommt: ${t.title}`}
-                  enterKeyHint="done"
-                  className="input"
-                />
+                {/* Erst wenn der eigentliche Plan steht; sonst sind es zu viele Felder auf einmal */}
+                {((plan.whenWhere || '').trim() || plan.planB) && (
+                  <input
+                    type="text"
+                    value={plan.planB || ''}
+                    onChange={(e) => setPlan(t.id, { planB: e.target.value })}
+                    placeholder="Falls etwas dazwischenkommt …"
+                    aria-label={`Falls etwas dazwischenkommt: ${t.title}`}
+                    enterKeyHint="done"
+                    className="input"
+                  />
+                )}
               </section>
             );
           })}

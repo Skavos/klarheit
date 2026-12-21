@@ -54,6 +54,16 @@ for (const [name, t] of Object.entries(themes)) {
     }
   });
 
+  test(`Umschalter ${name}: Text lesbar, gewähltes Feld heller als die Schiene`, () => {
+    const track = parse(t['bg-track']);
+    const thumb = parse(t['bg-thumb']);
+    assert.ok(ratio(parse(t['text-secondary']), track) >= 7);
+    assert.ok(ratio(parse(t['text-primary']), thumb) >= 7);
+    assert.ok(ratio(parse(t['text-toast']), parse(t['bg-toast'])) >= 7);
+    assert.ok(luminance(thumb) > luminance(track));
+    assert.ok(luminance(backgrounds.surface) > luminance(backgrounds.canvas));
+  });
+
   test(`Kontrast ${name}: übrige Textfarben ≥ 4,5:1 (AA)`, () => {
     for (const fg of ['text-muted', 'accent-text', 'warning', 'danger']) {
       for (const [bgName, bg] of Object.entries(backgrounds)) {

@@ -7,8 +7,8 @@ const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * Runder Abhak-Kreis (44 px Trefferfläche, Rahmen ≥ 3:1).
- * Beim Abhaken füllt sich der Kreis sofort sichtbar mit Haken; erst danach verschwindet die Zeile —
+ * Abhak-Kasten (48 px Trefferfläche, Rahmen ≥ 3:1).
+ * Beim Abhaken füllt sich der Kasten sofort sichtbar mit Haken; erst danach verschwindet die Zeile —
  * man sieht, dass es geklappt hat. Bei „Bewegung reduzieren“ ohne Verzögerung.
  */
 export default function TaskCheck({ done = false, onToggle, label, className = '' }) {
@@ -35,14 +35,14 @@ export default function TaskCheck({ done = false, onToggle, label, className = '
       onClick={handleClick}
       aria-label={label || (done ? 'Als offen markieren' : 'Abhaken')}
       aria-pressed={shownDone}
-      className={`group relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${className}`}
+      className={`group relative z-10 flex min-h-[48px] w-[48px] shrink-0 items-center justify-center self-stretch ${className}`}
     >
       <span
-        className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 transition-colors ${
+        className={`flex h-[22px] w-[22px] items-center justify-center rounded-[3px] border-2 transition-colors ${
           shownDone ? 'border-focus bg-focus text-on-accent' : 'border-strong group-hover:border-primary'
         } ${settling ? 'check-pop' : ''}`}
       >
-        {shownDone && <Check className="h-3 w-3" strokeWidth={3} />}
+        {shownDone && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
     </button>
   );

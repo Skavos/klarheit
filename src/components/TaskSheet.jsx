@@ -6,12 +6,12 @@ import AutoTextarea from './ui/AutoTextarea';
 import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
 import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate } from '../utils/dates';
+import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus } from '../utils/dates';
 
 export const LIST_OPTIONS = [
   { value: 'inbox', label: 'Inbox' },
-  { value: 'next', label: 'Nächste' },
-  { value: 'projects', label: 'Projekte' },
+  { value: 'next', label: 'Zu tun' },
+  { value: 'projects', label: 'Projekt' },
   { value: 'waiting', label: 'Warten' },
   { value: 'someday', label: 'Später' }
 ];
@@ -21,6 +21,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
+  const [whenWhere, setWhenWhere] = useState('');
 
   const [loadedId, setLoadedId] = useState(null);
   const [showMore, setShowMore] = useState(false);
@@ -31,6 +32,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     setTitle(task.title || '');
     setDetails(task.details || '');
     setWaitingFor(task.waitingFor || '');
+    setWhenWhere(task.whenWhere || '');
     setShowMore(false);
   }
 
@@ -49,6 +51,8 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const isCustomRrule = Boolean(currentRrule && !presetValues.has(currentRrule));
 
   const today = toISODate();
+  const isImportant = isActiveFocusToday(task, today);
+  const askWhen = !isDone && (isImportant || isUpcomingFocus(task, today) || Boolean(task.whenWhere));
   const projectTitle = projects.find((p) => p.id === task.projectId)?.title;
   const moreSummary = [
     ...(task.contexts || []).map((c) => CONTEXT_TAGS.find((t) => t.id === c)?.label || c),
@@ -75,20 +79,18 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     <Sheet
       open
       onClose={onClose}
-      title="Aufgabe bearbeiten"
+      title="Aufgabe"
       showClose={false}
       headerAside={
         !isDone && (
           <button
             type="button"
             onClick={() => onToggleFocus(task)}
-            aria-pressed={Boolean(task.isFocus)}
-            className={`btn btn-sm mr-2 border ${
-              task.isFocus ? 'chip-active border-focus' : 'border-strong bg-canvas text-secondary hover:text-primary'
-            }`}
+            aria-pressed={isImportant}
+            className={`chip mr-2 ${isImportant ? 'chip-active' : ''}`}
           >
-            <Star className="h-3.5 w-3.5" strokeWidth={1.8} fill={task.isFocus ? 'currentColor' : 'none'} />
-            {task.isFocus ? 'Im Fokus' : 'Fokus'}
+            <Star className="h-3.5 w-3.5" strokeWidth={1.8} fill={isImportant ? 'currentColor' : 'none'} />
+            Heute wichtig
           </button>
         )
       }
@@ -96,7 +98,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         <div className="flex items-center justify-between gap-6">
           <button type="button" onClick={handleDelete} className="btn btn-danger">
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-            Aufgabe löschen
+            Löschen
           </button>
           <button type="button" onClick={onClose} className="btn btn-primary min-w-[96px]">
             Fertig
@@ -116,10 +118,30 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
             }}
             onBlur={() => !title.trim() && setTitle(task.title)}
             onEnter={(e) => e.currentTarget.blur()}
-            className="input text-base font-medium"
+            className="input font-semibold"
           />
         )}
       </Field>
+
+      {/* Wenn-dann-Plan: nur für das Wichtige. Bei vielen Aufgaben zugleich hilft er nicht mehr (Dalton & Spiller 2012) */}
+      {askWhen && (
+        <Field label="Wann und wo?">
+          {(id) => (
+            <input
+              id={id}
+              type="text"
+              value={whenWhere}
+              onChange={(e) => {
+                setWhenWhere(e.target.value);
+                save({ whenWhere: e.target.value });
+              }}
+              placeholder="z. B. nach dem Frühstück am Schreibtisch"
+              enterKeyHint="done"
+              className="input"
+            />
+          )}
+        </Field>
+      )}
 
       <Field label="Notizen">
         {(id) => (
@@ -131,8 +153,8 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
               setDetails(v);
               save({ details: v });
             }}
-            placeholder="Notizen oder Teilschritte …"
-            className="input text-sm leading-relaxed"
+            placeholder="Links, Details, Teilschritte"
+            className="input leading-relaxed"
           />
         )}
       </Field>
@@ -163,7 +185,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
                 setWaitingFor(e.target.value);
                 save({ waitingFor: e.target.value });
               }}
-              placeholder="Person oder Abhängigkeit"
+              placeholder="Name oder Sache"
               enterKeyHint="done"
               className="input"
             />
@@ -180,8 +202,8 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
           className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
         >
           <span className="min-w-0">
-            <span className="block text-[13px] font-medium text-secondary">Weitere Details</span>
-            {!showMore && moreSummary && <span className="block truncate text-xs text-muted">{moreSummary}</span>}
+            <span className="block text-[0.9375rem] font-medium text-primary">Weitere Details</span>
+            {!showMore && moreSummary && <span className="block truncate text-sm text-secondary">{moreSummary}</span>}
           </span>
           <ChevronDown
             className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showMore ? 'rotate-180' : ''}`}
@@ -192,7 +214,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         {showMore && (
           <div className="space-y-5 pb-1 pt-3">
             <div>
-              <span className="field-label">Modus</span>
+              <span className="field-label">Passt zu</span>
               <ChipRow>
                 {CONTEXT_TAGS.map((ctx) => (
                   <Chip key={ctx.id} active={(task.contexts || []).includes(ctx.id)} onClick={() => toggleContext(ctx.id)}>
@@ -223,7 +245,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
             )}
 
             <DateField
-              label="Startdatum (taucht erst dann auf)"
+              label="Erst zeigen ab"
               value={task.startDate || ''}
               onChange={(v) => save({ startDate: v })}
             />

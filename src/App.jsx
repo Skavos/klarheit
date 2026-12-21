@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Inbox, ListTodo, CalendarDays, Plus, WifiOff, RefreshCw, Compass, RotateCcw, Settings } from 'lucide-react';
+import { Inbox, ListTodo, CalendarDays, Plus, RefreshCw, Settings } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
-import { formatHeaderDate, formatDate, toISODate, addDays, daysBetween, isActiveFocusToday } from './utils/dates';
+import { useBackButton } from './hooks/useBackButton';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isUpcomingFocus } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
-import Sheet from './components/ui/Sheet';
-import TodayView from './components/TodayView';
+import Sheet, { closeTopSheet } from './components/ui/Sheet';
+import TodayView, { MAX_IMPORTANT } from './components/TodayView';
 import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
 import TaskSheet from './components/TaskSheet';
@@ -14,6 +15,8 @@ import ProjectSheet from './components/ProjectSheet';
 import CaptureSheet from './components/CaptureSheet';
 import EventSheet from './components/EventSheet';
 import FocusPickerSheet from './components/FocusPickerSheet';
+import UpcomingSheet from './components/UpcomingSheet';
+import DayCloseSheet from './components/DayCloseSheet';
 import WeeklyReviewSheet from './components/WeeklyReviewSheet';
 import SettingsSheet from './components/SettingsSheet';
 
@@ -29,7 +32,6 @@ const PAGE_TITLE = { today: 'Heute', inbox: 'Inbox', lists: 'Listen' };
 const LIST_TAB_PRESET = {
   next: { status: 'next' },
   projects: { status: 'projects' },
-  planned: { status: 'next', startDate: 'tomorrow' },
   waiting: { status: 'waiting' },
   someday: { status: 'someday' }
 };
@@ -56,6 +58,10 @@ function AppShell() {
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [dayCloseOpen, setDayCloseOpen] = useState(false);
+  const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
+  const inboxInputRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
   const [toast, setToast] = useState(null);
@@ -71,9 +77,9 @@ function AppShell() {
     if (data.settings.lastSeenDate !== today) store.updateSettings({ lastSeenDate: today });
   }, [data.settings.lastSeenDate, today, store.updateSettings]);
 
-  const showToast = useCallback((message, { undoAction = null, secondaryAction = null } = {}) => {
+  const showToast = useCallback((message, { undoAction = null, undoLabel = 'Rückgängig', secondaryAction = null } = {}) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ message, undoAction, secondaryAction, key: Date.now() });
+    setToast({ message, undoAction, undoLabel, secondaryAction, key: Date.now() });
     toastTimerRef.current = setTimeout(() => setToast(null), 5500);
   }, []);
 
@@ -112,14 +118,20 @@ function AppShell() {
       captureOpen ||
       focusPickerOpen ||
       reviewOpen ||
+      upcomingOpen ||
+      dayCloseOpen ||
       settingsOpen ||
       focusNudgeTask
   );
 
+  useBackButton(anySheetOpen || view !== 'today', () => {
+    if (!closeTopSheet()) setView('today');
+  });
+
+  const dayClosed = data.settings.dayClosedAt === today && !peekToday;
+
   const openCapture = useCallback((preset = null) => {
-    const resolved = preset ? { ...preset } : null;
-    if (resolved?.startDate === 'tomorrow') resolved.startDate = addDays(toISODate(), 1);
-    setCapturePreset(resolved);
+    setCapturePreset(preset ? { ...preset } : null);
     setCaptureOpen(true);
   }, []);
 
@@ -142,7 +154,9 @@ function AppShell() {
   }, [openCapture]);
 
   const openContextCapture = () => {
-    if (view === 'lists') openCapture(LIST_TAB_PRESET[listsTab] || null);
+    // In der Inbox steht das Eingabefeld schon da: dort nur hineinspringen
+    if (view === 'inbox' && inboxInputRef.current) inboxInputRef.current.focus();
+    else if (view === 'lists') openCapture(LIST_TAB_PRESET[listsTab] || null);
     else openCapture(null);
   };
 
@@ -193,7 +207,7 @@ function AppShell() {
         });
         if (wasFocusTask) store.recordFocusDoneToday(task.id, true);
         if (res) {
-          showToast(`Erledigt. Nächster Termin: ${formatDate(nextRec.nextDate, { relative: true, weekday: true })}`, {
+          showToast(`Erledigt. Wieder dran: ${formatDate(nextRec.nextDate, { relative: true, weekday: true })}`, {
             undoAction: () => {
               if (wasFocusTask) store.recordFocusDoneToday(task.id, false);
               store.restoreTask(res.previous);
@@ -216,24 +230,27 @@ function AppShell() {
     const isProject = task.status === 'projects';
     const parentProject = !isProject && task.projectId ? openProjects.find((p) => p.id === task.projectId) : null;
 
-    let toastText = isProject ? 'Projekt abgeschlossen' : 'Aufgabe erledigt';
+    let needsNext = false;
+    let toastText = isProject ? 'Projekt abgeschlossen' : 'Erledigt';
     if (parentProject) {
       const remaining = data.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t));
       if (!findProjectSteps(parentProject, remaining, today).hasAnyStep) {
-        toastText = `Letzter Schritt für „${parentProject.title}“ erledigt`;
+        toastText = `Erledigt. „${parentProject.title}“ hat jetzt keinen nächsten Schritt.`;
+        needsNext = true;
       }
     }
 
     showToast(toastText, {
       undoAction: () => store.restoreTask(res.previous),
-      secondaryAction: !isProject
+      // Anschluss nur anbieten, wenn das Projekt sonst stehen bleibt
+      secondaryAction: needsNext
         ? {
-            label: '+ Nächster Schritt',
+            label: 'Schritt anlegen',
             onClick: () =>
               openCapture({
-                heading: parentProject ? `Nächster Schritt: ${parentProject.title}` : 'Anschluss-Schritt erfassen',
+                heading: `Nächster Schritt: ${parentProject.title}`,
                 status: 'next',
-                projectId: parentProject?.id || ''
+                projectId: parentProject.id
               })
           }
         : null
@@ -248,7 +265,7 @@ function AppShell() {
   const handleDeferTask = (task, newDueDate) => {
     const res = store.updateTask(task.id, { dueDate: newDueDate, deferCount: (task.deferCount || 0) + 1 });
     if (res) {
-      showToast(`Neu geplant: ${formatDate(newDueDate, { relative: true, weekday: true })}`, {
+      showToast(`Verschoben: ${formatDate(newDueDate, { relative: true, weekday: true })}`, {
         undoAction: () => store.restoreTask(res.previous)
       });
     }
@@ -260,11 +277,19 @@ function AppShell() {
       .filter(Boolean)
       .map((r) => r.previous);
     if (previous.length > 0) {
-      showToast(`${previous.length} Aufgaben neu geplant: ${label}`, {
+      showToast(`${previous.length} Aufgaben verschoben: ${label}`, {
         undoAction: () => previous.forEach((p) => store.restoreTask(p))
       });
     }
   };
+
+  // Einsortieren mit Rückmeldung und Rückweg (Inbox, Wochencheck, „Später“)
+  const handleMove = (task, patch, message) => {
+    const res = store.updateTask(task.id, patch);
+    if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
+  };
+
+  const handlePark = (task) => handleMove(task, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“');
 
   const setFocus = (task) =>
     store.updateTask(task.id, {
@@ -274,19 +299,59 @@ function AppShell() {
     });
 
   const handleToggleFocus = (task) => {
-    if (task.isFocus && (!task.focusDate || task.focusDate >= today)) {
+    if (isActiveFocusToday(task, today)) {
       store.updateTask(task.id, { isFocus: false });
       return;
     }
-    if (activeFocusTasks.length >= 3) {
+    if (activeFocusTasks.length >= MAX_IMPORTANT) {
       setFocusNudgeTask(task);
       return;
     }
-    setFocus(task);
+    const res = setFocus(task);
+    if (res && task.status === 'inbox') showToast('Heute wichtig', { undoAction: () => store.restoreTask(res.previous) });
+  };
+
+  const handleApplyFocus = (ids) => {
+    setFocusPickerOpen(false);
+    for (const id of ids) store.updateTask(id, { isFocus: true, focusDate: today });
+  };
+
+  // Tagesabschluss: Ausgesuchtes gilt morgen als wichtig, der Rest von heute geht zurück in „Zu tun“
+  const handleCloseDay = (ids) => {
+    const tomorrow = addDays(today, 1);
+    const picked = new Set(ids);
+    const previous = [];
+    for (const t of data.tasks) {
+      if (t.status === 'done' || t.status === 'projects') continue;
+      const wasPicked = t.isFocus && (t.focusDate || today) <= tomorrow;
+      let res = null;
+      if (picked.has(t.id)) {
+        // Startdatum nach morgen würde die Aufgabe morgen noch verstecken
+        res = store.updateTask(t.id, {
+          isFocus: true,
+          focusDate: tomorrow,
+          status: t.status === 'inbox' ? 'next' : t.status,
+          ...(t.startDate > tomorrow ? { startDate: '' } : {})
+        });
+      } else if (wasPicked) {
+        res = store.updateTask(t.id, { isFocus: false, focusDate: '' });
+      }
+      if (res) previous.push(res.previous);
+    }
+    store.updateSettings({ dayClosedAt: today });
+    setPeekToday(false);
+    setDayCloseOpen(false);
+    window.scrollTo(0, 0);
+    showToast('Schönen Abend.', {
+      undoAction: () => {
+        store.updateSettings({ dayClosedAt: '' });
+        previous.forEach((t) => store.restoreTask(t));
+      }
+    });
   };
 
   const handleConfirmStaleFocus = (task) => {
-    if (activeFocusTasks.length >= 3) {
+    if (activeFocusTasks.length >= MAX_IMPORTANT) {
       setFocusNudgeTask(task);
       return;
     }
@@ -295,12 +360,12 @@ function AppShell() {
 
   const handleReleaseStaleFocus = (task) => {
     const res = store.updateTask(task.id, { isFocus: false, focusDate: '' });
-    if (res) showToast('Zurück in „Nächste“', { undoAction: () => store.restoreTask(res.previous) });
+    if (res) showToast('Zurück in „Zu tun“', { undoAction: () => store.restoreTask(res.previous) });
   };
 
   const handleReleaseAllStaleFocus = (staleList) => {
     const previous = staleList.map((t) => store.updateTask(t.id, { isFocus: false, focusDate: '' })).filter(Boolean);
-    showToast('Fokus für heute freigeräumt', {
+    showToast('Zurück in „Zu tun“', {
       undoAction: () => previous.forEach((r) => store.restoreTask(r.previous))
     });
   };
@@ -308,16 +373,16 @@ function AppShell() {
   const handleSpawnNextAction = (project) =>
     openCapture({ heading: `Nächster Schritt: ${project.title}`, status: 'next', projectId: project.id });
 
-  // Wochencheck: Nachhaken legt eine neue Aufgabe in „Nächste“ an
+  // Wochencheck: Nachfragen legt eine Aufgabe in „Zu tun“ an
   const handleFollowUp = (task) => {
-    const base = task.title.replace(/^Nachhaken:\s*/i, '');
+    const base = task.title.replace(/^(Nachhaken|Nachfragen):\s*/i, '');
     const who = (task.waitingFor || '').trim();
     const created = store.addTask({
-      title: `Nachhaken: ${base}${who ? ` (${who})` : ''}`,
+      title: `Nachfragen: ${base}${who ? ` (${who})` : ''}`,
       status: 'next',
       projectId: task.projectId || ''
     });
-    showToast(`Aufgabe „${created.title}“ in „Nächste“ angelegt`, {
+    showToast(`„${created.title}“ steht in „Zu tun“`, {
       undoAction: () => store.deleteTask(created.id)
     });
   };
@@ -327,12 +392,10 @@ function AppShell() {
     const dow = new Date().getDay();
     const weekStart = dow === 6 ? addDays(today, 2) : dow === 0 ? addDays(today, 1) : today;
     const pickSet = new Set(ids);
-    for (const t of activeFocusTasks) {
-      if (!pickSet.has(t.id)) store.updateTask(t.id, { isFocus: false, focusDate: '' });
-    }
-    const activeIds = new Set(activeFocusTasks.map((t) => t.id));
-    for (const id of ids) {
-      if (!activeIds.has(id)) store.updateTask(id, { isFocus: true, focusDate: weekStart });
+    for (const t of data.tasks) {
+      const marked = isActiveFocusToday(t, today) || isUpcomingFocus(t, today);
+      if (marked && !pickSet.has(t.id)) store.updateTask(t.id, { isFocus: false, focusDate: '' });
+      else if (!marked && pickSet.has(t.id)) store.updateTask(t.id, { isFocus: true, focusDate: weekStart });
     }
   };
 
@@ -378,152 +441,114 @@ function AppShell() {
     const created = store.addTask(partial);
     let where = 'In der Inbox';
     if (created.status === 'projects') where = 'Projekt angelegt';
+    else if (created.isFocus) where = 'Heute wichtig';
     else if (created.status === 'next' && created.startDate > today)
-      where = `Geplant ab ${formatDate(created.startDate, { relative: true, weekday: true })}`;
-    else if (created.isFocus) where = 'Im Fokus für heute';
-    else if (created.status === 'next') where = 'In „Nächste“';
+      where = `Kommt ${formatDate(created.startDate, { relative: true, weekday: true }).replace('Morgen', 'morgen')}`;
+    else if (created.status === 'next') where = 'In „Zu tun“';
     else if (created.status === 'waiting') where = 'In „Warten“';
     else if (created.status === 'someday') where = 'In „Später“';
-    showToast(created.status === 'projects' ? `Projekt „${created.title}“ angelegt` : `${where} gespeichert`, {
-      undoAction: () => store.deleteTask(created.id)
-    });
+    showToast(where, { undoAction: () => store.deleteTask(created.id) });
     return created;
   };
 
   const hiddenCalendars = data.settings.nextcloud?.hiddenCalendars || [];
   const hideBottomChrome = keyboard.open;
 
+  const shown = dayParts(dayClosed ? addDays(today, 1) : today);
+  const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-[4px] px-3 text-[0.9375rem]';
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-primary sm:flex-row">
-      {/* Desktop: ruhige Seitenleiste */}
-      <aside className="hidden shrink-0 border-r border-subtle p-5 sm:flex sm:w-56 sm:flex-col sm:justify-between">
-        <div className="space-y-7">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-focus" />
-              <span className="font-serif text-lg tracking-[-0.01em] text-primary">Klarheit</span>
-            </div>
-            {syncStatus.syncing && (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-accent" strokeWidth={1.7} aria-label="Synchronisiert" />
-            )}
-          </div>
-
-          <nav className="space-y-1">
+      {/* Desktop: Seitenleiste */}
+      <aside className="hidden shrink-0 p-5 sm:flex sm:w-60 sm:flex-col sm:justify-between">
+        <div className="space-y-6">
+          <p className="flex items-center justify-between px-3 text-lg font-bold tracking-[-0.01em]">
+            Klarheit
+            {syncStatus.syncing && <RefreshCw className="h-4 w-4 animate-spin text-accent" strokeWidth={2} aria-label="Gleicht ab" />}
+          </p>
+          <nav className="space-y-[3px]">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setView(id)}
                 aria-current={view === id ? 'page' : undefined}
-                className={`flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 text-sm transition-colors ${
-                  view === id ? 'bg-elevated font-medium text-primary' : 'text-secondary hover:bg-surface hover:text-primary'
-                }`}
+                className={`${navItem} ${view === id ? 'bg-surface font-semibold text-primary' : 'text-secondary hover:bg-elevated hover:text-primary'}`}
               >
-                <span className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4" strokeWidth={1.7} />
-                  {label}
-                </span>
-                {id === 'inbox' && inboxCount > 0 && <span className="text-xs tabular-nums text-secondary">{inboxCount}</span>}
+                <Icon className="h-5 w-5" strokeWidth={1.8} />
+                {label}
+                {id === 'inbox' && inboxCount > 0 && <span className="ml-auto text-sm tabular-nums">{inboxCount}</span>}
               </button>
             ))}
           </nav>
-
-          <div className="space-y-1.5">
-            <button type="button" onClick={() => openCapture(null)} className="btn btn-primary w-full">
-              <Plus className="h-4 w-4" strokeWidth={2} />
-              Aufgabe
-            </button>
-            <button type="button" onClick={() => openCapture({ mode: 'event' })} className="btn btn-secondary w-full">
-              <CalendarDays className="h-4 w-4" strokeWidth={1.7} />
-              Termin
-            </button>
-          </div>
-        </div>
-
-        <div className="space-y-1 border-t border-subtle pt-5">
-          <button
-            type="button"
-            onClick={() => setReviewOpen(true)}
-            className="flex min-h-[44px] w-full items-center justify-between rounded-lg px-2.5 text-xs text-secondary hover:bg-surface hover:text-primary"
-          >
-            <span className="flex items-center gap-2">
-              <Compass className="h-4 w-4" strokeWidth={1.7} />
-              Wochencheck
-            </span>
-            {reviewDue && <span className="h-2 w-2 rounded-full bg-focus" aria-label="wieder fällig" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="flex min-h-[44px] w-full items-center justify-between rounded-lg px-2.5 text-xs text-secondary hover:bg-surface hover:text-primary"
-          >
-            <span className="flex items-center gap-2">
-              <Settings className="h-4 w-4" strokeWidth={1.7} />
-              Einstellungen
-            </span>
-            {syncStatus.offline && syncStatus.connected && <span className="text-xs text-secondary">Offline</span>}
+          <button type="button" onClick={() => openCapture(null)} className="btn btn-primary w-full">
+            <Plus className="h-5 w-5" strokeWidth={2} />
+            Neu
           </button>
         </div>
+        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-secondary hover:bg-elevated hover:text-primary`}>
+          <Settings className="h-5 w-5" strokeWidth={1.8} />
+          Einstellungen
+        </button>
       </aside>
 
-      {/* Hauptbereich — ≥ 88 px Luft über FAB & Navigation */}
-      <main className="min-w-0 flex-1 pb-32 sm:pb-12">
-        <div className="mx-auto max-w-2xl px-5 pt-6 sm:px-10 sm:pt-10">
-          <header className="flex items-start justify-between gap-3 pb-6">
-            <div className="min-w-0">
-              <h1 className="font-serif text-[28px] font-normal leading-tight tracking-[-0.01em] text-primary">
-                {PAGE_TITLE[view]}
-              </h1>
-              {view === 'today' && <p className="mt-1 text-xs text-secondary">{formatHeaderDate()}</p>}
-            </div>
-
-            <div className="-mr-2 flex shrink-0 items-center gap-1 sm:hidden">
-              {syncStatus.syncing && (
-                <span aria-label="Synchronisiert" className="flex h-11 w-8 items-center justify-center text-accent">
-                  <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.7} />
-                </span>
+      <main className="min-w-0 flex-1 pb-24 sm:pb-12">
+        <div className="mx-auto max-w-2xl px-4 pt-4 sm:px-10 sm:pt-8">
+          <header className="pb-5">
+            <div className="flex items-stretch gap-[3px]">
+              {view === 'today' ? (
+                /* Kopfstreifen: der Tag, um den es geht */
+                <h1 key={shown.day} className={`strip flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 px-3.5 py-2.5 ${dayClosed ? 'rack-in' : ''}`}>
+                  <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.045em]" aria-hidden="true">
+                    {shown.day}
+                  </span>
+                  <span className="min-w-0 leading-tight">
+                    <span className="block text-xl font-bold tracking-[-0.01em]">
+                      {dayClosed ? 'Morgen, ' : ''}
+                      {shown.weekday}
+                    </span>
+                    <span className="block text-[0.9375rem] text-secondary">
+                      <span className="sr-only">{shown.day}. </span>
+                      {shown.month}, KW {shown.week}
+                    </span>
+                  </span>
+                </h1>
+              ) : (
+                <h1 className="page-title flex min-h-[48px] flex-1 items-center">{PAGE_TITLE[view]}</h1>
               )}
               <button
                 type="button"
-                onClick={() => setReviewOpen(true)}
-                className="relative inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-subtle bg-surface px-3.5 text-xs font-medium text-secondary transition-colors hover:text-primary"
+                onClick={() => setSettingsOpen(true)}
+                aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
+                className={`${view === 'today' ? 'strip' : 'rounded-[4px]'} flex w-[48px] shrink-0 items-center justify-center hover:bg-elevated sm:hidden ${
+                  syncStatus.syncing ? 'text-accent' : 'text-secondary'
+                }`}
               >
-                <Compass className="h-4 w-4" strokeWidth={1.7} />
-                Wochencheck
-                {reviewDue && (
-                  <>
-                    <span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full bg-focus" />
-                    <span className="sr-only">(wieder dran)</span>
-                  </>
+                {syncStatus.syncing ? (
+                  <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} />
+                ) : (
+                  <Settings className="h-5 w-5" strokeWidth={1.8} />
                 )}
               </button>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                aria-label={syncStatus.error ? 'Einstellungen – Sync-Fehler' : 'Einstellungen'}
-                className={`icon-btn relative ${syncStatus.error ? 'text-accent' : ''}`}
-              >
-                <Settings className="h-[19px] w-[19px]" strokeWidth={1.7} />
-                {syncStatus.error && <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-focus" />}
-              </button>
             </div>
+            {view === 'today' && data.settings.dayClosedAt === today && (
+              <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost -ml-3 mt-1">
+                {dayClosed ? 'Noch einmal heute ansehen' : 'Zu morgen'}
+              </button>
+            )}
           </header>
 
           {syncStatus.offline && syncStatus.connected && (
-            <div className="card mb-5 flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-secondary">
-              <span className="inline-flex items-center gap-2">
-                <WifiOff className="h-4 w-4 shrink-0" strokeWidth={1.7} />
-                Offline — Änderungen bleiben lokal und syncen später
-              </span>
-              {syncStatus.pendingCount > 0 && <span className="shrink-0 tabular-nums">{syncStatus.pendingCount}</span>}
-            </div>
+            <p className="mb-5 text-sm text-secondary">
+              Offline. {syncStatus.pendingCount === 1 ? '1 Änderung wartet' : syncStatus.pendingCount > 1 ? `${syncStatus.pendingCount} Änderungen warten` : 'Änderungen warten'} auf die nächste Verbindung.
+            </p>
           )}
 
           {!syncStatus.offline && syncStatus.error && (
-            <div className="mb-5 flex items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger-soft py-1 pl-3.5 pr-1 text-xs">
-              <span className="text-danger">{syncStatus.error}</span>
-              <button type="button" onClick={() => store.syncNow()} className="btn btn-sm btn-ghost shrink-0 text-primary">
-                Erneut
+            <div className="strip mb-5 flex items-stretch text-sm">
+              <span className="flex min-w-0 flex-1 items-center break-words px-3.5 py-2.5 text-danger">{syncStatus.error}</span>
+              <button type="button" onClick={() => store.syncNow()} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
+                Noch einmal
               </button>
             </div>
           )}
@@ -536,6 +561,10 @@ function AppShell() {
               focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
               onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
+              onOpenUpcoming={() => setUpcomingOpen(true)}
+              onOpenDayClose={() => setDayCloseOpen(true)}
+              onOpenReview={() => setReviewOpen(true)}
+              onSnoozeReview={() => store.updateSettings({ reviewSnoozedAt: today })}
               onSelectEvent={setSelectedEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
@@ -544,22 +573,24 @@ function AppShell() {
               onReleaseAllStaleFocus={handleReleaseAllStaleFocus}
               onSelectTask={selectItem}
               onDeferTask={handleDeferTask}
+              onPark={handlePark}
+              onDeleteTask={handleDeleteTask}
               onBulkReschedule={handleBulkReschedule}
               onUpdateTask={store.updateTask}
               welcomeBack={awayDays >= 3}
-              dayClosed={data.settings.dayClosedAt === today}
-              onCloseDay={() => {
-                store.updateSettings({ dayClosedAt: today });
-                showToast('Schönen Abend.');
-              }}
+              dayClosed={dayClosed}
+              reviewDue={reviewDue && data.settings.reviewSnoozedAt !== today}
+              lastReviewDays={daysSinceReview}
             />
           )}
 
           {view === 'inbox' && (
             <InboxView
               tasks={data.tasks}
+              inputRef={inboxInputRef}
               onAddTask={store.addTask}
-              onUpdateTask={store.updateTask}
+              onMove={handleMove}
+              onMakeImportant={handleToggleFocus}
               onToggleDone={handleToggleDone}
               onSelectTask={selectItem}
               onDeleteTask={handleDeleteTask}
@@ -574,102 +605,83 @@ function AppShell() {
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onSelectTask={selectItem}
-              onUpdateTask={store.updateTask}
-              onDeferTask={handleDeferTask}
               onSpawnNextAction={handleSpawnNextAction}
+              onOpenReview={() => setReviewOpen(true)}
             />
           )}
         </div>
       </main>
 
-      {/* Abschluss-Snackbar: Nachricht + einzeilige Compact-Buttons (brechen als Gruppe um, nie gequetscht) */}
+      {/* Rückmeldung mit Rückweg */}
       {toast && (
         <div
-          className="pointer-events-none fixed inset-x-4 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
-          style={{ bottom: hideBottomChrome ? keyboard.inset + 16 : 'calc(8.5rem + env(safe-area-inset-bottom))' }}
+          className="pointer-events-none fixed inset-x-3 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
+          style={{
+            bottom: hideBottomChrome
+              ? keyboard.inset + 12
+              : `calc(${view === 'inbox' || anySheetOpen ? '8.5rem' : '4.25rem'} + env(safe-area-inset-bottom))`
+          }}
           role="status"
           aria-live="polite"
         >
           <div
             key={toast.key}
-            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-subtle bg-elevated py-1.5 pl-4 pr-1.5 text-primary shadow-lg"
+            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-1 rounded-[4px] bg-[var(--text-primary)] py-1 pl-4 pr-1 text-[var(--bg-canvas)]"
           >
-            <span className="line-clamp-2 min-w-0 flex-[1_1_12rem] py-1.5 text-[13px] leading-snug">{toast.message}</span>
+            <span className="min-w-0 flex-[1_1_10rem] break-words py-2 text-[0.9375rem] leading-snug">{toast.message}</span>
             <span className="ml-auto flex shrink-0 items-center">
-              {toast.secondaryAction && (
+              {[toast.secondaryAction, toast.undoAction && { label: toast.undoLabel, onClick: toast.undoAction }].filter(Boolean).map((a) => (
                 <button
+                  key={a.label}
                   type="button"
                   onClick={() => {
-                    const fn = toast.secondaryAction.onClick;
                     setToast(null);
-                    fn();
+                    a.onClick();
                   }}
-                  className="btn btn-sm btn-ghost text-primary"
+                  className="min-h-[48px] px-3 text-[0.9375rem] font-semibold underline underline-offset-4"
                 >
-                  {toast.secondaryAction.label}
+                  {a.label}
                 </button>
-              )}
-              {toast.undoAction && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const fn = toast.undoAction;
-                    setToast(null);
-                    fn();
-                  }}
-                  className="btn btn-sm btn-ghost text-accent"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
-                  Rückgängig
-                </button>
-              )}
+              ))}
             </span>
           </div>
         </div>
       )}
 
-      {/* Mobile FAB: ein Tipp → Capture-Sheet (kontextabhängig vorbelegt) */}
-      {view !== 'inbox' && !hideBottomChrome && (
-        <button
-          type="button"
-          onClick={openContextCapture}
-          aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu erfassen'}
-          className="fixed right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-focus text-on-accent shadow-lg transition-transform active:scale-95 sm:hidden"
-          style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
-        >
-          <Plus className="h-6 w-6" strokeWidth={2} />
-        </button>
-      )}
-
-      {/* Mobile: 3-Tab-Navigation (blendet sich bei offener Tastatur aus) */}
+      {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Streifen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-canvas/95 backdrop-blur-md sm:hidden">
-          <div className="grid h-14 grid-cols-3">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-surface sm:hidden">
+          <div className="grid h-14 grid-cols-4">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = view === id;
               return (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setView(id)}
+                  onClick={() => {
+                    setView(id);
+                    window.scrollTo(0, 0);
+                  }}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 text-xs transition-colors ${
-                    active ? 'font-medium text-primary' : 'text-secondary'
-                  }`}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[0.8125rem] ${active ? 'font-semibold text-accent' : 'text-secondary'}`}
                 >
-                  <span className="relative">
-                    <Icon className={`h-5 w-5 ${active ? 'text-accent' : ''}`} strokeWidth={active ? 1.9 : 1.6} />
-                    {id === 'inbox' && inboxCount > 0 && (
-                      <span className="absolute -right-4 -top-1 text-[11px] font-medium tabular-nums text-secondary">
-                        {inboxCount}
-                        <span className="sr-only"> in der Inbox</span>
-                      </span>
-                    )}
+                  {active && <span aria-hidden="true" className="absolute inset-x-4 top-0 h-[3px] bg-focus" />}
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" />
+                  <span className="tabular-nums">
+                    {label}
+                    {id === 'inbox' && inboxCount > 0 && ` ${inboxCount}`}
                   </span>
-                  <span>{label}</span>
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={openContextCapture}
+              aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu'}
+              className="flex items-center justify-center bg-focus text-on-accent active:opacity-90"
+            >
+              <Plus className="h-7 w-7" strokeWidth={2} />
+            </button>
           </div>
         </nav>
       )}
@@ -678,6 +690,7 @@ function AppShell() {
       <CaptureSheet
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
+        onDiscard={(draft) => showToast('Nicht gespeichert', { undoLabel: 'Weiterschreiben', undoAction: () => openCapture(draft) })}
         preset={capturePreset}
         projects={openProjects}
         calendars={data.settings.nextcloud?.calendars || []}
@@ -694,8 +707,29 @@ function AppShell() {
         onClose={() => setFocusPickerOpen(false)}
         tasks={data.tasks}
         projects={openProjects}
-        onPickTask={handleToggleFocus}
-        onCreateNewFocusTask={() => openCapture({ heading: 'Neue Fokus-Aufgabe', status: 'next', isFocus: true })}
+        takenSlots={activeFocusTasks.length}
+        onApply={handleApplyFocus}
+        onCreateNew={() => openCapture({ status: 'next', isFocus: true })}
+      />
+
+      <UpcomingSheet
+        open={upcomingOpen}
+        onClose={() => setUpcomingOpen(false)}
+        tasks={data.tasks}
+        events={data.events}
+        nextcloud={data.settings.nextcloud}
+        onSelectEvent={setSelectedEvent}
+        onSelectTask={selectItem}
+      />
+
+      <DayCloseSheet
+        open={dayCloseOpen}
+        onClose={() => setDayCloseOpen(false)}
+        tasks={data.tasks}
+        events={data.events}
+        hiddenCalendars={hiddenCalendars}
+        onAddTask={store.addTask}
+        onCloseDay={handleCloseDay}
       />
 
       <EventSheet
@@ -717,7 +751,9 @@ function AppShell() {
         lastReviewAt={data.settings.lastReviewAt}
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
+        onMove={handleMove}
         onToggleDone={handleToggleDone}
+        onDeleteTask={handleDeleteTask}
         onSelectTask={selectItem}
         onFollowUp={handleFollowUp}
         onApplyWeekFocus={handleApplyWeekFocus}
@@ -736,7 +772,6 @@ function AppShell() {
           onToggleDone={handleToggleDone}
           onToggleFocus={handleToggleFocus}
           onSelectTask={selectItem}
-          onDeferTask={handleDeferTask}
           onDeleteProject={handleDeleteProject}
           onCompleteProject={handleCompleteProject}
         />
@@ -757,8 +792,8 @@ function AppShell() {
       <Sheet
         open={Boolean(focusNudgeTask)}
         onClose={() => setFocusNudgeTask(null)}
-        title="Schon 3 im Fokus"
-        subtitle="Möchtest du eine andere dafür freigeben? Weniger ist hier mehr."
+        title="Heute sind schon drei wichtig"
+        subtitle="Welche soll dafür warten?"
         size="sm"
         footer={
           <div className="flex items-center justify-between gap-3">
@@ -770,14 +805,14 @@ function AppShell() {
               }}
               className="btn btn-ghost -ml-3"
             >
-              Trotzdem als 4. setzen
+              Trotzdem dazunehmen
             </button>
             <button type="button" onClick={() => setFocusNudgeTask(null)} className="btn btn-secondary">
-              Belassen
+              So lassen
             </button>
           </div>
         }
-        bodyClassName="space-y-2"
+        bodyClassName="rack"
       >
         {activeFocusTasks.map((ft) => (
           <button
@@ -788,10 +823,10 @@ function AppShell() {
               setFocus(focusNudgeTask);
               setFocusNudgeTask(null);
             }}
-            className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-lg border border-subtle bg-canvas px-3.5 py-2 text-left text-sm hover:bg-elevated"
+            className="strip flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-base leading-snug hover:bg-elevated"
           >
             <span className="min-w-0 break-words text-primary">{ft.title}</span>
-            <span className="shrink-0 text-xs font-medium text-accent">Tauschen</span>
+            <span className="shrink-0 text-sm font-semibold text-accent">Tauschen</span>
           </button>
         ))}
       </Sheet>
@@ -799,8 +834,8 @@ function AppShell() {
       <SettingsSheet
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
-        darkMode={data.settings.darkMode}
-        onToggleDarkMode={() => store.updateSettings({ darkMode: !data.settings.darkMode })}
+        theme={data.settings.theme}
+        onChangeTheme={(theme) => store.updateSettings({ theme })}
         nextcloud={data.settings.nextcloud}
         syncStatus={syncStatus}
         lastBackupAt={data.settings.lastBackupAt}

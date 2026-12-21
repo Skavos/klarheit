@@ -10,8 +10,8 @@ import { findProjectSteps } from '../utils/caldav';
 import { toISODate, isDeferred } from '../utils/dates';
 
 const GROUPS = [
-  { id: 'next', label: 'Nächste Schritte' },
-  { id: 'planned', label: 'Geplant' },
+  { id: 'next', label: 'Zu tun' },
+  { id: 'planned', label: 'Kommt später' },
   { id: 'waiting', label: 'Warten' },
   { id: 'inbox', label: 'Inbox' },
   { id: 'someday', label: 'Später' }
@@ -35,7 +35,6 @@ export default function ProjectSheet({
   onToggleDone,
   onToggleFocus,
   onSelectTask,
-  onDeferTask,
   onDeleteProject,
   onCompleteProject
 }) {
@@ -88,8 +87,8 @@ export default function ProjectSheet({
       title: 'Projekt löschen?',
       message:
         n > 0
-          ? `„${project.title}“ wird gelöscht. ${n === 1 ? 'Die verknüpfte Aufgabe bleibt' : `Die ${n} verknüpften Aufgaben bleiben`} erhalten — nur ohne Projekt.`
-          : `„${project.title}“ wird gelöscht. Es sind keine Aufgaben verknüpft.`,
+          ? `„${project.title}“ wird gelöscht. ${n === 1 ? 'Die Aufgabe darin bleibt' : `Die ${n} Aufgaben darin bleiben`} erhalten, nur ohne Projekt.`
+          : `„${project.title}“ wird gelöscht.`,
       confirmLabel: 'Projekt löschen'
     });
     if (!ok) return;
@@ -99,26 +98,24 @@ export default function ProjectSheet({
 
   const rowProps = (t) => ({
     task: t,
-    flat: true,
     variant: t.status === 'waiting' ? 'waiting' : 'task',
     onToggleDone,
     onToggleFocus: t.status === 'waiting' ? undefined : onToggleFocus,
-    onSelect: onSelectTask,
-    onDeferTask
+    onSelect: onSelectTask
   });
 
   return (
     <Sheet
       open
       onClose={onClose}
-      title="Projekt bearbeiten"
+      title="Projekt"
       showClose={false}
       size="lg"
       footer={
         <div className="flex items-center justify-between gap-6">
           <button type="button" onClick={handleDelete} className="btn btn-danger">
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-            Projekt löschen
+            Löschen
           </button>
           <button type="button" onClick={onClose} className="btn btn-primary min-w-[96px]">
             Fertig
@@ -138,7 +135,7 @@ export default function ProjectSheet({
             }}
             onBlur={() => !title.trim() && setTitle(project.title)}
             onEnter={(e) => e.currentTarget.blur()}
-            className="input font-serif text-lg"
+            className="input font-semibold"
           />
         )}
       </Field>
@@ -153,8 +150,8 @@ export default function ProjectSheet({
               setDetails(v);
               save({ details: v });
             }}
-            placeholder="Ziel, Kontext, Links …"
-            className="input text-sm leading-relaxed"
+            placeholder="Links, Absprachen, Ziel"
+            className="input leading-relaxed"
           />
         )}
       </Field>
@@ -165,7 +162,7 @@ export default function ProjectSheet({
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
           <h3 className="section-title">Aufgaben im Projekt</h3>
-          <span className="text-xs tabular-nums text-secondary">
+          <span className="text-sm tabular-nums text-secondary">
             {openLinked.length} offen{doneLinked.length > 0 ? `, ${doneLinked.length} erledigt` : ''}
           </span>
         </div>
@@ -175,7 +172,7 @@ export default function ProjectSheet({
             type="text"
             value={stepText}
             onChange={(e) => setStepText(e.target.value)}
-            placeholder="+ Nächsten Schritt hinzufügen"
+            placeholder="Nächster Schritt"
             aria-label="Nächsten Schritt hinzufügen"
             enterKeyHint="done"
             className="input"
@@ -184,14 +181,14 @@ export default function ProjectSheet({
             type="submit"
             disabled={!stepText.trim()}
             aria-label="Schritt anlegen"
-            className="btn btn-primary w-11 shrink-0 px-0"
+            className="btn btn-primary w-[48px] shrink-0 px-0"
           >
             <Plus className="h-4 w-4" strokeWidth={2} />
           </button>
         </form>
 
         {openLinked.length === 0 && (
-          <p className="text-sm text-secondary">Noch kein Schritt verknüpft. Was ist der kleinste nächste Schritt?</p>
+          <p className="text-sm text-secondary">Noch leer. Was wäre der erste kleine Schritt?</p>
         )}
 
         {GROUPS.map((g) => {
@@ -199,8 +196,8 @@ export default function ProjectSheet({
           if (items.length === 0) return null;
           return (
             <div key={g.id} className="space-y-1.5">
-              <h4 className="text-xs font-medium text-secondary">{g.label}</h4>
-              <div className="card divide-y divide-subtle overflow-hidden bg-canvas">
+              <h4 className="text-sm font-medium text-secondary">{g.label}</h4>
+              <div className="rack">
                 {items.map((t) => (
                   <TaskRow key={t.id} {...rowProps(t)} />
                 ))}
@@ -217,11 +214,11 @@ export default function ProjectSheet({
               aria-expanded={showDone}
               className="btn btn-sm btn-ghost -ml-3"
             >
-              {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${doneLinked.length})`}
+              {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen`}
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={1.8} />
             </button>
             {showDone && (
-              <div className="card mt-1.5 divide-y divide-subtle overflow-hidden bg-canvas">
+              <div className="rack mt-1.5">
                 {doneLinked.map((t) => (
                   <TaskRow key={t.id} {...rowProps(t)} onToggleFocus={undefined} />
                 ))}
@@ -232,18 +229,18 @@ export default function ProjectSheet({
 
         {suggestions.length > 0 && (
           <div className="space-y-1.5">
-            <h4 className="text-xs font-medium text-secondary">Passt vielleicht dazu</h4>
-            <div className="card divide-y divide-subtle overflow-hidden bg-canvas">
+            <h4 className="text-sm font-medium text-secondary">Gehört das dazu?</h4>
+            <div className="rack">
               {suggestions.map((t) => (
-                <div key={t.id} className="flex items-center justify-between gap-2 py-1 pl-3.5 pr-1">
-                  <span className="min-w-0 break-words py-2 text-sm text-primary">{t.title}</span>
+                <div key={t.id} className="strip flex items-center justify-between gap-2 py-1 pl-3.5 pr-1">
+                  <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
                   <button
                     type="button"
                     onClick={() => onUpdate(t.id, { projectId: project.id })}
                     className="btn btn-sm btn-ghost shrink-0"
                   >
                     <Link2 className="h-3.5 w-3.5" strokeWidth={1.8} />
-                    Verknüpfen
+                    Hinzufügen
                   </button>
                 </div>
               ))}

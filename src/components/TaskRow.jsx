@@ -1,178 +1,155 @@
 import React, { useState } from 'react';
-import { Star, Repeat, CalendarClock } from 'lucide-react';
+import { Star, Repeat } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import AutoTextarea from './ui/AutoTextarea';
 import LinkText from './ui/LinkText';
 import TaskMeta from './TaskMeta';
-import { toISODate } from '../utils/dates';
+import { toISODate, isActiveFocusToday } from '../utils/dates';
 
 /**
- * Einheitliche Aufgabenzeile (Heute, Nächste, Warten, Projekt-Detail, Erledigt).
- * Stretched-Button-Muster: die ganze Zeile öffnet den Editor, Links & Aktionen liegen darüber.
+ * Ein Streifen: links Kasten, Mitte Text, rechts Stern — überall gleich (Heute, Listen, Projekt, Erledigt).
+ * Stretched-Button-Muster: die Mitte öffnet den Editor, Links und Aktionen liegen darüber.
+ * `reschedule`: Liegengebliebenes ist ein Stück herausgezogen und trägt „Verschieben“ (nur auf „Heute“).
  */
 export default function TaskRow({
   task,
   variant = 'task', // 'task' | 'waiting'
   projectName = '',
+  showContexts = false,
+  reschedule = false,
+  forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
   onToggleFocus,
   onSelect,
   onDeferTask,
-  onUpdateTask,
-  flat = false
+  onPark,
+  onDelete,
+  onUpdateTask
 }) {
-  const [deferOpen, setDeferOpen] = useState(false);
-  const [breakingDown, setBreakingDown] = useState(false);
-  const [smallerTitle, setSmallerTitle] = useState(task.title);
+  const [open, setOpen] = useState(false);
+  const [smaller, setSmaller] = useState(null); // null = zu, sonst Text
 
   const today = toISODate();
   const isDone = task.status === 'done';
+  const isImportant = isActiveFocusToday(task, today) || Boolean(forDay && task.isFocus && task.focusDate === forDay);
   const isOverdue = !isDone && variant === 'task' && task.dueDate && task.dueDate < today;
-  const isChronicDefer =
-    !isDone && variant === 'task' && (task.deferCount || 0) >= 2 && (isOverdue || task.dueDate === today);
-  const canPlan = isOverdue && !isChronicDefer && onDeferTask;
+  const canMove = reschedule && isOverdue && onDeferTask;
+  const oftenMoved = (task.deferCount || 0) >= 2;
 
-  const handleSaveSmallerStep = (e) => {
+  const saveSmaller = (e) => {
     e?.preventDefault();
-    const cleaned = smallerTitle.trim();
-    if (!cleaned || !onUpdateTask) return;
-    onUpdateTask(task.id, { title: cleaned, deferCount: 0, dueDate: today });
-    setBreakingDown(false);
+    const title = (smaller || '').trim();
+    if (!title) return;
+    onUpdateTask(task.id, { title, deferCount: 0, dueDate: today });
+    setSmaller(null);
+    setOpen(false);
   };
 
-  const parkLater = () => onUpdateTask?.(task.id, { status: 'someday', isFocus: false, dueDate: '' });
-
   return (
-    <div className={flat ? 'px-1.5 py-1.5' : 'card px-1.5 py-1.5'}>
-      <div className="relative flex items-start">
-        <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} />
+    <div className={`strip ${isImportant ? 'strip-held' : ''} ${canMove ? 'strip-out' : ''}`}>
+      <div className="relative flex flex-wrap items-stretch">
+        <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} label={isDone ? undefined : `„${task.title}“ abhaken`} />
 
-        {/* Stretched-Button: gesamte Zeile öffnet den Editor */}
         <button
           type="button"
           onClick={() => onSelect(task)}
           aria-label={`${task.title} bearbeiten`}
-          className="absolute inset-0 rounded-lg"
+          className="absolute inset-0"
         />
 
-        <div className="pointer-events-none min-w-0 flex-1 py-2.5 pr-1">
-          <p
-            className={`break-words text-[15px] leading-snug ${
-              isDone ? 'text-muted line-through' : 'text-primary'
-            }`}
-          >
+        <div className="pointer-events-none flex min-w-0 flex-[1_1_7.5rem] flex-col justify-center py-2.5 pr-2">
+          <p className={`break-words text-base leading-snug ${isDone ? 'text-muted line-through' : 'text-primary'}`}>
             <LinkText text={task.title} />
             {task.hasRecurrence && (
-              <Repeat
-                className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted"
-                strokeWidth={1.7}
-                aria-label="Wiederkehrend"
-              />
+              <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />
             )}
           </p>
-          <TaskMeta task={task} variant={variant} projectName={projectName} />
+          <TaskMeta task={task} variant={variant} projectName={projectName} showContexts={showContexts} forDay={forDay} />
         </div>
 
-        {!isDone && onToggleFocus && (
+        {canMove && (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={`„${task.title}“ verschieben`}
+            className="strip-cell relative z-10 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated"
+          >
+            Verschieben
+          </button>
+        )}
+
+        {!isDone && onToggleFocus && !canMove && (
           <button
             type="button"
             onClick={() => onToggleFocus(task)}
-            aria-label={task.isFocus ? 'Aus dem Fokus nehmen' : 'In den Fokus nehmen'}
-            aria-pressed={Boolean(task.isFocus)}
-            className={`relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors ${
-              task.isFocus ? 'text-accent' : 'text-muted hover:text-secondary'
+            aria-label={isImportant ? 'Heute doch nicht wichtig' : 'Heute wichtig'}
+            aria-pressed={isImportant}
+            className={`strip-cell relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-center hover:bg-elevated ${
+              isImportant ? 'text-accent' : 'text-muted'
             }`}
           >
-            <Star className="h-[18px] w-[18px]" strokeWidth={1.7} fill={task.isFocus ? 'currentColor' : 'none'} />
+            <Star className="h-5 w-5" strokeWidth={1.8} fill={isImportant ? 'currentColor' : 'none'} />
           </button>
         )}
       </div>
 
-      {/* Überfällig: schuldfreies „Planen“ unter dem Titel — Titel behält die volle Breite */}
-      {canPlan && (
-        <div className="pb-1 pl-11">
-          <button
-            type="button"
-            onClick={() => setDeferOpen((v) => !v)}
-            aria-expanded={deferOpen}
-            className={`btn btn-sm -ml-3 ${deferOpen ? 'bg-elevated text-primary' : 'btn-ghost'}`}
-          >
-            <CalendarClock className="h-3.5 w-3.5" strokeWidth={1.7} />
-            Planen
-          </button>
-        </div>
-      )}
-
-      {/* Schuldfreies Neu-Planen: 1-Tap-Chips + Datum + Später */}
-      {deferOpen && canPlan && (
-        <div className="space-y-2 pb-2 pl-11 pr-2">
-          <DateField
-            mode="pick"
-            onChange={(d) => {
-              if (!d) return;
-              setDeferOpen(false);
-              onDeferTask(task, d);
-            }}
-          />
-          {onUpdateTask && (
-            <button type="button" onClick={parkLater} className="btn btn-sm btn-ghost -ml-3">
-              In „Später“ parken
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Prokrastinations-Unterbrecher ab ≥ 2 Verschiebungen */}
-      {isChronicDefer && (
-        <div className="mx-2 mb-2 ml-11 space-y-2.5 rounded-lg border border-subtle bg-canvas p-3">
-          <p className="text-xs leading-relaxed text-secondary">
-            Schon <span className="tabular-nums">{task.deferCount}×</span> verschoben. Vielleicht ist der Schritt zu groß –
-            oder gerade nicht wichtig?
-          </p>
-          {!breakingDown ? (
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSmallerTitle(task.title);
-                  setBreakingDown(true);
+      {open && canMove && (
+        <div className="space-y-3 border-t border-subtle px-3 pb-3 pt-3">
+          {smaller === null ? (
+            <>
+              <DateField
+                mode="pick"
+                onChange={(d) => {
+                  if (!d) return;
+                  setOpen(false);
+                  onDeferTask(task, d);
                 }}
-                className="btn btn-sm btn-secondary"
-              >
-                Kleinerer Schritt
-              </button>
-              {onUpdateTask && (
-                <button type="button" onClick={parkLater} className="btn btn-sm btn-ghost">
-                  Später
+              />
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+                <button type="button" onClick={() => onPark(task)} className="btn btn-sm btn-ghost -ml-3">
+                  In „Später“ legen
                 </button>
+                <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-ghost">
+                  Löschen
+                </button>
+              </div>
+              {oftenMoved && onUpdateTask && (
+                <div className="border-t border-subtle pt-3">
+                  <p className="text-sm leading-snug text-secondary">
+                    Schon {task.deferCount}-mal verschoben. Oft hilft ein kleinerer erster Schritt.
+                  </p>
+                  <button type="button" onClick={() => setSmaller(task.title)} className="btn btn-sm btn-ghost -ml-3 text-accent">
+                    Kleiner machen
+                  </button>
+                </div>
               )}
-            </div>
+            </>
           ) : (
-            <form onSubmit={handleSaveSmallerStep} className="space-y-2">
+            <form onSubmit={saveSmaller} className="space-y-2">
               <AutoTextarea
                 singleLine
-                value={smallerTitle}
-                onChange={setSmallerTitle}
-                onEnter={handleSaveSmallerStep}
-                placeholder="Kleinster 5-Minuten-Schritt …"
-                aria-label="Kleinerer Schritt"
+                value={smaller}
+                onChange={setSmaller}
+                onEnter={saveSmaller}
+                aria-label="Kleinerer erster Schritt"
+                placeholder="Was geht in fünf Minuten?"
                 autoFocus
                 className="input"
               />
               <div className="flex justify-end gap-1.5">
-                <button type="button" onClick={() => setBreakingDown(false)} className="btn btn-sm btn-ghost">
+                <button type="button" onClick={() => setSmaller(null)} className="btn btn-sm btn-ghost">
                   Abbrechen
                 </button>
                 <button type="submit" className="btn btn-sm btn-primary">
-                  Speichern
+                  Für heute speichern
                 </button>
               </div>
             </form>
           )}
         </div>
       )}
-
     </div>
   );
 }

@@ -102,7 +102,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
             onEnter="submit"
             placeholder="Was steht an?"
             autoFocus={autoFocusTitle}
-            className="input text-base font-medium"
+            className="input font-semibold"
           />
         )}
       </Field>
@@ -122,7 +122,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
                 required
                 value={draft.startTime || ''}
                 onChange={(e) => setStart(e.target.value)}
-                className="input font-mono tabular-nums"
+                className="input tabular-nums"
               />
             )}
           </Field>
@@ -134,7 +134,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
                 required
                 value={draft.endTime || ''}
                 onChange={(e) => set({ endTime: e.target.value })}
-                className="input font-mono tabular-nums"
+                className="input tabular-nums"
               />
             )}
           </Field>
@@ -162,7 +162,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
             value={draft.description || ''}
             onChange={(v) => set({ description: v })}
             placeholder="Optional"
-            className="input text-sm"
+            className="input"
           />
         )}
       </Field>
@@ -180,10 +180,10 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
           )}
         </Field>
       ) : (
-        <p className="text-xs text-secondary">
+        <p className="text-sm text-secondary">
           {nextcloudConnected
             ? `Kalender: ${lockedCalendarName || currentCal?.name || 'Personal'}`
-            : 'Kalender: Lokal (ohne Nextcloud)'}
+            : 'Bleibt auf diesem Gerät (Nextcloud ist nicht verbunden)'}
         </p>
       )}
     </>
@@ -201,22 +201,22 @@ export default function EventSheet({ open, event, onClose, onUpdateEvent, onDele
   if (isReadOnly) {
     return (
       <Sheet open onClose={onClose} title={event.title} eyebrow={<span className="section-title">{event.isRecurring ? 'Serientermin' : 'Termin'}</span>}>
-        <div className="space-y-1 text-sm tabular-nums text-secondary">
+        <div className="space-y-1 text-base tabular-nums text-primary">
           <p>
             {formatDate(event.date, { weekday: true, relative: true })}
-            <span className={`ml-3 ${event.allDay ? '' : 'font-mono'}`}>{formatTimeRange(event)}</span>
+            <span className={`ml-3 `}>{formatTimeRange(event)}</span>
           </p>
           {event.location && <p>{event.location}</p>}
         </div>
         {event.description && (
-          <p className="whitespace-pre-wrap break-words border-t border-subtle pt-4 text-sm leading-relaxed text-primary">
+          <p className="whitespace-pre-wrap break-words border-t border-subtle pt-4 text-base leading-relaxed text-primary">
             <LinkText text={event.description} />
           </p>
         )}
-        <p className="text-xs text-secondary">
+        <p className="text-sm text-secondary">
           {event.isRecurring
-            ? 'Wiederkehrende Serien bearbeitest du sicher in Fossify Calendar.'
-            : 'Schreibgeschützter Kalender-Eintrag.'}
+            ? 'Serien änderst du in deiner Kalender-App (z. B. Fossify).'
+            : 'Dieser Kalender lässt sich hier nur ansehen.'}
         </p>
       </Sheet>
     );

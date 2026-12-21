@@ -9,7 +9,7 @@ export default function Field({ label, hint, children, className = '' }) {
         {label}
       </label>
       {typeof children === 'function' ? children(id) : children}
-      {hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>}
+      {hint && <p className="mt-1.5 text-sm text-muted">{hint}</p>}
     </div>
   );
 }

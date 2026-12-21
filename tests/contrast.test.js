@@ -43,7 +43,7 @@ for (const [name, t] of Object.entries(themes)) {
     surface: parse(t['bg-surface']),
     elevated: parse(t['bg-surface-elevated'])
   };
-  backgrounds['accent-soft auf canvas'] = over(parse(t['accent-soft']), backgrounds.canvas);
+  backgrounds['accent-soft auf surface'] = over(parse(t['accent-soft']), backgrounds.surface);
 
   test(`Kontrast ${name}: Haupt- und Sekundärtext ≥ 7:1 (AAA)`, () => {
     for (const fg of ['text-primary', 'text-secondary']) {

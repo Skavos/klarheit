@@ -70,6 +70,14 @@ export function formatHeaderDate(date = new Date()) {
   return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()}. ${MONTHS_LONG[date.getMonth()]}`;
 }
 
+/** Tag für den Kopfstreifen: { day: 15, weekday: 'Dienstag', month: 'Dezember', week: 51 } (KW nach ISO 8601) */
+export function dayParts(isoDate) {
+  const dt = parseISO(isoDate);
+  const thursday = addDays(isoDate, 3 - ((dt.getDay() + 6) % 7));
+  const week = Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
+  return { day: dt.getDate(), weekday: WEEKDAYS_LONG[dt.getDay()], month: MONTHS_LONG[dt.getMonth()], week };
+}
+
 /** 'Seit heute' · 'Seit gestern' · 'Seit 5 Tagen' */
 export function formatSince(days) {
   const n = Math.max(0, Number(days) || 0);
@@ -143,7 +151,43 @@ export function isStaleFocus(task, today = toISODate()) {
 
 export function isActiveFocusToday(task, today = toISODate()) {
   if (!task.isFocus || task.status === 'done' || isDeferred(task, today)) return false;
-  return !task.focusDate || task.focusDate >= today;
+  return !task.focusDate || task.focusDate === today;
+}
+
+/** Für einen späteren Tag als wichtig vorgemerkt (Tagesabschluss → morgen, Wochencheck → Montag) */
+export function isUpcomingFocus(task, today = toISODate()) {
+  return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate > today);
+}
+
+/**
+ * Aufgaben eines kommenden Tages mit Grund: wichtig → fällig → taucht ab da auf.
+ * Jede Aufgabe höchstens einmal.
+ */
+export function tasksOnDay(tasks, date) {
+  const rank = { important: 0, due: 1, start: 2 };
+  return tasks
+    .filter((t) => t.status !== 'done')
+    .map((task) => {
+      if (task.isFocus && task.focusDate === date) return { task, reason: 'important' };
+      if (task.dueDate === date) return { task, reason: 'due' };
+      if (task.startDate === date) return { task, reason: 'start' };
+      return null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => rank[a.reason] - rank[b.reason]);
+}
+
+/**
+ * Höchstens EIN Hinweis auf „Heute“, der wichtigste zuerst:
+ * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Wochencheck.
+ * Abends geht der Tagesabschluss vor, weil er auch die liegen gebliebene Auswahl abfragt.
+ */
+export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, reviewDue }) {
+  if (evening && !dayClosed && hasTasks) return 'close';
+  if (staleCount > 0) return 'stale';
+  if (welcomeBack && overdueCount >= 2) return 'welcome';
+  if (reviewDue) return 'review';
+  return null;
 }
 
 export function isStaleTask(task, today = toISODate()) {

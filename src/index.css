@@ -4,68 +4,74 @@
 
 /*
  * Design-Tokens — Single Source of Truth.
+ *
+ * Motiv: die Streifenleiste der Fluglotsen. Jede Aufgabe und jeder Termin ist ein Papierstreifen mit
+ * festen Feldern (links Kasten oder Uhrzeit, Mitte Text, rechts Aktion) auf einer Metallleiste.
+ *   - Farbige Halterkante links = heute wichtig oder läuft gerade. Sonst keine Farbe.
+ *   - Leerer Platz = eingelassene Rille. Drei Plätze, mehr nicht.
+ *   - Liegengebliebenes ist ein Stück herausgezogen statt rot (.strip-out).
+ * Eine Schrift (Commissioner), kaum Rundungen, keine Schatten, keine Verläufe.
+ * Dunkel nimmt die Schiefertöne des Launchers „Calm“ auf: kein Helligkeitssprung beim Wischen.
+ *
  * Kontraste (geprüft gegen canvas / surface / elevated, siehe tests/contrast.test.js):
  *   Text primary/secondary                               ≥ 7:1 (AAA, auch draußen gut lesbar)
  *   Text muted/accent/warning/danger                      ≥ 4,5:1
- *   border-strong (Eingaben, Checkboxen, gestrichelte Flächen) ≥ 3:1
+ *   border-strong (Eingaben, Abhak-Kästen)                ≥ 3:1
  *   on-accent auf accent-fill und danger-fill            ≥ 4,5:1
  */
 :root {
-  /* Light Mode — warmes Off-White & Tinte */
-  --bg-canvas: #F5F3EE;
-  --bg-surface: #ECEAE3;
-  --bg-surface-elevated: #E3E0D7;
-  --border-subtle: rgba(26, 25, 24, 0.09);
-  --border-strong: #7E786E;
-  --border-strong-rgb: 126 120 110;
-  --text-primary: #1F1E1C;
-  --text-secondary: #48443F;
-  --text-muted: #67625A;
-  --accent-fill: #B84C28;
-  --accent-fill-rgb: 184 76 40;
-  --accent-text: #983D1B;
-  --accent-soft: rgba(184, 76, 40, 0.12);
-  --warning: #85570F;
-  --warning-soft: rgba(133, 87, 15, 0.1);
-  --danger: #A23A31;
-  --danger-rgb: 162 58 49;
-  --danger-fill: #A23A31;
-  --danger-soft: rgba(162, 58, 49, 0.08);
-  --text-on-accent: #FBF9F5;
-  --scrim: rgba(18, 18, 17, 0.45);
-  --radius-card: 0.75rem;
-  --radius-control: 0.5rem;
+  color-scheme: light;
+  --bg-canvas: #D5DEE2; /* Leiste */
+  --bg-surface: #FFFFFF; /* Streifen */
+  --bg-surface-elevated: #C3CED3; /* Rille, gedrückt */
+  --border-subtle: rgba(13, 30, 38, 0.2);
+  --border-strong: #56666E;
+  --border-strong-rgb: 86 102 110;
+  --text-primary: #0D1E26;
+  --text-secondary: #26383F;
+  --text-muted: #3D4E56;
+  --accent-fill: #005C69;
+  --accent-fill-rgb: 0 92 105;
+  --accent-text: #00515D;
+  --accent-soft: rgba(0, 92, 105, 0.12);
+  --warning: #5E3C00;
+  --warning-soft: rgba(94, 60, 0, 0.1);
+  --danger: #8E1F1A;
+  --danger-rgb: 142 31 26;
+  --danger-fill: #8E1F1A;
+  --danger-soft: rgba(142, 31, 26, 0.08);
+  --text-on-accent: #FFFFFF;
+  --scrim: rgba(8, 20, 26, 0.55);
 }
 
 .dark {
-  /* Dark Mode — warmes Graphit & entsättigtes Terrakotta */
-  --bg-canvas: #121211;
-  --bg-surface: #1B1B19;
-  --bg-surface-elevated: #252421;
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-strong: #77726A;
-  --border-strong-rgb: 119 114 106;
-  --text-primary: #EDEBE6;
-  --text-secondary: #BAB6AE;
-  --text-muted: #9A958C;
-  --accent-fill: #B4502B;
-  --accent-fill-rgb: 180 80 43;
-  --accent-text: #E2805A;
-  --accent-soft: rgba(226, 128, 90, 0.13);
-  --warning: #D49B4B;
-  --warning-soft: rgba(212, 155, 75, 0.12);
-  --danger: #EC8B80;
-  --danger-rgb: 236 139 128;
-  --danger-fill: #B3453C;
-  --danger-soft: rgba(236, 139, 128, 0.1);
-  --text-on-accent: #FBF9F5;
-  --scrim: rgba(10, 10, 9, 0.65);
+  color-scheme: dark;
+  --bg-canvas: #0E1012;
+  --bg-surface: #1C2024;
+  --bg-surface-elevated: #2A3036;
+  --border-subtle: rgba(232, 234, 237, 0.16);
+  --border-strong: #858E97;
+  --border-strong-rgb: 133 142 151;
+  --text-primary: #E8EAED;
+  --text-secondary: #C3C8CE;
+  --text-muted: #A5ACB4;
+  --accent-fill: #5CC4D0;
+  --accent-fill-rgb: 92 196 208;
+  --accent-text: #74CFDA;
+  --accent-soft: rgba(116, 207, 218, 0.14);
+  --warning: #E3B563;
+  --warning-soft: rgba(227, 181, 99, 0.12);
+  --danger: #F2A096;
+  --danger-rgb: 242 160 150;
+  --danger-fill: #F2A096;
+  --danger-soft: rgba(242, 160, 150, 0.1);
+  --text-on-accent: #0B1518;
+  --scrim: rgba(0, 0, 0, 0.66);
 }
 
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-color: var(--bg-canvas);
     color: var(--text-primary);
   }
@@ -81,78 +87,103 @@
     outline-offset: 2px;
   }
 
-  input,
-  textarea,
-  select {
-    color-scheme: light;
-  }
-
-  .dark input,
-  .dark textarea,
-  .dark select {
-    color-scheme: dark;
-  }
 }
 
 @layer components {
-  /* Karten & Flächen */
-  .card {
-    @apply rounded-xl border border-subtle bg-surface;
+  /* Leiste mit Streifen: der Spalt dazwischen ist die Leiste selbst */
+  .rack {
+    @apply flex flex-col gap-[3px];
+  }
+  .strip {
+    @apply relative rounded-sm bg-surface;
+    /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 4;
+  }
+  /* Farbige Halterkante */
+  .strip-held::before {
+    content: '';
+    @apply absolute inset-y-0 left-0 z-10 w-[6px] rounded-l-sm bg-focus;
+  }
+  /* Liegengeblieben: ein Stück herausgezogen */
+  .strip-out {
+    @apply ml-4 -mr-2;
+  }
+  /* Feldtrennung im Streifen */
+  .strip-cell {
+    @apply border-l border-subtle;
+  }
+  /* Leerer Platz in der Leiste */
+  .slot {
+    @apply rounded-sm bg-elevated;
+    box-shadow: inset 0 2px 0 var(--border-subtle);
+  }
+  /* Fläche für einen Hinweis oder eine Auswahl */
+  .panel {
+    @apply rounded-sm bg-surface p-4;
   }
 
   /* Typografie */
+  .page-title {
+    @apply text-[28px] font-bold leading-tight tracking-[-0.02em] text-primary;
+  }
   .sheet-title {
-    @apply font-serif text-xl font-normal leading-tight tracking-[-0.01em] text-primary;
+    @apply text-[21px] font-bold leading-tight tracking-[-0.015em] text-primary;
   }
   .section-title {
-    @apply text-[13px] font-medium text-secondary;
+    @apply text-[1.0625rem] font-semibold leading-snug tracking-[-0.005em] text-primary;
   }
   .field-label {
-    @apply mb-1.5 block text-xs font-medium text-secondary;
+    @apply mb-1.5 block text-sm font-medium text-secondary;
   }
 
   /* Eingaben — Rahmen ≥ 3:1 */
   .input {
-    @apply w-full min-h-[44px] rounded-lg border border-strong bg-canvas px-3 py-2 text-[15px] text-primary placeholder:text-muted focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus;
+    @apply w-full min-h-[48px] rounded-[4px] border border-strong bg-surface px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus;
   }
 
   /* Buttons */
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-[13px] font-medium transition-[opacity,background-color,color] disabled:cursor-default disabled:opacity-40;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-[4px] px-4 text-[0.9375rem] font-semibold leading-tight transition-[opacity,background-color,color] disabled:cursor-default disabled:opacity-40;
   }
   .btn-primary {
     @apply bg-focus text-on-accent hover:opacity-90;
   }
   .btn-secondary {
-    @apply border border-subtle bg-elevated text-primary hover:opacity-90;
+    @apply border border-strong text-primary hover:bg-elevated;
   }
   .btn-ghost {
-    @apply text-secondary hover:bg-elevated hover:text-primary;
+    @apply font-medium text-secondary hover:bg-elevated hover:text-primary;
   }
   .btn-danger {
-    @apply border border-danger/40 bg-danger-soft text-danger hover:bg-danger/15;
+    @apply font-medium text-danger hover:bg-danger/10;
   }
   .btn-danger-solid {
     @apply bg-danger-fill text-on-accent hover:opacity-90;
   }
   .btn-sm {
-    @apply tap min-h-[36px] px-3 text-xs;
+    @apply tap min-h-[40px] px-3 text-sm;
   }
   .icon-btn {
-    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-elevated hover:text-primary;
+    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[4px] text-secondary transition-colors hover:bg-elevated hover:text-primary;
   }
 
-  /* Chips & Toggles (ein Aktiv-Stil für Modus, Zeitfenster, Quick-Dates) */
+  /* Auswahl (Liste, Tag, Filter) */
   .chip {
-    @apply tap inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-strong bg-canvas px-3 text-xs text-secondary transition-colors hover:text-primary;
+    @apply tap inline-flex min-h-[40px] items-center gap-1.5 rounded-[4px] border border-strong px-3 text-sm text-primary transition-colors hover:bg-elevated;
   }
   .chip-active {
-    @apply border-focus bg-focus-soft font-medium text-accent hover:text-accent;
+    @apply border-focus bg-focus font-semibold text-on-accent hover:bg-focus;
+  }
+
+  /* Neue Leiste rückt nach, wenn der Tag abgeschlossen ist */
+  .rack-in {
+    animation: rack-in 260ms ease-out;
   }
 }
 
 @layer utilities {
-  /* Unsichtbares Touch-Padding: 36 px Optik → 44 px Trefferfläche */
+  /* Unsichtbares Touch-Padding: 40 px Optik → 48 px Trefferfläche */
   .tap {
     position: relative;
   }
@@ -173,21 +204,9 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .scroll-fade-right {
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-  }
-
   /* Abhaken: Kreis füllt sich kurz, bevor die Zeile verschwindet */
   .check-pop {
     animation: check-pop 220ms ease-out;
-  }
-
-  .no-scrollbar {
-    scrollbar-width: none;
-  }
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
   }
 }
 
@@ -203,7 +222,15 @@
   }
 }
 
+@keyframes rack-in {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .rack-in,
   .check-pop {
     animation: none;
   }
@@ -218,6 +245,6 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(154, 150, 142, 0.22);
+  background: rgb(var(--border-strong-rgb) / 0.4);
   border-radius: 3px;
 }

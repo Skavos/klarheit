@@ -8,7 +8,7 @@ import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
 import { EventFields, useEventDraft } from './EventSheet';
 import { LIST_OPTIONS } from './TaskSheet';
-import { toISODate } from '../utils/dates';
+import { toISODate, addDays } from '../utils/dates';
 import { CONTEXT_TAGS } from '../utils/caldav';
 
 const MODES = [
@@ -16,18 +16,19 @@ const MODES = [
   { value: 'event', label: 'Termin', icon: CalendarDays }
 ];
 
-const LIST_NAME = { inbox: 'Inbox', next: '„Nächste“', planned: '„Geplant“', waiting: '„Warten“', someday: '„Später“' };
+const LIST_NAME = { inbox: 'Inbox', next: '„Zu tun“', planned: '„Zu tun“', waiting: '„Warten“', someday: '„Später“' };
 
 /**
  * Unified Capture: ein Tipp auf + öffnet sofort dieses Sheet.
  * preset: { mode, title, status, projectId, isFocus, heading, startDate, eventDate }
  * (title: vorausgefüllt, z. B. beim Teilen aus einer anderen App)
  */
-export default function CaptureSheet({ open, onClose, preset = null, projects = [], calendars = [], nextcloudConnected, onAddTask, onAddEvent }) {
+export default function CaptureSheet({ open, onClose, onDiscard, preset = null, projects = [], calendars = [], nextcloudConnected, onAddTask, onAddEvent }) {
   const [mode, setMode] = useState('task');
   const [title, setTitle] = useState('');
   const [showMore, setShowMore] = useState(false);
   const [status, setStatus] = useState('inbox');
+  const [forToday, setForToday] = useState(false);
   const [projectId, setProjectId] = useState('');
   const [contexts, setContexts] = useState([]);
   const [startDate, setStartDate] = useState('');
@@ -41,22 +42,30 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
     setMode(preset?.mode || 'task');
     setTitle(preset?.title || '');
     setStatus(preset?.status || 'inbox');
+    setForToday(Boolean(preset?.isFocus));
     setProjectId(preset?.projectId || '');
     setContexts([]);
     setStartDate(preset?.startDate || '');
     setDueDate('');
     setWaitingFor('');
-    setShowMore(Boolean((preset?.status && preset.status !== 'inbox') || preset?.projectId || preset?.startDate));
+    setShowMore(preset?.status === 'waiting');
   }, [open, preset]);
 
   const today = toISODate();
   const isFutureStart = Boolean(startDate && startDate > today);
-  const effectiveStatus = isFutureStart && status === 'inbox' ? 'next' : status;
+  const effectiveStatus = (isFutureStart || forToday) && status === 'inbox' ? 'next' : status;
+  const tomorrow = addDays(today, 1);
   const destKey = effectiveStatus === 'next' && isFutureStart ? 'planned' : effectiveStatus;
   const isProject = status === 'projects';
   const lockedToTask = Boolean(preset?.heading);
 
-  const taskCta = isProject ? 'Projekt anlegen' : `In ${LIST_NAME[destKey] || 'Inbox'} speichern`;
+  const taskCta = isProject
+    ? 'Projekt anlegen'
+    : forToday
+      ? 'Für heute speichern'
+      : startDate === tomorrow
+        ? 'Für morgen speichern'
+        : `In ${destKey === 'inbox' ? 'die ' : ''}${LIST_NAME[destKey] || 'Inbox'}`;
   const heading =
     preset?.heading || (mode === 'event' ? 'Neuer Termin' : isProject ? 'Neues Projekt' : 'Neue Aufgabe');
 
@@ -75,7 +84,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
       title,
       status: effectiveStatus,
       projectId: isProject ? '' : projectId,
-      isFocus: Boolean(preset?.isFocus),
+      isFocus: forToday && !isProject,
       contexts: isProject ? [] : contexts,
       startDate,
       dueDate,
@@ -89,7 +98,11 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        // Versehentlich zugetippt? Der Text ist nicht weg, die Snackbar holt ihn zurück
+        if (mode === 'task' && title.trim() && title !== preset?.title) onDiscard?.({ ...preset, title, status, projectId, isFocus: forToday });
+        onClose();
+      }}
       title={heading}
       as="form"
       formProps={{ onSubmit: handleSubmit }}
@@ -97,7 +110,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
         <div className="flex items-center justify-between gap-3">
           {mode === 'task' ? (
             <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="btn btn-ghost -ml-3">
-              {showMore ? 'Weniger Details' : '+ Weitere Details'}
+              {showMore ? 'Weniger' : 'Details'}
             </button>
           ) : (
             <span />
@@ -125,16 +138,40 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
                 onEnter="submit"
                 placeholder={
                   isProject
-                    ? 'Welches Ergebnis willst du erreichen?'
+                    ? 'Was soll am Ende fertig sein?'
                     : preset?.status === 'next'
-                      ? 'Kleinster konkreter nächster Schritt …'
-                      : 'Aufgabe oder Gedanke …'
+                      ? 'Was genau ist zu tun?'
+                      : 'Was hast du im Kopf?'
                 }
                 autoFocus
-                className="input text-base"
+                className="input"
               />
             )}
           </Field>
+
+          {/* Häufigster Zusatz mit einem Tipp; ohne Auswahl landet alles in der Inbox */}
+          {!isProject && !showMore && ['inbox', 'next'].includes(status) && (
+            <ChipRow>
+              <Chip
+                active={forToday}
+                onClick={() => {
+                  setForToday((v) => !v);
+                  setStartDate('');
+                }}
+              >
+                Heute
+              </Chip>
+              <Chip
+                active={startDate === tomorrow}
+                onClick={() => {
+                  setForToday(false);
+                  setStartDate(startDate === tomorrow ? '' : tomorrow);
+                }}
+              >
+                Morgen
+              </Chip>
+            </ChipRow>
+          )}
 
           {showMore && (
             <>
@@ -157,7 +194,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
                       type="text"
                       value={waitingFor}
                       onChange={(e) => setWaitingFor(e.target.value)}
-                      placeholder="Person oder Abhängigkeit"
+                      placeholder="Name oder Sache"
                       enterKeyHint="done"
                       className="input"
                     />
@@ -182,7 +219,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
 
               {!isProject && (
                 <div>
-                  <span className="field-label">Modus</span>
+                  <span className="field-label">Passt zu</span>
                   <ChipRow>
                     {CONTEXT_TAGS.map((ctx) => (
                       <Chip key={ctx.id} active={contexts.includes(ctx.id)} onClick={() => toggleCtx(ctx.id)}>
@@ -193,7 +230,7 @@ export default function CaptureSheet({ open, onClose, preset = null, projects = 
                 </div>
               )}
 
-              {!isProject && <DateField label="Startdatum" value={startDate} onChange={setStartDate} />}
+              {!isProject && <DateField label="Erst zeigen ab" value={startDate} onChange={setStartDate} />}
               <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} />
             </>
           )}

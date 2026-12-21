@@ -1,38 +1,34 @@
 import React, { useState, useMemo } from 'react';
-import { Plus, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { MetaRow, MetaItem } from './ui/Meta';
 import TaskRow from './TaskRow';
 import LinkText from './ui/LinkText';
 import Chip, { ChipRow } from './ui/Chip';
-import { toISODate, isDeferred, taskAgeDays, formatDate } from '../utils/dates';
+import { toISODate, isDeferred, isActiveFocusToday, taskAgeDays, formatDate } from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 export const LIST_TABS = [
-  { id: 'next', label: 'Nächste' },
+  { id: 'next', label: 'Zu tun' },
   { id: 'projects', label: 'Projekte' },
-  { id: 'planned', label: 'Geplant' },
   { id: 'waiting', label: 'Warten' },
   { id: 'someday', label: 'Später' }
 ];
 
 const EMPTY_TEXT = {
-  next: 'Keine Einträge in „Nächste“.',
-  planned: 'Keine zukünftigen Startdaten hinterlegt.',
-  projects: 'Noch keine Projekte. Mit + legst du eins an.',
-  waiting: 'Keine offenen „Warten“-Einträge.',
-  someday: 'Keine geparkten Ideen.'
+  next: 'Gerade nichts zu tun.',
+  projects: 'Ein Projekt ist alles, was mehr als einen Schritt braucht. Mit + legst du eins an.',
+  waiting: 'Hier steht, worauf du bei anderen wartest.',
+  someday: 'Platz für Ideen, die noch keinen Termin brauchen.'
 };
 
-// Erledigte je Tab über die Herkunftsliste (originList)
-const DONE_ORIGIN = { next: 'next', planned: 'next', projects: 'projects', waiting: 'waiting', someday: 'someday' };
+// Filter lohnt sich erst, wenn die Liste länger als ein Bildschirm ist
+const FILTER_FROM = 8;
 
 export function matchesTab(t, tabId, today) {
   if (t.status === 'done') return false;
   if (tabId === 'next') return t.status === 'next' && !isDeferred(t, today);
   if (tabId === 'planned') return t.status === 'next' && isDeferred(t, today);
-  if (tabId === 'projects') return t.status === 'projects';
-  if (tabId === 'waiting') return t.status === 'waiting';
-  if (tabId === 'someday') return t.status === 'someday';
-  return false;
+  return t.status === tabId;
 }
 
 export default function ListsView({
@@ -42,56 +38,49 @@ export default function ListsView({
   onToggleDone,
   onToggleFocus,
   onSelectTask,
-  onUpdateTask,
-  onDeferTask,
-  onSpawnNextAction
+  onSpawnNextAction,
+  onOpenReview
 }) {
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
   const today = toISODate();
-  const isModeTab = tab === 'next' || tab === 'planned';
+  const [showPlanned, setShowPlanned] = useState(false);
 
-  // Modus-Filter nur, wenn es in diesem Tab wirklich etwas zu filtern gibt (≥ 2 Modi im Einsatz)
-  const usedContexts = useMemo(
+  const tabTasks = useMemo(
     () =>
-      isModeTab
-        ? CONTEXT_TAGS.filter(
-            (c) => c.id === contextFilter || tasks.some((t) => matchesTab(t, tab, today) && (t.contexts || []).includes(c.id))
-          )
-        : [],
-    [isModeTab, tasks, tab, today, contextFilter]
+      tasks
+        .filter((t) => matchesTab(t, tab, today))
+        .sort((a, b) => {
+          if (tab === 'waiting') return taskAgeDays(b, today) - taskAgeDays(a, today);
+          const fa = isActiveFocusToday(a, today);
+          const fb = isActiveFocusToday(b, today);
+          if (fa !== fb) return fa ? -1 : 1;
+          return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+        }),
+    [tasks, tab, today]
   );
-  const showModeFilters = isModeTab && (usedContexts.length >= 2 || Boolean(contextFilter));
+
+  const usedContexts = useMemo(
+    () => (tab === 'next' ? CONTEXT_TAGS.filter((c) => tabTasks.some((t) => (t.contexts || []).includes(c.id))) : []),
+    [tab, tabTasks]
+  );
+  const showFilter = tab === 'next' && usedContexts.length >= 2 && (tabTasks.length >= FILTER_FROM || Boolean(contextFilter));
+  const filteredTasks =
+    showFilter && contextFilter ? tabTasks.filter((t) => (t.contexts || []).includes(contextFilter)) : tabTasks;
+
+  const planned = useMemo(
+    () =>
+      tab === 'next'
+        ? tasks.filter((t) => matchesTab(t, 'planned', today)).sort((a, b) => a.startDate.localeCompare(b.startDate))
+        : [],
+    [tasks, tab, today]
+  );
 
   const handleSelectTab = (nextTab) => {
     onTabChange(nextTab);
     setShowDone(false);
-    if (nextTab !== 'next' && nextTab !== 'planned') setContextFilter('');
+    setContextFilter('');
   };
-
-  const filteredTasks = useMemo(
-    () =>
-      tasks
-        .filter((t) => matchesTab(t, tab, today))
-        .filter((t) => !isModeTab || !contextFilter || (t.contexts || []).includes(contextFilter))
-        .sort((a, b) => {
-          if (tab === 'planned') return (a.startDate || '').localeCompare(b.startDate || '');
-          if (tab === 'waiting') return taskAgeDays(b, today) - taskAgeDays(a, today);
-          if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
-          return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
-        }),
-    [tasks, tab, isModeTab, contextFilter, today]
-  );
-
-  const groupedPlanned = useMemo(() => {
-    if (tab !== 'planned') return [];
-    const map = new Map();
-    for (const t of filteredTasks) {
-      if (!map.has(t.startDate)) map.set(t.startDate, []);
-      map.get(t.startDate).push(t);
-    }
-    return [...map.entries()];
-  }, [tab, filteredTasks]);
 
   const projectMap = useMemo(
     () => Object.fromEntries(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])),
@@ -101,86 +90,67 @@ export default function ListsView({
   const doneTasks = useMemo(
     () =>
       tasks
-        .filter((t) => t.status === 'done' && (t.originList || 'next') === DONE_ORIGIN[tab])
+        .filter((t) => t.status === 'done' && (t.originList || 'next') === tab)
         .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
         .slice(0, 20),
     [tasks, tab]
   );
 
-  const countFor = (tabId) => tasks.filter((t) => matchesTab(t, tabId, today)).length;
-
   const rowProps = (task) => ({
     task,
-    flat: true,
     projectName: task.projectId ? projectMap[task.projectId] : '',
     onToggleDone,
-    onSelect: onSelectTask,
-    onDeferTask,
-    onUpdateTask
+    onSelect: onSelectTask
   });
 
   const renderContent = () => {
     if (filteredTasks.length === 0) {
       return (
-        <p className="py-12 text-center font-serif text-base text-secondary">
-          {contextFilter ? 'Keine Aufgaben mit diesem Modus.' : EMPTY_TEXT[tab]}
+        <p className="text-[0.9375rem] leading-relaxed text-secondary">
+          {contextFilter ? 'Dazu passt gerade nichts.' : EMPTY_TEXT[tab]}
         </p>
       );
     }
 
     if (tab === 'projects') {
       return (
-        <div className="card divide-y divide-subtle overflow-hidden">
+        <div className="rack">
           {filteredTasks.map((project) => {
             const info = findProjectSteps(project, tasks, today);
             const needsStep = !info.hasAnyStep;
             const first = info.activeNext[0]?.task || info.plannedOrWaiting[0]?.task || null;
             const total = info.activeNext.length + info.plannedOrWaiting.length;
             return (
-              <div key={project.id} className="relative flex items-center gap-2 py-1 pl-3.5 pr-1.5">
+              <div key={project.id} className="strip flex items-stretch">
                 <button
                   type="button"
                   onClick={() => onSelectTask(project)}
-                  aria-label={`Projekt „${project.title}“ öffnen`}
-                  className="absolute inset-0 hover:bg-elevated/50"
-                />
-                <div className="pointer-events-none min-w-0 flex-1 py-2">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 w-2 shrink-0 rounded-full ${needsStep ? 'bg-warning' : 'bg-strong'}`}
-                      />
-                      <span className="break-words text-[15px] leading-snug text-primary">{project.title}</span>
-                    </span>
-                    {project.dueDate && (
-                      <span className="shrink-0 text-xs tabular-nums text-secondary">
-                        {formatDate(project.dueDate)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 truncate pl-[18px] text-xs">
-                    {needsStep ? (
-                      <span className="text-warning">Kein nächster Schritt</span>
-                    ) : (
-                      <span className="text-secondary">
-                        ↳ {first?.title}
-                        {total > 1 && <span className="ml-1.5 tabular-nums">+{total - 1}</span>}
-                      </span>
-                    )}
-                  </p>
-                </div>
+                  className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center px-3.5 py-2.5 text-left hover:bg-elevated"
+                >
+                  <span className="block w-full break-words text-base font-semibold leading-snug text-primary">{project.title}</span>
+                  <span className="block w-full break-words text-sm leading-snug text-secondary">
+                    {needsStep ? 'Noch kein nächster Schritt' : first?.title}
+                  </span>
+                  {(project.dueDate || total > 1) && (
+                    <MetaRow>
+                      {project.dueDate && <MetaItem>Ziel {formatDate(project.dueDate)}</MetaItem>}
+                      {total > 1 && <MetaItem>{total} Schritte offen</MetaItem>}
+                    </MetaRow>
+                  )}
+                </button>
                 {needsStep && onSpawnNextAction ? (
                   <button
                     type="button"
                     onClick={() => onSpawnNextAction(project)}
-                    className="btn btn-sm relative z-10 bg-focus-soft text-accent"
+                    aria-label={`Nächsten Schritt für „${project.title}“ anlegen`}
+                    className="strip-cell shrink-0 px-3.5 text-sm font-semibold text-accent hover:bg-elevated"
                   >
-                    <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                    Schritt
+                    + Schritt
                   </button>
                 ) : (
-                  <ChevronRight className="pointer-events-none h-4 w-4 shrink-0 text-muted" strokeWidth={1.7} />
+                  <span className="pointer-events-none flex w-10 shrink-0 items-center justify-center">
+                    <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
+                  </span>
                 )}
               </div>
             );
@@ -189,40 +159,23 @@ export default function ListsView({
       );
     }
 
-    if (tab === 'planned') {
-      return (
-        <div className="space-y-4">
-          {groupedPlanned.map(([dateIso, group]) => (
-            <section key={dateIso} className="space-y-1.5">
-              <h3 className="section-title tabular-nums">{formatDate(dateIso, { weekday: true, relative: true })}</h3>
-              <div className="card divide-y divide-subtle overflow-hidden">
-                {group.map((task) => (
-                  <TaskRow key={task.id} {...rowProps(task)} onToggleFocus={onToggleFocus} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      );
-    }
-
     if (tab === 'someday') {
       return (
-        <div className="card divide-y divide-subtle overflow-hidden">
+        <div className="rack">
           {filteredTasks.map((task) => (
-            <div key={task.id} className="relative min-h-[48px] px-3.5 py-3">
+            <div key={task.id} className="strip min-h-[48px] px-3.5 py-3">
               <button
                 type="button"
                 onClick={() => onSelectTask(task)}
                 aria-label={`${task.title} bearbeiten`}
-                className="absolute inset-0 hover:bg-elevated/50"
+                className="absolute inset-0 hover:bg-elevated"
               />
               <div className="pointer-events-none relative">
-                <p className="break-words text-[15px] leading-snug text-primary">
+                <p className="break-words text-base leading-snug text-primary">
                   <LinkText text={task.title} />
                 </p>
                 {task.details && (
-                  <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-secondary">
+                  <p className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-secondary">
                     <LinkText text={task.details} />
                   </p>
                 )}
@@ -233,9 +186,8 @@ export default function ListsView({
       );
     }
 
-    // Nächste & Warten
     return (
-      <div className="card divide-y divide-subtle overflow-hidden">
+      <div className="rack">
         {filteredTasks.map((task) => (
           <TaskRow
             key={task.id}
@@ -250,42 +202,27 @@ export default function ListsView({
 
   return (
     <div className="space-y-5">
-      {/* Sub-Tabs: horizontal scrollbar, Fade rechts, ≥ 44 px */}
-      <div className="-mx-5 border-b border-subtle sm:mx-0">
-        <div role="tablist" aria-label="Listen" className="no-scrollbar scroll-fade-right flex overflow-x-auto px-5 sm:px-0">
-          {LIST_TABS.map((t) => {
-            const active = tab === t.id;
-            const cnt = countFor(t.id);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleSelectTab(t.id)}
-                className={`-mb-px min-h-[44px] shrink-0 whitespace-nowrap border-b-2 px-3 text-sm transition-colors first:pl-0 last:mr-6 ${
-                  active ? 'border-focus font-medium text-primary' : 'border-transparent text-secondary hover:text-primary'
-                }`}
-              >
-                {t.label}
-                {cnt > 0 && <span className="ml-1.5 text-xs tabular-nums text-secondary">{cnt}</span>}
-              </button>
-            );
-          })}
-        </div>
+      <div role="tablist" aria-label="Listen" className="flex flex-wrap gap-[3px] rounded-[4px] bg-elevated p-[3px]">
+        {LIST_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => handleSelectTab(t.id)}
+            className={`min-h-[48px] grow basis-[22%] rounded-[2px] px-1 text-[0.9375rem] ${
+              tab === t.id ? 'bg-surface font-semibold text-primary' : 'text-secondary hover:text-primary'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {showModeFilters && (
+      {showFilter && (
         <ChipRow>
-          <Chip active={!contextFilter} onClick={() => setContextFilter('')}>
-            Alle
-          </Chip>
           {usedContexts.map((ctx) => (
-            <Chip
-              key={ctx.id}
-              active={contextFilter === ctx.id}
-              onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}
-            >
+            <Chip key={ctx.id} active={contextFilter === ctx.id} onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}>
               {ctx.label}
             </Chip>
           ))}
@@ -293,6 +230,34 @@ export default function ListsView({
       )}
 
       {renderContent()}
+
+      {planned.length > 0 && !contextFilter && (
+        <div>
+          <button type="button" onClick={() => setShowPlanned((v) => !v)} aria-expanded={showPlanned} className="btn btn-sm btn-ghost -ml-3">
+            {planned.length === 1 ? '1 Aufgabe kommt später dran' : `${planned.length} Aufgaben kommen später dran`}
+            <ChevronDown className={`h-4 w-4 transition-transform ${showPlanned ? 'rotate-180' : ''}`} strokeWidth={2} />
+          </button>
+          {showPlanned && (
+            <div className="rack mt-2">
+              {planned.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => onSelectTask(task)}
+                  className="strip flex w-full items-stretch text-left hover:bg-elevated"
+                >
+                  <span className="flex w-[5.75rem] shrink-0 items-center pl-3.5 text-sm tabular-nums text-secondary">
+                    {formatDate(task.startDate, { relative: true, weekday: true })}
+                  </span>
+                  <span className="strip-cell flex min-h-[48px] min-w-0 flex-1 items-center break-words px-3 py-2 text-base leading-snug text-primary">
+                    {task.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {doneTasks.length > 0 && (
         <div>
@@ -302,17 +267,24 @@ export default function ListsView({
             aria-expanded={showDone}
             className="btn btn-sm btn-ghost -ml-3"
           >
-            {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen (${doneTasks.length})`}
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={1.8} />
+            {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen`}
+            <ChevronDown className={`h-4 w-4 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={2} />
           </button>
           {showDone && (
-            <div className="card mt-2 divide-y divide-subtle overflow-hidden">
+            <div className="rack mt-2">
               {doneTasks.map((task) => (
-                <TaskRow key={task.id} task={task} flat onToggleDone={onToggleDone} onSelect={onSelectTask} />
+                <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
               ))}
             </div>
           )}
         </div>
+      )}
+
+      {/* Der Wochencheck gehört zu den Listen; „Heute“ meldet ihn nur, wenn er dran ist */}
+      {onOpenReview && (
+        <button type="button" onClick={onOpenReview} className="btn btn-secondary w-full">
+          Wochencheck starten
+        </button>
       )}
     </div>
   );

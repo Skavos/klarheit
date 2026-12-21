@@ -12,12 +12,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png'],
       manifest: {
-        name: 'Klarheit — GTD Cockpit',
+        name: 'Klarheit',
         short_name: 'Klarheit',
-        description: 'Minimalistisches GTD-Cockpit mit Nextcloud-CalDAV-Sync für Kalender & Tasks.',
+        description: 'Tagesplan, Aufgaben und Termine – mit der eigenen Nextcloud abgeglichen.',
         lang: 'de',
-        theme_color: '#121211',
-        background_color: '#121211',
+        theme_color: '#0E1012',
+        background_color: '#0E1012',
         display: 'standalone',
         orientation: 'portrait',
         start_url: base,
@@ -59,24 +59,7 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
-        // Schriften nach dem ersten Laden lokal halten → schneller Start, auch offline gleiche Optik
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'google-fonts-css' }
-          },
-          {
-            urlPattern: ({ url }) => url.origin === 'https://fonts.gstatic.com',
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-files',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] }
-            }
-          }
-        ]
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', '**/commissioner-latin-wght-*.woff2']
       }
     })
   ]

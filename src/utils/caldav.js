@@ -1,7 +1,7 @@
 import { toISODate, addDays, toCalDavUtcStamp } from './dates.js';
 
 export const CONTEXT_TAGS = [
-  { id: '@deep', label: 'Deep', hint: 'Konzentriert am Stück' },
+  { id: '@deep', label: 'Konzentriert', hint: 'Konzentriert am Stück' },
   { id: '@leicht', label: 'Leicht', hint: 'Wenig Energie oder kurz' },
   { id: '@unterwegs', label: 'Unterwegs', hint: 'Außer Haus erledigen' }
 ];
@@ -544,6 +544,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   let timeSlot = '';
   let projectId = '';
   let deferCount = 0;
+  let whenWhere = '';
   let hasRecurrence = false;
   let rrule = '';
   const rawCategories = [];
@@ -621,6 +622,9 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
       case 'X-KLARHEIT-WAITING-FOR':
         waitingFor = unescapeIcsText(prop.value).trim();
         break;
+      case 'X-KLARHEIT-WHEN-WHERE':
+        whenWhere = unescapeIcsText(prop.value).trim();
+        break;
       default:
         break;
     }
@@ -663,6 +667,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     contexts,
     otherCategories,
     waitingFor,
+    whenWhere,
     projectId,
     deferCount,
     hasRecurrence,
@@ -730,7 +735,8 @@ const MANAGED_VTODO_PROPS = new Set([
   'X-KLARHEIT-TIME-SLOT',
   'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
-  'X-KLARHEIT-WAITING-FOR'
+  'X-KLARHEIT-WAITING-FOR',
+  'X-KLARHEIT-WHEN-WHERE'
 ]);
 
 function buildManagedLines(task) {
@@ -787,6 +793,9 @@ function buildManagedLines(task) {
   }
   if (task.waitingFor && task.waitingFor.trim()) {
     lines.push(`X-KLARHEIT-WAITING-FOR:${escapeIcsText(task.waitingFor.trim())}`);
+  }
+  if (task.whenWhere && task.whenWhere.trim()) {
+    lines.push(`X-KLARHEIT-WHEN-WHERE:${escapeIcsText(task.whenWhere.trim())}`);
   }
   if (task.rrule && task.rrule.trim()) {
     lines.push(`RRULE:${task.rrule.trim()}`);

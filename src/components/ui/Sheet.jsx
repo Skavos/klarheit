@@ -5,6 +5,14 @@ import { useKeyboard } from '../../hooks/useKeyboard';
 // Stapel offener Sheets: Esc schließt nur das oberste, Scroll-Lock solange eines offen ist.
 const stack = [];
 
+/** Oberstes Fenster schließen (Zurück-Taste). Gibt false zurück, wenn keines offen ist. */
+export function closeTopSheet() {
+  const top = stack[stack.length - 1];
+  if (!top) return false;
+  top.close();
+  return true;
+}
+
 function lockScroll() {
   document.body.style.overflow = stack.length > 0 ? 'hidden' : '';
 }
@@ -17,7 +25,7 @@ const SIZES = {
 
 /**
  * Einziges Modal-/Bottom-Sheet-Primitive der App.
- * - Serif-Titel, optionaler Untertitel
+ * - Titel, optionaler Untertitel
  * - × schließt (verwirft); auto-speichernde Editoren blenden × aus und nutzen „Fertig“ im Footer
  * - Footer liegt in der Daumenzone und bleibt über der Tastatur
  */
@@ -47,7 +55,7 @@ export default function Sheet({
 
   useEffect(() => {
     if (!open) return undefined;
-    const token = {};
+    const token = { close: () => onCloseRef.current?.() };
     tokenRef.current = token;
     stack.push(token);
     setZ(50 + stack.length * 2);
@@ -72,7 +80,7 @@ export default function Sheet({
 
   return (
     <div
-      className="fixed inset-x-0 top-0 flex items-end justify-center bg-[var(--scrim)] backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-x-0 top-0 flex items-end justify-center bg-[var(--scrim)] sm:items-center"
       style={{ zIndex: z, bottom: inset }}
       onClick={onClose}
     >
@@ -82,13 +90,13 @@ export default function Sheet({
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
         {...(Tag === 'form' ? formProps : {})}
-        className={`flex w-full flex-col border-t border-subtle bg-surface sm:rounded-xl sm:border ${
+        className={`flex w-full flex-col bg-canvas sm:rounded-lg ${
           SIZES[size]
-        } rounded-t-2xl ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
+        } rounded-t-lg ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >
         {/* Griff als ruhiger Hinweis auf Bottom-Sheet */}
         <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-9 rounded-full bg-strong/40" />
+          <span className="h-1 w-9 rounded-full bg-strong/60" />
         </div>
 
         {(title || showClose || headerAside) && (
@@ -100,7 +108,7 @@ export default function Sheet({
                   {title}
                 </h2>
               )}
-              {subtitle && <p className="mt-1 text-xs leading-relaxed text-secondary">{subtitle}</p>}
+              {subtitle && <p className="mt-1 text-sm leading-relaxed text-secondary">{subtitle}</p>}
             </div>
             <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
               {headerAside}

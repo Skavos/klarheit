@@ -8,7 +8,12 @@ import {
   formatTimeRange,
   eventTimeState,
   buildDays,
-  quickDates
+  quickDates,
+  dayParts,
+  isActiveFocusToday,
+  isUpcomingFocus,
+  tasksOnDay,
+  pickPrompt
 } from '../src/utils/dates.js';
 import { splitLinks } from '../src/utils/links.js';
 
@@ -76,4 +81,46 @@ test('splitLinks: Roh-URLs → gekürzte Link-Chips', () => {
   assert.equal(parts[1].href, 'https://www.13munich.de/events?id=4');
   assert.equal(splitLinks('ohne link')[0].type, 'text');
   assert.equal(splitLinks('www.example.org.')[0].href, 'https://www.example.org');
+});
+
+const T = (over) => ({ id: 'x', title: 'x', status: 'next', isFocus: false, focusDate: '', dueDate: '', startDate: '', ...over });
+
+test('dayParts: Wochentag, Monat und ISO-Kalenderwoche auch am Jahreswechsel', () => {
+  assert.deepEqual(dayParts('2026-12-15'), { day: 15, weekday: 'Dienstag', month: 'Dezember', week: 51 });
+  assert.equal(dayParts('2027-01-01').week, 53);
+  assert.equal(dayParts('2027-01-04').week, 1);
+  assert.equal(dayParts('2024-12-30').week, 1);
+});
+
+test('Für morgen Vorgemerktes zählt heute noch nicht als wichtig', () => {
+  const task = T({ isFocus: true, focusDate: '2026-12-16' });
+  assert.equal(isActiveFocusToday(task, '2026-12-15'), false);
+  assert.equal(isUpcomingFocus(task, '2026-12-15'), true);
+  assert.equal(isActiveFocusToday(task, '2026-12-16'), true);
+  assert.equal(isUpcomingFocus(task, '2026-12-16'), false);
+  assert.equal(isUpcomingFocus({ ...task, status: 'done' }, '2026-12-15'), false);
+});
+
+test('tasksOnDay: jede Aufgabe einmal, wichtig vor fällig vor Start, Erledigtes nicht', () => {
+  const d = '2026-12-16';
+  const list = tasksOnDay(
+    [
+      T({ id: 'start', startDate: d }),
+      T({ id: 'due', dueDate: d, startDate: d }),
+      T({ id: 'imp', isFocus: true, focusDate: d, dueDate: d }),
+      T({ id: 'done', dueDate: d, status: 'done' }),
+      T({ id: 'other', dueDate: '2026-12-17' })
+    ],
+    d
+  );
+  assert.deepEqual(list.map((x) => [x.task.id, x.reason]), [['imp', 'important'], ['due', 'due'], ['start', 'start']]);
+});
+
+test('pickPrompt: höchstens ein Hinweis, der wichtigste zuerst', () => {
+  const all = { evening: true, dayClosed: false, hasTasks: true, staleCount: 2, overdueCount: 3, welcomeBack: true, reviewDue: true };
+  assert.equal(pickPrompt(all), 'close');
+  assert.equal(pickPrompt({ ...all, evening: false }), 'stale');
+  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0 }), 'welcome');
+  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, overdueCount: 1 }), 'review');
+  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, welcomeBack: false, reviewDue: false }), null);
 });

@@ -6,7 +6,7 @@ import { formatDate, quickDates, toISODate } from '../../utils/dates';
  * Ruhige Datumsauswahl:
  * - EIN neutrales Feld zeigt das gewählte Datum auf Deutsch („Morgen, Mo., 21. Dez.“) —
  *   kein englischer Platzhalter, keine Signalfarbe.
- * - Darunter dezente 1-Tap-Abkürzungen (Heute / Morgen / Montag) ohne Aktiv-Hervorhebung.
+ * - Darunter 1-Tap-Abkürzungen (Heute / Morgen / Montag).
  * - Der native Picker liegt unsichtbar über dem Feld.
  * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (z. B. „Planen“ bei Überfälligem).
  */
@@ -17,11 +17,12 @@ export default function DateField({
   clearable = true,
   placeholder = 'Kein Datum',
   mode = 'field',
+  skipToday = false,
   className = ''
 }) {
   const id = useId();
   const today = toISODate();
-  const quick = quickDates(today);
+  const quick = quickDates(today).filter((q) => !(skipToday && q.id === 'today'));
 
   const relative = value ? formatDate(value, { relative: true }) : '';
   const full = value ? formatDate(value, { weekday: true }) : '';
@@ -49,7 +50,8 @@ export default function DateField({
       key={q.id}
       type="button"
       onClick={() => onChange(q.value)}
-      className="tap inline-flex min-h-[36px] items-center rounded-lg px-2.5 text-xs text-secondary transition-colors hover:bg-elevated hover:text-primary"
+      aria-pressed={mode === 'field' ? value === q.value : undefined}
+      className={`chip ${mode === 'field' && value === q.value ? 'chip-active' : ''}`}
     >
       {q.label}
     </button>
@@ -75,7 +77,7 @@ export default function DateField({
               type="button"
               onClick={() => onChange('')}
               aria-label={label ? `${label} entfernen` : 'Datum entfernen'}
-              className="absolute right-0 top-0 z-10 flex h-11 w-11 items-center justify-center rounded-lg text-secondary hover:text-primary"
+              className="absolute right-0 top-0 z-10 flex h-12 w-[48px] items-center justify-center rounded-lg text-secondary hover:text-primary"
             >
               <X className="h-4 w-4" strokeWidth={1.8} />
             </button>
@@ -83,10 +85,10 @@ export default function DateField({
         </div>
       )}
 
-      <div className={`flex flex-wrap items-center gap-x-1 gap-y-2 ${mode === 'field' ? '-ml-2.5 mt-1' : '-ml-2.5'}`}>
+      <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-2 ${mode === 'field' ? 'mt-2' : ''}`}>
         {quick.map(shortcut)}
         {mode === 'pick' && (
-          <span className="tap relative inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 text-xs text-secondary hover:bg-elevated hover:text-primary">
+          <span className="chip relative">
             <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
             Anderes Datum
             {picker}

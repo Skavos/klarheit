@@ -1,42 +1,79 @@
 # UX-Prüfung Klarheit (Dezember 2026)
 
-Geprüft wurde der Code und die laufende App (Handy-Ansicht 393 × 852, hell und dunkel) gegen Nielsens Heuristiken, die kognitiven Gesetze (Fitts, Hick, Arbeitsgedächtnis), mobile Ergonomie, WCAG und die verhaltenspsychologischen Befunde zu To-do-Apps. Das ist eine **Ein-Personen-Expertenprüfung**: Sie findet erfahrungsgemäß etwa ein Drittel der Probleme. Den Rest finden nur Tests mit anderen Menschen (siehe unten).
+Zweite, gründlichere Runde: Code, laufende App (393 × 852, 360 × 740, Desktop, hell/dunkel, Schrift 200 %) und Forschung zu Aufgabenplanung. Weiterhin eine **Prüfung am Schreibtisch durch eine Person**; was echte Tests braucht, steht unten. Die erste Runde ist am Ende zusammengefasst.
 
-## Ergebnis nach Kernaufgaben
+## Was gestört hat
 
-| Kernaufgabe | Tipps (vorher → nachher) | Bewertung |
+- **Heute war überladen:** Kalender mit drei Ansichten oben, Filter für eine Handvoll Aufgaben, drei Symbole pro Zeile, dauerhafter Kasten „2× verschoben“, Wochencheck-Knopf auf jeder Seite. „Fällig“ lag unter dem Bildschirmrand, der Plus-Knopf verdeckte Sterne.
+- **Listen:** fünf Reiter mit Zahlen, der letzte abgeschnitten.
+- **Inbox:** „Heute“ fehlte, der häufigste Weg („Nächster Schritt“) brauchte immer ein Formular, „Projekt“ und „Später“ gaben keine Rückmeldung.
+- **Text ging verloren,** wenn man das Erfassen-Fenster versehentlich zutippte.
+- **Der Wochencheck gab alten Aufgaben ohne Datum ein künstliches** („Morgen“).
+- **Zurück-Taste** hatte keine Funktion für offene Fenster.
+- **Sprache:** „Deep“, „Modus“, „Fokus“, „Altlasten“, „versorgte Projekte“, „Gefahrenbereich“.
+- **Aussehen:** Creme, Terrakotta, Serifentitel und Inter sind das derzeit typische Bild generierter Oberflächen ([Beispielliste](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design)).
+
+## Kernaufgaben in Tipps
+
+| Aufgabe | vorher | jetzt |
 |---|---|---|
-| Aufgabe erfassen | + → tippen → Enter (1 Tipp + Text) | Schon vorher gut: Feld ist sofort aktiv, Details eingeklappt. **Neu:** Rückmeldung, wohin die Aufgabe ging („In der Inbox gespeichert“) mit Rückgängig; Erfassen direkt vom App-Icon (langes Drücken) und über „Teilen → Klarheit“. |
-| Für heute planen | Stern oder „Fokus-Aufgabe wählen“ (1–2 Tipps) | Gut: höchstens 3 Fokus-Aufgaben, sanfte Grenze mit „Trotzdem als 4.“ (Autonomie bleibt). |
-| Erledigen | 1 Tipp | **Neu:** Der Kreis füllt sich sichtbar mit Haken, erst dann verschwindet die Zeile (vorher verschwand sie im selben Moment). Rückgängig per Snackbar war schon da. |
-| Verschieben | „Planen“ → Heute / Morgen / **Montag** / Datum / Später | **Neu:** „Montag“ statt „Nächste Woche“ (= +7 Tage, also z. B. Donnerstag → Donnerstag). Ein Wochenstart ist ein natürlicher Neuanfang. Sonntags heißt der dritte Knopf „In einer Woche“, weil „Morgen“ dann schon Montag ist. |
-| Tagesrückblick | – → abends automatisch | **Neu:** Ab 18 Uhr eine ruhige Karte „Tagesabschluss“: was heute erledigt ist, was morgen ansteht, und dass offene Fokus-Aufgaben morgen früh kurz abgefragt werden. „Tag abschließen“ blendet sie für heute aus. |
-| Löschen | Mülleimer → Dialog → Bestätigen (+ Rückgängig) | **Neu:** Mülleimer → fertig, 5 s Rückgängig. Die zusätzliche Rückfrage für einzelne Aufgaben entfällt (Rückgängig stellt auch in Nextcloud wieder her). Projekte, Termine und „Alles löschen“ fragen weiter nach. |
+| Aufgabe in die Inbox | 1 + Text | 1 + Text |
+| Aufgabe für morgen erfassen | 4 | 3 |
+| Aus der Inbox für heute vormerken | 4 | 1 |
+| Aus der Inbox in „Zu tun“ | 2 | 1 |
+| Drei Aufgaben für heute aussuchen | 6 | 5 |
+| Erledigen | 1 | 1 |
+| Überfälliges auf Montag | 2 | 2 |
+| Morgen planen | ging nur einzeln | 2, wenn die Vorauswahl passt |
 
-## Was schon vorher gut war
+Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 
-- **Keine roten Überfällig-Zähler, keine Streaks, keine Badges.** Überfälliges zeigt ein ruhiges „Planen“, ab 2 überfälligen Aufgaben gibt es „Alle neu planen“.
-- **Daumenzone:** Erfassen-Knopf und Navigation unten, Haupt-Knöpfe in Sheets unten. Alle Ziele ≥ 44 px (sichtbar 36 px plus unsichtbarer Rand).
-- **Eine Entscheidung zur Zeit** in der Inbox; „Kleinster konkreter erster Schritt“ statt Projektname (Fogg: Hürde senken).
-- **Projekte ohne nächsten Schritt** werden markiert; der Wochencheck führt durch fünf Schritte, überspringt leere und endet mit „N Aufgaben diese Woche geschafft“ (Peak-End).
-- **Mehrfach Verschobenes** bekommt das Angebot „Kleinerer Schritt“ statt Druck.
-- **Technik:** Lighthouse (Handy-Simulation) Performance 98, Barrierefreiheit 100, Best Practices 100; LCP 2,0 s, CLS 0, TBT 20 ms. Offline-fähig.
+## Was sich geändert hat und warum
 
-## Weitere Änderungen dieser Prüfung
+| Änderung | Grund |
+|---|---|
+| **„Tag abschließen“** ab 18 Uhr: Erledigtes, dann „Was zählt morgen?“ (offenes Wichtiges ist vorausgewählt). Danach zeigt „Heute“ den nächsten Tag. | Ein konkreter Plan für Unerledigtes nimmt störende Gedanken daran ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/)). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). |
+| **Drei sichtbare Plätze** für „Heute wichtig“, eine vierte geht nach Rückfrage. | Die Grenze ist zu sehen, statt erst als Meldung zu kommen. Drei ist eine Faustregel, keine gemessene Zahl. |
+| **„Wann und wo?“** als freiwilliges Feld, nur bei wichtigen Aufgaben. | Wenn-dann-Pläne wirken ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig aber meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). |
+| **Termine und Aufgaben kommender Tage zusammen** unter „Nächste Tage“. | Tagespläne verlieren bei vielen Unterbrechungen an Wirkung, Pläne mit Blick auf Störungen nicht ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). |
+| **Mehrfach Verschobenes:** Hinweis und „Kleiner machen“ erst beim Verschieben. | Wiederholtes Verschieben spricht eher für bestehende Absicht als für Aufgeben ([Auswertung von 24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Ein Dauerhinweis wäre ein Vorwurf. |
+| **Höchstens ein Hinweis** auf „Heute“. Reihenfolge: Tagesabschluss, Übriges von gestern, Rückkehr nach Pause, Wochencheck. | Mehrere Hinweise konkurrieren miteinander und mit den Aufgaben. |
+| **Inbox mit vier Ein-Tipp-Antworten,** Seltenes hinter „Mehr“, alles mit Rückgängig. | Umkehrbar statt Rückfrage. |
+| **Vier Listen ohne Zahlen,** Geplantes als Abschnitt in „Zu tun“, Filter erst ab acht Aufgaben. | Zu viel Auswahl schadet nicht immer ([Scheibehenne 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf)); der Filter kostete hier aber Platz, ohne bei kurzen Listen zu helfen. |
+| **Plus-Knopf in der Navigation,** Zurück-Taste schließt Fenster, verworfener Text lässt sich zurückholen. | Nichts verdeckt Inhalt, Verhalten wie in anderen Android-Apps. |
+| **Aussehen: Wie Handy / Hell / Dunkel.** | Vorher nur an/aus. Bestehende Einstellung bleibt erhalten. |
+| **Abgleich:** Was während des Ladens geändert wird, springt nicht mehr zurück. | Fehler im bisherigen Ablauf. |
 
-- **„Check“ → „Wochencheck“**: „Check“ war kein Wort aus dem Alltag und unklar (Krug). Lighthouse meldete außerdem, dass der sichtbare Text nicht zum Screenreader-Namen passte.
-- **Lesbarkeit:** Sekundärtext (Datumsangaben, Hinweise) jetzt ≥ 7:1 (AAA) in Hell und Dunkel, vorher im hellen Modus auf Karten nur 5,9:1. Navigationsbeschriftung und Modus-Chips von 11 auf 12 px. Ein Test (`tests/contrast.test.js`) prüft alle Farbpaare bei jedem `npm test`.
-- **Inbox-Zahl** in der Navigation neutral statt in Akzentfarbe — eine Zahl ist eine Information, kein Alarm.
-- **„Fokus von gestern“** heißt nach mehreren Tagen Pause ehrlich „Fokus vom letzten Mal“; der Hinweistext ist kürzer.
-- **Wiedereinstieg:** Wer die App 3+ Tage nicht geöffnet hat und mehrere überfällige Aufgaben hat, sieht „Schön, dass du wieder da bist“ mit dem Neu-Verteilen schon aufgeklappt (Fresh-Start-Effekt, Rückkehr belohnen statt bestrafen).
-- **Modus-Filter in „Listen“** nur noch, wenn in diesem Tab mindestens zwei Modi vorkommen (wie schon auf „Heute“). Weniger Optionen ohne Nutzen (Hick).
-- **Schriften** werden nach dem ersten Laden offline zwischengespeichert.
+### Zum System dahinter
+
+Klarheit folgt weiter GTD (Inbox, nächste Schritte, Projekte, Warten, Später), weil die Nextcloud-Listen so aufgebaut sind. Belegt ist GTD als Ganzes nicht: Gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/), keine Wirksamkeitsstudie. Belegt sind einzelne Teile (Aufschreiben, konkret planen). Deshalb steht „Heute“ im Mittelpunkt und die Listen sind Vorrat.
+
+## Gestaltung
+
+Vorbild sind die **Papierstreifen der Fluglotsen**: ein Streifen pro Vorgang mit festen Feldern, auf einer Leiste gestapelt; Lage und Halterfarbe haben Bedeutung ([Skybrary](https://skybrary.aero/index.php/Flight_Progress_Strips), [Mackay 2000](https://www.lri.fr/~mackay/pdffiles/TOCHI2000.SaferPaper.pdf)).
+
+- Links Kasten oder Uhrzeit, Mitte Text, rechts Aktion. Überall gleich.
+- Farbkante nur für „heute wichtig“ und den laufenden Termin.
+- Liegengebliebenes ist ein Stück herausgezogen statt rot. Das ist eine eigene Entscheidung, keine Regel aus der Flugsicherung.
+- Freier Platz ist eine Rille in der Leiste.
+- Schrift Commissioner, lokal eingebunden (kein Abruf bei Google). Humanistische Schriften sind auf einen Blick etwas besser lesbar ([Studie, kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)).
+- Dunkel in den Schiefertönen des Launchers Calm, damit es beim Wischen nicht aufblitzt.
+- Die Begriffe des Vorbilds kommen in der App nicht vor.
+
+## Geprüft
+
+- `npm test`: Tageslogik, Hinweis-Reihenfolge, Abgleich, „Wann und wo?“ über Nextcloud-Format, alle Farbpaare (Haupttext ≥ 7:1).
+- Durchgeklickt im Browser (Chromium, Handygröße): Erfassen, Inbox, Verschieben, Aussuchen, Abschluss, Wochencheck, jeweils mit Rückgängig, dazu Zurück-Taste und Darstellung.
+- Schrift 200 %: kein seitliches Scrollen, Zeilen brechen um.
+- Lighthouse (Handy-Simulation): vorher 98 / 100 / 100, nachher 99 / 100 / 100 (Leistung, Barrierefreiheit, Best Practices); LCP 2,0 → 1,8 s, CLS 0.
+
+**Nicht geprüft:** echter Abgleich mit einer Nextcloud, Firefox, das Handy selbst, TalkBack.
 
 ## Bewusst nicht geändert
 
-- **„Wann und wo“ (Wenn-dann-Plan):** Zeitfenster gab es schon und wurden im Commit „weniger Nudges“ wieder aus der Oberfläche genommen. Das Datenfeld existiert noch. Nicht ohne Rücksprache wieder einbauen.
-- **Erinnerungen:** Klarheit selbst schickt keine Benachrichtigungen; Erinnerungen laufen über Tasks.org/Nextcloud. Dort auf wenige feste Zeiten achten.
-- **„Heute“ auf 3 begrenzen:** Die Fokus-Liste ist begrenzt, „Fällig“ nicht — fällige Termine sind echte Deadlines und sollen nicht versteckt werden.
+- **Erinnerungen** laufen weiter über Tasks.org/Nextcloud.
+- **„Fällig“ ist nicht begrenzt:** echte Fristen sollen nicht verschwinden.
+- **Listennamen und Kategorien in Nextcloud** bleiben (`Next Actions`, `Fokus` …), damit Tasks.org weiter passt.
 
 ## Was noch mit Menschen getestet werden muss
 
@@ -47,3 +84,7 @@ Eine Prüfung am Schreibtisch ersetzt das nicht. Vorschlag, klein und wiederholb
 3. **TalkBack** an und eine Aufgabe erfassen und abhaken. **Schriftgröße 200 %** (Android-Einstellungen) und prüfen, ob Navigation und Snackbar noch passen.
 4. **2 Wochen Tagebuch** zur eigenen Nutzung: Wo hat es gehakt? Habe ich erledigt, was mir wichtig war? Fühle ich mich nach dem Öffnen klarer oder gestresster?
 5. **Nach 4 Wochen** Wohlbefinden prüfen, nicht Nutzungsdauer.
+
+## Erste Runde (kurz)
+
+Rückmeldung mit Rückgängig beim Erfassen, sichtbarer Haken vor dem Verschwinden, „Montag“ statt „+7 Tage“, Löschen ohne Dialog, freundlicher Wiedereinstieg nach Pausen, Text ≥ 7:1, Erfassen über App-Icon und „Teilen“. Alles davon gilt weiter.

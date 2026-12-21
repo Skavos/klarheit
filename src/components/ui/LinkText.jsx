@@ -17,7 +17,7 @@ export default function LinkText({ text, className = '' }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto relative z-10 mx-0.5 inline-flex max-w-full items-center gap-0.5 rounded-md border border-subtle bg-elevated px-1.5 align-baseline text-[0.9em] text-accent underline-offset-2 hover:underline"
+            className="pointer-events-auto relative z-10 mx-0.5 inline-flex max-w-full items-center gap-0.5 rounded-sm border border-subtle px-1 align-baseline text-[0.9em] text-accent underline-offset-2 hover:underline"
           >
             <span className="truncate">{p.label}</span>
             <span aria-hidden="true">↗</span>

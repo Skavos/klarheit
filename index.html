@@ -1,19 +1,26 @@
 <!doctype html>
-<html lang="de" class="dark">
+<html lang="de">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#121211" />
+    <meta name="theme-color" content="#0E1012" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
-      rel="stylesheet"
-    />
+    <script>
+      // Hell/Dunkel vor dem ersten Bild setzen, damit nichts aufblitzt (danach übernimmt useLocalStore)
+      (function () {
+        var theme = 'auto';
+        try {
+          var s = (JSON.parse(localStorage.getItem('klarheit_gtd_v2')) || {}).settings || {};
+          theme = s.theme || (s.darkMode === true ? 'dark' : s.darkMode === false ? 'light' : 'auto');
+        } catch (e) {}
+        if (theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.classList.add('dark');
+      })();
+    </script>
+    <meta name="description" content="Tagesplan, Aufgaben und Termine, mit der eigenen Nextcloud abgeglichen." />
     <title>Klarheit</title>
   </head>
   <body class="bg-canvas text-primary antialiased selection:bg-focus-soft">

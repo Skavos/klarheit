@@ -14,6 +14,7 @@ import {
   deleteEventFromNextcloud,
   getDefaultWritableCalendar
 } from '../utils/caldav';
+import { keepLocalEdits } from '../utils/merge';
 
 const STORAGE_KEY = 'klarheit_gtd_v2';
 const LEGACY_STORAGE_KEY = 'klarheit_gtd_v1';
@@ -68,6 +69,7 @@ function normalizeTask(t) {
     contexts: normalizeContexts(t.contexts),
     otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
     waitingFor: t.waitingFor || '',
+    whenWhere: t.whenWhere || '',
     projectId: t.projectId || '',
     deferCount: Number(t.deferCount || 0),
     hasRecurrence: Boolean(t.hasRecurrence),
@@ -76,6 +78,13 @@ function normalizeTask(t) {
     updatedAt: t.updatedAt || t.createdAt || today,
     completedAt: status === 'done' ? t.completedAt || t.updatedAt || today : ''
   };
+}
+
+/** Darstellung lesen; ältere Stände kannten nur darkMode an/aus. */
+function readTheme(settings) {
+  if (['auto', 'light', 'dark'].includes(settings?.theme)) return settings.theme;
+  if (settings?.darkMode !== undefined) return settings.darkMode ? 'dark' : 'light';
+  return 'auto';
 }
 
 function loadState() {
@@ -92,11 +101,12 @@ function loadState() {
       tasks: parsed.tasks.map(normalizeTask),
       events: Array.isArray(parsed.events) ? parsed.events : [],
       settings: {
-        darkMode: prevSettings.darkMode !== undefined ? Boolean(prevSettings.darkMode) : true,
+        theme: readTheme(prevSettings),
         lastBackupAt: prevSettings.lastBackupAt || '',
         lastReviewAt: prevSettings.lastReviewAt || '',
         lastSeenDate: prevSettings.lastSeenDate || '',
         dayClosedAt: prevSettings.dayClosedAt || '',
+        reviewSnoozedAt: prevSettings.reviewSnoozedAt || '',
         focusDoneToday:
           prevSettings.focusDoneToday?.date === toISODate()
             ? prevSettings.focusDoneToday
@@ -203,6 +213,8 @@ export function useLocalStore() {
   const syncingRef = useRef(false);
   const syncChainRef = useRef(Promise.resolve());
   const debounceTimersRef = useRef(new Map());
+  // Ids, die während eines laufenden Abgleichs geändert wurden (siehe keepLocalEdits)
+  const touchedRef = useRef(new Set());
 
   const persistQueue = useCallback((nextQueue) => {
     queueRef.current = nextQueue;
@@ -241,18 +253,18 @@ export function useLocalStore() {
     };
   }, []);
 
-  // Apply dark mode + theme-color meta
+  // Darstellung anwenden; „auto“ folgt dem Handy, auch wenn es abends umschaltet
   useEffect(() => {
-    const root = document.documentElement;
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (data.settings.darkMode) {
-      root.classList.add('dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#121211');
-    } else {
-      root.classList.remove('dark');
-      if (themeMeta) themeMeta.setAttribute('content', '#F5F3EE');
-    }
-  }, [data.settings.darkMode]);
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = data.settings.theme === 'dark' || (data.settings.theme !== 'light' && query.matches);
+      document.documentElement.classList.toggle('dark', dark);
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1012' : '#D5DEE2');
+    };
+    apply();
+    query.addEventListener('change', apply);
+    return () => query.removeEventListener('change', apply);
+  }, [data.settings.theme]);
 
   const executeOpOnNextcloud = useCallback(async (nc, op) => {
     if (op.type === 'delete') {
@@ -376,6 +388,8 @@ export function useLocalStore() {
         opId: generateUid()
       };
 
+      touchedRef.current.add(op.eventId || op.event?.id || op.taskId || op.task?.id);
+
       // Update queueRef synchronously BEFORE scheduling network dispatch (fixes microtask race)
       mutateQueue((prev) => coalesceQueue(prev, opWithId));
 
@@ -432,13 +446,14 @@ export function useLocalStore() {
         }
 
         // 2. Pull fresh events & tasks from Nextcloud
+        touchedRef.current = new Set(queueRef.current.map((op) => op.eventId || op.event?.id || op.taskId || op.task?.id));
         const { events, tasks } = await pullAllFromNextcloud(nc);
         const nowIso = new Date().toISOString();
 
         setData((prev) => ({
           ...prev,
-          events,
-          tasks,
+          events: keepLocalEdits(events, prev.events, touchedRef.current),
+          tasks: keepLocalEdits(tasks, prev.tasks, touchedRef.current),
           settings: {
             ...prev.settings,
             nextcloud: {
@@ -523,7 +538,7 @@ export function useLocalStore() {
         dueDate: partial.dueDate || '',
         startDate: partial.startDate || '',
         isFocus: Boolean(partial.isFocus),
-        focusDate: partial.isFocus ? today : '',
+        focusDate: partial.isFocus ? partial.focusDate || today : '',
         focusStartedAt: partial.isFocus ? today : '',
         timeSlot: partial.timeSlot || '',
         contexts: partial.contexts || [],
@@ -645,7 +660,7 @@ export function useLocalStore() {
         const isPureTextTyping =
           !needsMove &&
           patchKeys.length > 0 &&
-          patchKeys.every((k) => k === 'title' || k === 'details' || k === 'waitingFor');
+          patchKeys.every((k) => ['title', 'details', 'waitingFor', 'whenWhere'].includes(k));
 
         if (needsMove) {
           enqueueAndPush({
@@ -973,7 +988,7 @@ export function useLocalStore() {
       tasks: parsed.tasks.map(normalizeTask),
       events: Array.isArray(parsed.events) ? parsed.events : [],
       settings: {
-        darkMode: Boolean(parsed.settings?.darkMode),
+        theme: readTheme(parsed.settings),
         lastBackupAt: parsed.settings?.lastBackupAt || '',
         lastReviewAt: parsed.settings?.lastReviewAt || '',
         nextcloud: {
@@ -998,7 +1013,7 @@ export function useLocalStore() {
       ...sample,
       settings: {
         ...sample.settings,
-        darkMode: prev.settings.darkMode
+        theme: prev.settings.theme
       }
     }));
   }, [persistQueue]);

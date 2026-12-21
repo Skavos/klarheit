@@ -32,8 +32,8 @@ export function createInitialData() {
       {
         id: 'demo-1',
         uid: 'demo-1',
-        title: 'Nextcloud-Bridge in den Einstellungen verbinden',
-        details: 'Oben rechts auf das Sync-Symbol tippen und Worker-URL + App-Passwort eintragen.',
+        title: 'Nextcloud in den Einstellungen verbinden',
+        details: 'Oben rechts auf das Zahnrad tippen, dann Worker-Adresse und App-Passwort eintragen.',
         status: 'next',
         originList: 'next',
         listHref: '',
@@ -105,7 +105,7 @@ export function createInitialData() {
         id: 'demo-4',
         uid: 'demo-4',
         title: 'Bachelorarbeit / Semesterprojekt strukturieren',
-        details: 'Projekt-Beispiel: Im Wochencheck prüfen, ob es einen klaren nächsten Schritt gibt.',
+        details: 'Ein Projekt ist alles, was mehr als einen Schritt braucht.',
         status: 'projects',
         originList: 'projects',
         listHref: '',
@@ -225,7 +225,7 @@ export function createInitialData() {
     events: [
       {
         id: 'demo-e1',
-        title: 'Vorlesung (Beispiel — wird durch Nextcloud ersetzt)',
+        title: 'Vorlesung (Beispiel)',
         date: today,
         startTime: '11:30',
         endTime: '13:00',
@@ -261,7 +261,7 @@ export function createInitialData() {
       }
     ],
     settings: {
-      darkMode: true,
+      theme: 'auto',
       lastBackupAt: '',
       lastReviewAt: '',
       nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
@@ -283,7 +283,7 @@ export function createEmptyData(existingSettings = null) {
           }
         }
       : {
-          darkMode: true,
+          theme: 'auto',
           lastBackupAt: '',
           lastReviewAt: '',
           nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }

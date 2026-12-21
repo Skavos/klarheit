@@ -1,20 +1,12 @@
 import React from 'react';
-import {
-  formatDate,
-  formatTimeRange,
-  formatDurationHours,
-  eventTimeState,
-  toISODate,
-  minutesNow
-} from '../../utils/dates';
+import { formatDate, formatDurationHours, eventTimeState, toISODate, addDays, minutesNow } from '../../utils/dates';
 
 const PRIMARY_CAL = /^(personal|persönlich|privat)$/i;
 
-/** Eine Terminzeile — zeitbewusst: vergangen gedimmt, laufend orange markiert. */
+/** Terminstreifen: links Beginn und Ende untereinander, daneben Titel und Ort. Laufendes trägt die Halterkante. */
 export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMinutes }) {
   const state = eventTimeState(ev, today, nowMinutes);
   const isNow = state === 'now' && !ev.allDay;
-  // Vergangenes dezent abgedimmt — per Farbton statt Opazität, damit ≥ 4,5:1 erhalten bleibt
   const past = state === 'past';
   const sub = [
     ev.location,
@@ -25,114 +17,102 @@ export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMin
   return (
     <Tag
       {...(onSelect ? { type: 'button', onClick: () => onSelect(ev) } : {})}
-      className={`relative grid w-full min-h-[44px] grid-cols-[88px_1fr] items-baseline gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-        onSelect ? 'hover:bg-elevated' : ''
-      } ${isNow ? 'bg-focus-soft' : ''}`}
+      className={`strip flex w-full items-stretch text-left ${isNow ? 'strip-held' : ''} ${onSelect ? 'hover:bg-elevated' : ''}`}
     >
       {(isNow || past) && <span className="sr-only">{isNow ? 'Läuft gerade:' : 'Vorbei:'}</span>}
-      {isNow && (
-        <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[3px] rounded-full bg-focus" />
-      )}
       <span
-        className={`whitespace-nowrap text-xs tabular-nums ${ev.allDay ? '' : 'font-mono'} ${
-          isNow ? 'font-medium text-accent' : past ? 'text-muted' : 'text-secondary'
+        className={`flex w-[4.25rem] shrink-0 flex-col justify-center py-2 pl-3.5 text-sm leading-tight tabular-nums ${
+          past ? 'text-muted' : 'text-primary'
         }`}
       >
-        {formatTimeRange(ev)}
-      </span>
-      <span className="min-w-0">
-        <span className={`block truncate text-sm leading-snug ${past ? 'text-muted' : 'text-primary'}`}>{ev.title}</span>
-        {sub.length > 0 && (
-          <span className={`mt-0.5 flex flex-wrap gap-x-3 text-xs ${past ? 'text-muted' : 'text-secondary'}`}>
-            {sub.map((s) => (
-              <span key={s} className="truncate">
-                {s}
-              </span>
-            ))}
-          </span>
+        {ev.allDay ? (
+          'Ganzer Tag'
+        ) : (
+          <>
+            <span className="font-semibold">{ev.startTime}</span>
+            {ev.endTime && <span className="text-muted">{ev.endTime}</span>}
+          </>
         )}
+      </span>
+      <span className="strip-cell flex min-h-[48px] min-w-0 flex-1 flex-col justify-center px-3 py-2">
+        <span className={`block break-words text-base leading-snug ${past ? 'text-muted' : 'text-primary'}`}>{ev.title}</span>
+        {sub.length > 0 && <span className="text-sm leading-snug text-secondary">{sub.join(', ')}</span>}
       </span>
     </Tag>
   );
 }
 
-/** Termine eines Tages in einer Karte (ohne Tageskopf) — für „Heute“ und „Morgen“. */
+/** Termine eines Tages. */
 export function EventList({ events, onSelectEvent, showCalendarName, emptyText = 'Keine Termine.' }) {
   const today = toISODate();
   const now = minutesNow();
+  if (events.length === 0) return <p className="text-[0.9375rem] text-secondary">{emptyText}</p>;
   return (
-    <div className="card p-1.5">
-      {events.length === 0 ? (
-        <p className="px-3 py-3.5 text-sm text-secondary">{emptyText}</p>
-      ) : (
-        <div className="space-y-0.5">
-          {events.map((ev) => (
-            <EventRow
-              key={ev.id}
-              ev={ev}
-              onSelect={onSelectEvent}
-              showCalendarName={showCalendarName}
-              today={today}
-              nowMinutes={now}
-            />
-          ))}
-        </div>
-      )}
+    <div className="rack">
+      {events.map((ev) => (
+        <EventRow key={ev.id} ev={ev} onSelect={onSelectEvent} showCalendarName={showCalendarName} today={today} nowMinutes={now} />
+      ))}
     </div>
   );
 }
 
+const REASON = { important: 'wichtig', due: 'fällig', start: 'startet' };
+
 /**
- * Gemeinsame Tageskarten-Komponente für „Heute → 7 Tage“ UND „Wochencheck → Schritt 5“.
- * Freie Tage erscheinen als schmale, dezente Zeile.
+ * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochencheck.
+ * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
-export function DayList({ days, onSelectEvent, showCalendarName }) {
+export function DayList({ days, onSelectEvent, onSelectTask, showCalendarName }) {
   const today = toISODate();
+  const tomorrow = addDays(today, 1);
   const now = minutesNow();
   return (
-    <div className="space-y-2">
+    <div className="space-y-5">
       {days.map((day) => {
         const label = formatDate(day.date, { weekday: true });
-        const prefix = day.date === today ? 'Heute' : '';
-        if (day.events.length === 0) {
-          return (
-            <div
-              key={day.date}
-              className="flex min-h-[32px] items-center justify-between gap-3 px-3 text-xs text-secondary"
-            >
-              <span className="tabular-nums">
-                {prefix && <span className="mr-2 font-medium text-primary">{prefix}</span>}
-                {label}
-              </span>
-              <span className="text-muted">Frei</span>
-            </div>
-          );
-        }
+        const name = day.date === today ? 'Heute, ' : day.date === tomorrow ? 'Morgen, ' : '';
+        const tasks = day.tasks || [];
+        const empty = day.events.length === 0 && tasks.length === 0;
         return (
-          <section key={day.date} className="card p-1.5" aria-label={label}>
-            <div className="flex items-baseline justify-between gap-3 px-3 pb-0.5 pt-1.5">
-              <h3 className="text-xs font-medium tabular-nums text-primary">
-                {prefix && <span className="mr-2 text-accent">{prefix}</span>}
+          <section key={day.date} aria-label={label} className={empty ? 'flex items-baseline justify-between' : 'space-y-2'}>
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className={`text-[0.9375rem] tabular-nums text-primary ${empty ? '' : 'font-semibold'}`}>
+                {name}
                 {label}
               </h3>
               {day.bookedMinutes > 0 && (
-                <span className="text-xs tabular-nums text-secondary">
-                  {formatDurationHours(day.bookedMinutes)} belegt
-                </span>
+                <span className="text-sm tabular-nums text-secondary">{formatDurationHours(day.bookedMinutes)} verplant</span>
               )}
             </div>
-            <div className="space-y-0.5">
-              {day.events.map((ev) => (
-                <EventRow
-                  key={ev.id}
-                  ev={ev}
-                  onSelect={onSelectEvent}
-                  showCalendarName={showCalendarName}
-                  today={today}
-                  nowMinutes={now}
-                />
-              ))}
-            </div>
+            {empty ? (
+              <span className="text-sm text-muted">frei</span>
+            ) : (
+              <div className="rack">
+                {day.events.map((ev) => (
+                  <EventRow
+                    key={ev.id}
+                    ev={ev}
+                    onSelect={onSelectEvent}
+                    showCalendarName={showCalendarName}
+                    today={today}
+                    nowMinutes={now}
+                  />
+                ))}
+                {tasks.map(({ task, reason }) => (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => onSelectTask(task)}
+                    className={`strip flex w-full items-stretch text-left hover:bg-elevated ${reason === 'important' ? 'strip-held' : ''}`}
+                  >
+                    <span className="flex w-[4.25rem] shrink-0 items-center pl-3.5 text-sm text-secondary">{REASON[reason]}</span>
+                    <span className="strip-cell flex min-h-[48px] min-w-0 flex-1 items-center break-words px-3 py-2 text-base leading-snug text-primary">
+                      {task.title}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
         );
       })}

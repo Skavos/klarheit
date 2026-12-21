@@ -1,12 +1,13 @@
-# Klarheit — Minimalistisches GTD-Cockpit für Nextcloud
+# Klarheit: Tagesplan, Aufgaben und Termine mit Nextcloud
 
-Ruhige, verhaltensorientierte PWA als Tages-Cockpit über deine bestehende Nextcloud-Infrastruktur:
+Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 
-- **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien + Kapazitäts-Check (`Std. belegt`). Schnelle Einzeltermine lassen sich direkt über `+` → `Termin` anlegen (synchron mit Fossify Calendar / Nextcloud).
+- **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien ; „Nächste Tage“ zeigt Termine und Aufgaben zusammen. Schnelle Einzeltermine lassen sich direkt über **+ → Termin** anlegen (synchron mit Fossify Calendar / Nextcloud).
 - **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & direkt einstellbaren Wiederholungen).
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
-- **Verhaltenspsychologische Leitplanken:** WIP-Limit von 3 Fokus-Aufgaben, Morgen-Fokus-Check-In, Prokrastinations-Unterbrecher ab 2× Verschieben, 3 klare Modi (`Deep`, `Leicht`, `Unterwegs`), Projekt-Verknüpfung, 5-Sekunden-Undo, geführter 5-Schritte-Wochencheck, Tagesabschluss am Abend (ab 18 Uhr) und ein Neu-Verteilen-Angebot nach ein paar Tagen Pause.
+- **Wenig auf einmal:** drei Plätze für „Heute wichtig“, höchstens ein Hinweis gleichzeitig, keine roten Zähler, keine Serien. Liegengebliebenes lässt sich mit zwei Tipps verschieben, fast alles mit einem Tipp rückgängig machen.
+- **Tag abschließen (ab 18 Uhr):** Erledigtes ansehen und festlegen, was morgen zählt. **Wochencheck:** in fünf Schritten durch alle Listen, leere werden übersprungen.
 - **Schnell erfassen:** Langes Drücken aufs App-Icon → „Erfassen“ oder „Inbox“. Aus anderen Apps über **Teilen → Klarheit** (Text oder Link landet vorausgefüllt im Erfassen-Fenster).
 
 Wie die App gegen UX- und Verhaltensforschung geprüft wurde und was noch mit echten Menschen getestet werden sollte: [`docs/UX-PRUEFUNG.md`](./docs/UX-PRUEFUNG.md).
@@ -15,16 +16,16 @@ Wie die App gegen UX- und Verhaltensforschung geprüft wurde und was noch mit ec
 
 1. Erstelle in Nextcloud unter **Einstellungen → Sicherheit → Geräte & Sitzungen** ein neues **App-Passwort** (z. B. `Klarheit PWA`).
 2. Lege bei [dash.cloudflare.com](https://dash.cloudflare.com) (kostenloser Free-Plan) unter **Workers & Pages → Create Worker** einen neuen Worker an und kopiere den Inhalt von [`cloudflare-worker/worker.js`](./cloudflare-worker/worker.js) hinein → **Deploy**.
-3. Öffne deine PWA unter `https://skavos.github.io/klarheit/`, tippe oben rechts auf das **Zahnrad (Einstellungen)**, trage deine Worker-URL, CalDAV-Home-URL, Benutzernamen und das App-Passwort ein und klicke auf **„Verbinden & Listen erkennen“**.
+3. Öffne deine PWA unter `https://skavos.github.io/klarheit/`, tippe oben rechts auf das **Zahnrad (Einstellungen)**, trage deine Worker-URL, CalDAV-Home-URL, Benutzernamen und das App-Passwort ein und klicke auf **„Verbinden“**.
 
 ## Lokal entwickeln
 
 ```bash
 npm install
 npm run dev
-npm test   # Datums-/Link-Formatter und Farbkontraste (WCAG)
+npm test   # Tageslogik, Abgleich, Formatierung und Farbkontraste (WCAG)
 ```
 
-Design-Tokens (Farben, Kontraste, Radien) liegen zentral in `src/index.css`, gemeinsame UI-Bausteine in `src/components/ui/` (Sheet, Bestätigungsdialog, Chip, Segmented, Checkbox, Datumsfeld, Tageskarten).
+Design-Tokens (Farben, Kontraste, Radien) liegen zentral in `src/index.css`, gemeinsame UI-Bausteine in `src/components/ui/` (Sheet, Bestätigungsdialog, Chip, Segmented, Checkbox, Datumsfeld, Tageslisten).
 
-Desktop-Shortcuts: `N` = Schnellerfassung, `E` = Neuer Termin, `R` = Sync, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Modal schließen.
+Desktop-Shortcuts: `N` = Schnellerfassung, `E` = Neuer Termin, `R` = Abgleichen, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Fenster schließen.

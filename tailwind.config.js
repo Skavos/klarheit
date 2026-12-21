@@ -7,29 +7,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: [
-          '"Inter"',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"Segoe UI"',
-          'Roboto',
-          'sans-serif'
-        ],
-        serif: [
-          '"Newsreader"',
-          'Georgia',
-          'Cambria',
-          '"Times New Roman"',
-          'serif'
-        ],
-        mono: [
-          '"IBM Plex Mono"',
-          'ui-monospace',
-          'SFMono-Regular',
-          'Menlo',
-          'Consolas',
-          'monospace'
-        ]
+        sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },
       colors: {
         canvas: 'var(--bg-canvas)',
@@ -55,10 +33,6 @@ export default {
           fill: 'var(--danger-fill)'
         },
         'on-accent': 'var(--text-on-accent)'
-      },
-      borderRadius: {
-        card: 'var(--radius-card)',
-        control: 'var(--radius-control)'
       }
     }
   },

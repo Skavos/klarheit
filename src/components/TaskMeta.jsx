@@ -5,8 +5,8 @@ import { addDays, formatDate, isActiveFocusToday, isUpcomingFocus, wasImportant,
 export const LIST_NAMES = { inbox: 'Eingang', next: 'Zu tun', projects: 'Projekte', waiting: 'Warten', someday: 'Später' };
 
 /**
- * Zusatz unter dem Titel, überall gleich: EINE Zeile. Erst die Tage (dunkel), dann Projekt, Liste und der
- * Anfang der Beschreibung (grau). Die Tage heißen wie in der Aufgabe: Start, fällig, wichtig.
+ * Zusatz unter dem Titel, überall gleich: EINE Zeile. Erst die Tage (dunkel), dann „Wann und wo“, Liste,
+ * Projekt und der Anfang der Beschreibung (grau). Die Tage heißen wie in der Aufgabe: Start, fällig, wichtig.
  */
 export default function TaskMeta({ task, projectName = '', showList = false, forDay = '', className = '' }) {
   const today = toISODate();
@@ -36,6 +36,7 @@ export default function TaskMeta({ task, projectName = '', showList = false, for
           {w}
         </MetaItem>
       ))}
+      {task.whenWhere?.trim() && task.status !== 'done' && <MetaItem>{task.whenWhere.trim()}</MetaItem>}
       {list && <MetaItem>{list}</MetaItem>}
       {projectName && <MetaItem>{projectName}</MetaItem>}
       {text && <MetaItem>{text}</MetaItem>}

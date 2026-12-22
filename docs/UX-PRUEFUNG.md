@@ -13,26 +13,40 @@ Zweite, gründlichere Runde: Code, laufende App (393 × 852, 360 × 740, Desktop
 - **Sprache:** „Deep“, „Modus“, „Fokus“, „Altlasten“, „versorgte Projekte“, „Gefahrenbereich“.
 - **Aussehen:** Creme, Terrakotta, Serifentitel und Inter sind das derzeit typische Bild generierter Oberflächen ([Beispielliste](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design)).
 
+## Planen und Aufräumen sind zurück (22. Dezember 2026, auf Wunsch)
+
+Das Vereinfachen ging zu weit. Tasks.org war Anregung, nicht Ziel. Ziel ist: alles übersichtlich planen, sich darauf verlassen, im Zweifel nachsehen und neu ordnen. Gestört hatten getrennte Begriffe, langes Suchen und zu volle Seiten, nicht die Funktionen selbst. **Dieser Abschnitt gilt vor allen anderen.**
+
+| Was | Wie jetzt | Wo |
+|---|---|---|
+| **Woche planen** | Zwei Schritte statt drei: aussuchen, dann jedem einen Tag geben. Die Tage sind ein Vorschlag (Frist, Start, volle Tage), die Termine stehen dabei. An dem Tag ist die Aufgabe wichtig, höchstens drei am Tag; „Fällig“ ändert sich nie. | „Heute“, bei „Nächste Tage“. Nur dort, kein eigener Hinweis |
+| **Aufräumen** | Eingang, Liegen geblieben, Projekte, Warten, Später. Nur, was eine Entscheidung braucht; leere Schritte entfallen. Bedienung wie im Eingang: Die aktive Zeile zeigt ihre Antworten. „Behalten“ gibt 7 (Warten), 14 oder 30 Tage (Später) Ruhe. | „Listen“, neben „Suchen“ |
+| **Wann und wo** | Eigenes, freiwilliges Feld: in der Aufgabe, beim Anlegen unter „Mehr“ und in „Woche planen“. Steht in der Liste unter dem Titel. Zeilen „Wann und wo: …“ aus der Beschreibung kommen von selbst zurück. | eine Zeile unter „Fällig“ |
+| **Später** | Ist Someday/Maybe: steht nie auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum; die Aufgabe sagt es. Weglegen löscht deshalb kein Datum mehr. Wird etwas daraus wichtig, steht es in „Zu tun“, und die Rückmeldung sagt es. Kommt dort eine Frist näher, zeigt es das Aufräumen. | Liste „Später“ |
+| **Steht auch an** | Was ansteht und nicht als wichtig eingeplant ist: Start oder Fällig ist da. Aus „Zu tun“, dazu „Warten“, Eingang und Projekte, wenn man ihnen selbst ein Datum gegeben hat. | „Heute“ |
+
+Nicht zurück kommen „Falls etwas dazwischenkommt“, geratene Projekt-Schritte, „N-mal verschoben“ und ein Hinweis auf die Wochenplanung.
+
+Geprüft: 3000 zufällige Folgen von Änderungen samt „Woche planen“ und „Später“, 1000 zufällige Wochen (nie mehr als drei am Tag), jede Antwort beim Aufräumen erledigt die Zeile und lässt sich zurücknehmen, „Wann und wo“ über Nextcloud hin und zurück und beim Zusammenführen mehrerer Geräte.
+
 ## Einfach wie Tasks.org (22. Dezember 2026, auf Wunsch)
 
-Rückmeldung aus dem Alltag: zu viele Begriffe, man schaut selten hinein. Vorbild ist Tasks.org: Listen mit Aufgabe, Beschreibung und Datum, in denen man sich nicht verliert. **Dieser Abschnitt gilt, wo ältere Abschnitte unten etwas anderes sagen.**
+Rückmeldung aus dem Alltag: zu viele Begriffe, man schaut selten hinein. Vorbild ist Tasks.org: Listen mit Aufgabe, Beschreibung und Datum, in denen man sich nicht verliert. **Dieser Abschnitt gilt, wo ältere Abschnitte unten etwas anderes sagen, und wird selbst vom Abschnitt darüber ergänzt.**
 
 | Vorher | Jetzt |
 |---|---|
 | „Geplant für“, „Fällig am“, „Nachfragen am“, „Erst zeigen ab“, „Zieldatum“, „Ziel“, „Frist“ | **Start** und **Fällig**, überall dieselben zwei Wörter |
 | „Fokus“, „ausgesucht“, „für morgen geplant“, „übrig von gestern“ | **Heute wichtig**, mit Tag, wenn es nicht um heute geht („morgen wichtig“, „gestern wichtig“) |
-| „Notizen“, „Wartet auf“, „Wann und wo“, „Falls etwas dazwischenkommt“ | **Beschreibung**. Alte Angaben stehen dort als Zeile, ein Hinweis sagt es einmal |
+| „Notizen“, „Wartet auf“, „Falls etwas dazwischenkommt“ | **Beschreibung**. Alte Angaben stehen dort als Zeile, ein Hinweis sagt es einmal |
 | „Passt zu“ mit Filter | Schlagwort wie in Tasks.org; Klarheit lässt es stehen und zeigt es in der Aufgabe |
 | Auf einen Tag Gelegtes verschwand nach sieben Tagen von „Heute“ | Es bleibt, bis es erledigt oder verschoben ist |
 | Projekte rieten über Stichwörter, welche Aufgaben dazugehören | Dazu gehört, was man zugeordnet hat |
 | Von „Heute“ verschoben: Zähler und Rat „Kleiner machen“ | entfernt |
-| „Woche planen“ und „Aufräumen“ mit je drei bis vier Schritten | entfernt. „Nächste Tage“ hat je Tag „Neu“; Liegengebliebenes steht auf „Heute“; **Suchen** findet alles |
+| Etwas wiederzufinden hieß, in jeder Liste nachzusehen | **Suchen** findet alles, „Nächste Tage“ hat je Tag „Neu“ |
 | Angaben zum Teil hinter „Weitere Details“ | Alle als Zeilen, offen, beim Anlegen, in der Aufgabe und im Projekt gleich |
 | Eine Serie zu verlegen galt mal einmal, mal für immer | „Verschieben“ gilt einmal und sagt es. Der Start in der Aufgabe gilt ab jetzt immer |
 
 Geprüft: 3000 zufällige Folgen von Änderungen über mehrere Tage (`tests/logic.test.js`). Jede offene Aufgabe steht danach in genau einer Gruppe ihrer Liste, auf „Heute“ genau dann, wenn sie begonnen hat, fällig oder wichtig ist, und „Fällig“ hat sich nie von selbst geändert. Alte Angaben überstehen den Weg über Nextcloud, ohne dass schon das Lesen etwas hochlädt (`tests/sync.test.js`).
-
-Weggefallen ist damit der Wenn-dann-Plan („Wann und wo“), obwohl er belegt ist. Er lässt sich in die Beschreibung schreiben; als eigenes Feld machte er jede Aufgabe schwerer, und ungenutzt hilft er nicht.
 
 ## Neuer Look: Abreißkalender (22. Dezember 2026)
 

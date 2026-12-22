@@ -4,6 +4,7 @@ export const TASK_FIELDS = [
   ['details'],
   ['dueDate'],
   ['startDate'],
+  ['whenWhere'],
   ['isFocus', 'focusDate'],
   ['otherCategories'],
   ['projectId'],

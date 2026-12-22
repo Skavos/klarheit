@@ -5,7 +5,7 @@ import {
   DEFAULT_NEXTCLOUD_SETTINGS
 } from '../data/seed';
 import { toISODate } from '../utils/dates';
-import { foldOldFields, getDefaultWritableCalendar, getWritableCalendars, hasOldFields, parseVevents } from '../utils/caldav';
+import { foldOldFields, liftWhenWhere, getDefaultWritableCalendar, getWritableCalendars, hasOldFields, parseVevents } from '../utils/caldav';
 import { withEndDate } from '../utils/events';
 import { readBackupFile } from '../utils/backup';
 import { createSync, addOp, migrateQueue, opKey } from '../utils/sync';
@@ -17,7 +17,7 @@ const QUEUE_STORAGE_KEY = 'klarheit_sync_queue_v1';
 /** Nicht erreichbar, während die App offen ist: in wachsendem Abstand von selbst noch einmal */
 const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
 const REFRESH_MS = 5 * 60_000;
-const TEXT_FIELDS = ['title', 'details'];
+const TEXT_FIELDS = ['title', 'details', 'whenWhere'];
 
 function generateUid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -42,6 +42,7 @@ function normalizeTask(t) {
     rawIcs: t.rawIcs || '',
     dueDate: t.dueDate || '',
     startDate: t.startDate || '',
+    whenWhere: t.whenWhere || '',
     isFocus: Boolean(t.isFocus) && status !== 'done',
     focusDate:
       status === 'done'
@@ -60,6 +61,12 @@ function normalizeTask(t) {
     updatedAt: t.updatedAt || t.createdAt || today,
     completedAt: status === 'done' ? t.completedAt || t.updatedAt || today : ''
   };
+}
+
+/** Aufgabe aus Speicher oder Sicherung. Nur hier, nicht beim Tippen: sonst spränge die Zeile beim Schreiben weg. */
+function loadTask(t) {
+  const task = normalizeTask(t);
+  return { ...task, ...liftWhenWhere(task) };
 }
 
 /**
@@ -105,7 +112,7 @@ function loadState() {
     const prevSettings = parsed.settings || {};
     return {
       version: 2,
-      tasks: parsed.tasks.map(normalizeTask),
+      tasks: parsed.tasks.map(loadTask),
       events: loadEvents(parsed.events),
       settings: {
         theme: readTheme(prevSettings),
@@ -343,6 +350,7 @@ export function useLocalStore() {
         originList: status === 'done' ? 'next' : status,
         dueDate: partial.dueDate || '',
         startDate: partial.startDate || '',
+        whenWhere: (partial.whenWhere || '').trim(),
         isFocus: Boolean(partial.isFocus),
         focusDate: partial.isFocus ? partial.focusDate || today : '',
         projectId: partial.projectId || '',
@@ -632,7 +640,7 @@ export function useLocalStore() {
   const importBackup = useCallback(
     (jsonString) => {
       const parsed = readBackupFile(jsonString);
-      const tasks = parsed.tasks.map(normalizeTask);
+      const tasks = parsed.tasks.map(loadTask);
       const events = loadEvents(parsed.events);
       engine.dataReplaced();
       setQueue(() => []);

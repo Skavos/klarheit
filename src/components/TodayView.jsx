@@ -55,6 +55,7 @@ export default function TodayView({
   onOpenFocusPicker,
   onOpenUpcoming,
   onOpenDayClose,
+  onPlanWeek,
   onSnoozeBackup,
   onDismissMoved,
   onSelectEvent,
@@ -155,7 +156,7 @@ export default function TodayView({
     </Section>
   );
 
-  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} />;
+  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
@@ -204,7 +205,7 @@ export default function TodayView({
       {prompt === 'moved' && (
         <section className="notice flex items-stretch">
           <p className="min-w-0 flex-1 py-3 text-sm leading-snug text-primary">
-            „Wartet auf“, „Wann und wo“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Tage gibt es nur noch zwei: Start und Fällig.
+            „Wartet auf“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Tage gibt es nur noch zwei: Start und Fällig.
           </p>
           <button type="button" onClick={onDismissMoved} aria-label="Hinweis schließen" className="edge-btn hover:bg-transparent !text-primary">
             <X className="h-[18px] w-[18px]" strokeWidth={2} />

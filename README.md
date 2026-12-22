@@ -6,10 +6,13 @@ Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 - **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Schlagwörtern, Erinnerungen und Wiederholungen).
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist. Wurde dieselbe Aufgabe auch woanders geändert, werden beide Änderungen zusammengeführt.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
-- **Eine Aufgabe ist einfach:** Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Dazu, wenn gebraucht, Projekt und Wiederholung. Dieselben Wörter stehen überall, auch in Tasks.org gibt es nur diese beiden Tage.
+- **Eine Aufgabe ist einfach:** Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Dazu, wenn gebraucht, **Wann und wo**, Projekt und Wiederholung. Dieselben Wörter stehen überall, auch in Tasks.org gibt es nur diese beiden Tage.
   - **Start:** ab dann steht die Aufgabe auf „Heute“, bis sie erledigt oder verschoben ist. Nichts verschwindet von selbst.
   - **Fällig:** eine echte Frist. Sie ändert sich nur, wenn du sie in der Aufgabe änderst, nie durch „Verschieben“.
   - **Heute wichtig:** höchstens drei, gilt für einen Tag. Bleibt etwas offen, steht es am nächsten Tag unter „Steht auch an“ mit „gestern wichtig“.
+- **Woche planen** (auf „Heute“ bei „Nächste Tage“): aussuchen, was fertig werden soll, und jedem einen Tag geben. An dem Tag ist es wichtig, „Fällig“ bleibt.
+- **Aufräumen** (bei „Listen“): Eingang, Liegengebliebenes, Projekte, Warten und Später durchgehen, nur was eine Entscheidung braucht.
+- **Später** ist Someday/Maybe und steht nie auf „Heute“, auch nicht mit Datum.
 - **Listen:** Eingang, Zu tun, Projekte, Warten, Später, jede gleich gegliedert (Heute wichtig, Mit Datum, Ohne Datum, Startet später). **Suchen** geht über alle Listen, auch Erledigtes.
 - **Nichts ändert sich still:** Ein Knopf tut, was darauf steht. Ändert sich noch etwas mit, steht es am Knopf oder in der Rückmeldung, und fast alles lässt sich mit einem Tipp zurücknehmen. Höchstens ein Hinweis gleichzeitig, keine roten Zähler, keine Serien.
 - **Tag abschließen (ab 18 Uhr, nach dem letzten Termin):** Erledigtes ansehen und aussuchen, was morgen wichtig ist.

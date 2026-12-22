@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import DateField from './DateField';
+import AutoTextarea from './AutoTextarea';
 import { useReveal } from '../../hooks/useReveal';
 import { formatDate } from '../../utils/dates';
 
@@ -63,7 +64,7 @@ export function DateRow({ label, value, onChange, clearable = true, empty = 'Kei
   );
 }
 
-export function SelectRow({ label, value, options, onChange }) {
+export function SelectRow({ label, value, options, onChange, hint = '' }) {
   const id = useId();
   return (
     <div className="strip">
@@ -82,6 +83,30 @@ export function SelectRow({ label, value, options, onChange }) {
             </option>
           ))}
         </select>
+      </div>
+      {hint && <p className="pb-2.5 text-sm leading-snug text-secondary">{hint}</p>}
+    </div>
+  );
+}
+
+/** Kurzer Text: steht direkt in der Zeile, bricht bei Bedarf um. */
+export function TextRow({ label, value, placeholder, onChange }) {
+  const id = useId();
+  return (
+    <div className="strip">
+      <div className={`${row} hover:bg-elevated`}>
+        <label htmlFor={id} className={name}>
+          {label}
+        </label>
+        <AutoTextarea
+          id={id}
+          singleLine
+          value={value}
+          onChange={onChange}
+          onEnter={(e) => e.currentTarget.blur()}
+          placeholder={placeholder}
+          className="min-w-0 flex-1 resize-none bg-transparent py-3 text-right text-base font-semibold leading-snug text-primary placeholder:font-normal placeholder:text-muted"
+        />
       </div>
     </div>
   );

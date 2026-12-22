@@ -4,12 +4,15 @@ import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import TaskCheck from './ui/TaskCheck';
-import { Rows, DateRow, SelectRow, SwitchRow } from './ui/Rows';
+import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
 import { LIST_NAMES } from './TaskMeta';
 import { RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, startPatch } from '../utils/dates';
+import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, parkPatch, startPatch } from '../utils/dates';
 
 export const LIST_OPTIONS = Object.entries(LIST_NAMES).map(([value, label]) => ({ value, label }));
+
+/** Kein Muss: Wer sich Zeit und Ort vornimmt, macht es eher (docs/UX-PRUEFUNG.md) */
+export const WHEN_WHERE_HINT = 'z. B. nach dem Essen';
 
 /** Beschriftung des Schalters: sagt den Tag dazu, wenn es nicht um heute geht. */
 export function importantLabel(task, today = toISODate()) {
@@ -24,12 +27,13 @@ export function recurrenceOptions(current = '') {
 }
 
 /**
- * Eine Aufgabe: Titel, Beschreibung, heute wichtig, Start, Fällig, Liste, Projekt, Wiederholung.
+ * Eine Aufgabe: Titel, Beschreibung, heute wichtig, Start, Fällig, Wann und wo, Liste, Projekt, Wiederholung.
  * Alles steht offen da und wird sofort gespeichert („Schließen“ schließt nur).
  */
 export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onMakeImportant }) {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
+  const [whenWhere, setWhenWhere] = useState('');
   const [loadedId, setLoadedId] = useState(null);
 
   // Textfelder nur beim Öffnen einer anderen Aufgabe neu befüllen (kein Cursor-Springen)
@@ -37,6 +41,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
     setLoadedId(task.id);
     setTitle(task.title || '');
     setDetails(task.details || '');
+    setWhenWhere(task.whenWhere || '');
   }
 
   if (!task) return null;
@@ -129,15 +134,27 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
           empty={task.goalDate ? `Projekt: ${formatDate(task.goalDate)}` : undefined}
           onChange={(v) => save({ dueDate: v })}
         />
+        {(!isDone || whenWhere) && (
+          <TextRow
+            label="Wann und wo"
+            value={whenWhere}
+            placeholder={WHEN_WHERE_HINT}
+            onChange={(v) => {
+              setWhenWhere(v);
+              save({ whenWhere: v });
+            }}
+          />
+        )}
         {!isDone && (
           <SelectRow
             label="Liste"
             value={task.status}
             options={LIST_OPTIONS}
+            hint={task.status === 'someday' && (task.startDate || task.dueDate) ? 'Was in „Später“ liegt, steht nicht auf „Heute“.' : ''}
             onChange={(v) => {
               // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
               if (v === 'projects') onMove(task, { status: 'projects' }, 'Ist jetzt ein Projekt');
-              else save({ status: v });
+              else save(v === 'someday' ? parkPatch() : { status: v });
             }}
           />
         )}

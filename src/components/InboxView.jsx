@@ -5,13 +5,14 @@ import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
 import { useKeyboard } from '../hooks/useKeyboard';
 import TaskMeta from './TaskMeta';
-import { dayInWords, parkPatch, parkText, startPatch, toISODate } from '../utils/dates';
+import { dayInWords, parkPatch, startPatch, toISODate } from '../utils/dates';
 
 /**
- * Einträge im Eingang einsortieren, einer nach dem anderen: häufige Antworten mit je einem Tipp
+ * Dieselbe Liste im Eingang und beim Aufräumen.
+ * Einträge einsortieren, einer nach dem anderen: häufige Antworten mit je einem Tipp
  * (Heute, Zu tun, Datum, Später), Seltenes hinter „Mehr“. Jede Entscheidung lässt sich zurücknehmen.
  */
-function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
+export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
   const [chosenId, setChosenId] = useState(null);
   const [panel, setPanel] = useState(''); // '' | 'date' | 'more'
   const today = toISODate();
@@ -71,7 +72,7 @@ function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask,
                   <button type="button" aria-expanded={panel === 'date'} onClick={() => setPanel(panel === 'date' ? '' : 'date')}>
                     Datum
                   </button>
-                  <button type="button" onClick={() => decide(task, parkPatch(task, today), parkText(task, today))}>
+                  <button type="button" onClick={() => decide(task, parkPatch(), 'In „Später“')}>
                     Später
                   </button>
                   <button

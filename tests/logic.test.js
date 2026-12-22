@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { addDays, openOnToday, movePatch, movedText, startPatch, importantPatch, importantText, tomorrowPatch, parkPatch, parkText, isDeferred, tasksOnDay, withGoalDates, isActiveFocusToday, isUpcomingFocus, wasImportant, groupTasks, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { addDays, openOnToday, movePatch, movedText, startPatch, importantPatch, importantText, tomorrowPatch, planPatch, planWeekDays, suggestDays, importantDay, tidyGroups, restingDays, parkPatch, isDeferred, tasksOnDay, withGoalDates, isActiveFocusToday, isUpcomingFocus, wasImportant, groupTasks, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 import { searchTasks } from '../src/utils/search.js';
-import { foldOldFields, hasOldFields } from '../src/utils/caldav.js';
+import { foldOldFields, hasOldFields, liftWhenWhere } from '../src/utils/caldav.js';
 
 const today = '2026-12-22'; // Dienstag
 const task = (t) => ({ id: t.title || 'x', title: 'x', status: 'next', originList: t.status || 'next', dueDate: '', startDate: '', isFocus: false, focusDate: '', ...t });
@@ -55,17 +55,16 @@ test('Verschieben ändert nur den Start, „Fällig“ bleibt', () => {
   }
 });
 
-test('„Später“: nimmt den Start weg und ein vergangenes „Fällig“, beides wird genannt', () => {
-  const future = task({ dueDate: '2027-01-10', startDate: today, isFocus: true, focusDate: today });
-  assert.equal('dueDate' in parkPatch(future, today), false);
-  assert.equal(parkText(future, today), 'In „Später“, Start entfernt');
-  assert.equal(parkText(future, today, { asAction: true }), 'In „Später“, ohne Start');
-  const late = task({ dueDate: '2026-12-20', startDate: '2026-12-01' });
-  assert.equal(parkPatch(late, today).dueDate, '');
-  assert.equal(parkText(late, today), 'In „Später“, Start und Fällig entfernt');
-  assert.equal(parkText(task({}), today), 'In „Später“');
-  assert.deepEqual(openOnToday([{ ...late, ...parkPatch(late, today) }, { ...future, ...parkPatch(future, today) }], today), []);
-  assert.equal('startDate' in parkPatch(task({ hasRecurrence: true, startDate: today }), today), false, 'eine Serie braucht ihren Tag');
+test('„Später“ steht nie auf „Heute“ und verliert nichts; wird es wichtig, ist es wieder „Zu tun“', () => {
+  const late = task({ dueDate: '2026-12-20', startDate: '2026-12-01', isFocus: true, focusDate: today });
+  const parked = { ...late, ...parkPatch() };
+  assert.deepEqual([parked.status, parked.startDate, parked.dueDate, parked.isFocus], ['someday', '2026-12-01', '2026-12-20', false]);
+  assert.deepEqual(openOnToday([parked], today), []);
+  assert.deepEqual(tasksOnDay([{ ...parked, dueDate: '2026-12-24' }], '2026-12-24'), []);
+  const awake = { ...parked, ...importantPatch(parked, today) };
+  assert.deepEqual([awake.status, isActiveFocusToday(awake, today)], ['next', true]);
+  assert.equal(importantText(parked, today), 'Steht bei „Heute wichtig“, jetzt in „Zu tun“');
+  assert.equal(planPatch(parked, '2026-12-24', today).status, 'next');
 });
 
 test('„Heute wichtig“ fasst Start und Fällig nicht an, außer der Start läge noch in der Zukunft', () => {
@@ -126,36 +125,45 @@ test('Nichts verschwindet: nach jeder Folge von Änderungen steht jede offene Au
     let on = today;
     for (let i = 0; i < 6; i++) {
       const before = t;
-      const act = rnd(7);
+      const act = rnd(8);
       const target = addDays(on, 1 + rnd(10));
       if (act === 0) t = { ...t, ...movePatch(t, target, on) };
       if (act === 1) t = { ...t, ...startPatch(t, day() || on, on) };
       if (act === 2) t = { ...t, ...importantPatch(t, on) };
       if (act === 3) t = { ...t, ...tomorrowPatch(t, on) };
-      if (act === 4) t = { ...t, ...parkPatch(t, on) };
+      if (act === 4) t = { ...t, ...parkPatch() };
       if (act === 5) t = { ...t, isFocus: false, focusDate: '' };
       if (act === 6) on = addDays(on, 1 + rnd(3));
+      const planned = addDays(on, rnd(7));
+      if (act === 7) t = { ...t, ...planPatch(t, planned, on) };
       const where = `${JSON.stringify(before)} act ${act} on ${on}`;
-      if (act !== 4) assert.equal(t.dueDate, before.dueDate, `Fällig bleibt: ${where}`);
-      if (act !== 4) assert.equal(t.status, before.status, `Liste bleibt: ${where}`);
+      assert.equal(t.dueDate, before.dueDate, `Fällig bleibt: ${where}`);
+      const wakes = before.status === 'someday' && [2, 3, 7].includes(act);
+      if (act !== 4) assert.equal(t.status, wakes ? 'next' : before.status, `Liste bleibt: ${where}`);
       assert.equal(groupTasks([t], on).flatMap((g) => g.tasks).length, 1, where);
       // Auf „Heute“ genau dann, wenn begonnen, fällig oder wichtig, und nie doppelt
       const waits = Boolean(t.startDate && t.startDate > on);
-      const expected = !waits && Boolean(t.startDate || (t.dueDate && t.dueDate <= on) || (t.isFocus && t.focusDate <= on));
+      const later = t.status === 'someday';
+      const expected = later ? isActiveFocusToday(t, on) : !waits && Boolean(t.startDate || (t.dueDate && t.dueDate <= on) || (t.isFocus && t.focusDate <= on));
       const shown = openOnToday([t], on).length + (isActiveFocusToday(t, on) ? 1 : 0);
       assert.equal(shown, expected ? 1 : 0, where);
       // Was noch startet, steht am Starttag unter „Nächste Tage“
-      if (waits) assert.equal(tasksOnDay([t], t.startDate).length, 1, where);
+      if (waits && !later) assert.equal(tasksOnDay([t], t.startDate).length, 1, where);
       if (act === 2) assert.equal(isActiveFocusToday(t, on), true, where);
       if (act === 3) assert.equal(isActiveFocusToday(t, addDays(on, 1)), true, where);
       if (act === 0) assert.equal(isDeferred(t, on), true, where);
+      if (act === 7) {
+        assert.equal(importantDay(t, on), planned, where);
+        assert.equal(isActiveFocusToday(t, planned), true, `am geplanten Tag wichtig: ${where}`);
+        assert.ok(t.startDate === before.startDate || (before.startDate > planned && t.startDate === planned), `Start rückt nur vor: ${where}`);
+      }
     }
   }
 });
 
 test('Frühere Felder werden zu Zeilen der Beschreibung, einmal und ohne Verlust', () => {
-  const old = { waitingFor: 'Anna', whenWhere: 'nach dem Essen', planB: 'abends', timeSlot: 'morning' };
-  const text = 'Erste Zeile\n\nWartet auf: Anna\nWann und wo: nach dem Essen\nFalls etwas dazwischenkommt: abends\nTageszeit: Vormittag';
+  const old = { waitingFor: 'Anna', planB: 'abends', timeSlot: 'morning' };
+  const text = 'Erste Zeile\n\nWartet auf: Anna\nFalls etwas dazwischenkommt: abends\nTageszeit: Vormittag';
   assert.equal(foldOldFields('Erste Zeile', old), text);
   assert.equal(foldOldFields(text, old), text, 'noch einmal gelesen kommt nichts dazu');
   assert.equal(foldOldFields('', { waitingFor: 'Anna' }), 'Wartet auf: Anna');
@@ -170,6 +178,108 @@ test('Frühere Felder werden zu Zeilen der Beschreibung, einmal und ohne Verlust
   assert.doesNotMatch(written, /X-KLARHEIT-(WAITING|DEFER)/);
   assert.match(written, /CATEGORIES:@leicht,Uni/);
   assert.equal(parseVtodoToTask(written, { listStatus: 'waiting' }).details, read.details);
+});
+
+test('„Wann und wo“: eigenes Feld, hin und zurück, und aus der Beschreibung zurückgeholt', () => {
+  const lift = (details, whenWhere = '') => liftWhenWhere({ details, whenWhere });
+  assert.deepEqual(lift('Erste Zeile\n\nWann und wo: nach dem Essen'), { details: 'Erste Zeile', whenWhere: 'nach dem Essen' });
+  assert.deepEqual(lift('A\n\nWartet auf: Anna\nWann und wo: abends\nFalls etwas dazwischenkommt: morgens'), { details: 'A\n\nWartet auf: Anna\nFalls etwas dazwischenkommt: morgens', whenWhere: 'abends' });
+  assert.deepEqual(lift('Wann und wo: abends'), { details: '', whenWhere: 'abends' });
+  assert.deepEqual(lift('Wann und wo: alt', 'neu'), { details: 'Wann und wo: alt', whenWhere: 'neu' }, 'nichts überschreiben');
+  for (const text of ['', 'Wann und wo:', 'Ich frage: Wann und wo: egal', 'x\n\n\ny ']) assert.deepEqual(lift(text), { details: text, whenWhere: '' });
+  const once = lift('A\n\nWann und wo: abends');
+  assert.deepEqual(lift(once.details, once.whenWhere), once, 'zweimal ist wie einmal');
+
+  const ics = serializeTaskToVtodoIcs(task({ uid: 'u', details: 'A', whenWhere: 'nach dem Essen, Küche; Tisch' }));
+  const back = parseVtodoToTask(ics, { listStatus: 'next' });
+  assert.deepEqual([back.details, back.whenWhere], ['A', 'nach dem Essen, Küche; Tisch']);
+  assert.doesNotMatch(serializeTaskToVtodoIcs({ ...back, whenWhere: '' }), /WHEN-WHERE/, 'geleert ist weg');
+  // Von der kurzen Zwischenfassung geschrieben: die Zeile steht in der Beschreibung
+  const between = parseVtodoToTask(serializeTaskToVtodoIcs(task({ uid: 'u', details: 'A\n\nWann und wo: abends' })), { listStatus: 'next' });
+  assert.deepEqual([between.details, between.whenWhere], ['A', 'abends']);
+  const merged = mergeEdits(TASK_FIELDS, back, { ...back, whenWhere: 'abends' }, { ...back, details: 'B' });
+  assert.deepEqual([merged.details, merged.whenWhere], ['B', 'abends']);
+  assert.deepEqual(searchTasks([back], 'kuche').length, 1);
+});
+
+test('Woche planen: Tage, Vorschlag und Grenze von drei am Tag', () => {
+  assert.deepEqual([planWeekDays(today)[0], planWeekDays(today).at(-1)], [today, '2026-12-27']);
+  for (const weekend of ['2026-12-26', '2026-12-27']) assert.deepEqual([planWeekDays(weekend)[0], planWeekDays(weekend).length], ['2026-12-28', 7]);
+  const week = planWeekDays(today);
+  const suggest = (list, booked = {}) => suggestDays(list, week, { today, booked });
+  const days = suggest(
+    [
+      task({ id: 'egal' }),
+      task({ id: 'fällig morgen', dueDate: '2026-12-23' }),
+      task({ id: 'startet Fr', startDate: '2026-12-25' }),
+      task({ id: 'steht schon', isFocus: true, focusDate: '2026-12-24' }),
+      task({ id: 'überfällig', dueDate: '2026-12-01' })
+    ],
+    { [today]: 60 }
+  );
+  assert.equal(days['steht schon'], '2026-12-24', 'was einen Tag hat, behält ihn');
+  assert.equal(days['überfällig'], today, 'überfällig so früh wie möglich');
+  assert.equal(days['fällig morgen'], '2026-12-23');
+  assert.ok(days['startet Fr'] >= '2026-12-25');
+  let seed = 3;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let run = 0; run < 1000; run++) {
+    const list = Array.from({ length: rnd(18) + 1 }, (_, i) => task({ id: `${i}`, dueDate: rnd(2) ? addDays(today, rnd(14) - 4) : '', startDate: rnd(3) ? '' : addDays(today, rnd(10) - 3) }));
+    const plan = suggest(list, Object.fromEntries(week.map((d) => [d, rnd(500)])));
+    const load = Object.values(plan).reduce((sum, d) => ({ ...sum, [d]: (sum[d] || 0) + 1 }), {});
+    assert.deepEqual(Object.keys(plan).length, list.length);
+    assert.ok(Object.keys(load).every((d) => week.includes(d)) && Math.max(...Object.values(load)) <= 3, JSON.stringify(plan));
+  }
+});
+
+test('Aufräumen: nur was eine Entscheidung braucht, jedes höchstens einmal, und jede Antwort erledigt es', () => {
+  const old = { updatedAt: '2026-11-01' };
+  const fresh = { updatedAt: today };
+  const ids = (list) => {
+    const g = tidyGroups(list, today);
+    return Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.map((x) => (x.project || x).id)]));
+  };
+  const list = [
+    task({ id: 'eingang', status: 'inbox', ...fresh }),
+    task({ id: 'alt', ...old }),
+    task({ id: 'neu', ...fresh }),
+    task({ id: 'alt, Frist kommt', dueDate: '2027-01-10', ...old }),
+    task({ id: 'überfällig', dueDate: '2026-12-20', ...fresh }),
+    task({ id: 'überfällig, verschoben', dueDate: '2026-12-20', startDate: '2026-12-24', ...fresh }),
+    task({ id: 'überfällig, heute wichtig', dueDate: '2026-12-20', isFocus: true, focusDate: today, ...fresh }),
+    task({ id: 'alt, Do. wichtig', isFocus: true, focusDate: '2026-12-24', ...old }),
+    task({ id: 'wartet lange', status: 'waiting', ...old }),
+    task({ id: 'wartet neu', status: 'waiting', ...fresh }),
+    task({ id: 'wartet überfällig', status: 'waiting', dueDate: '2026-12-01', ...old }),
+    task({ id: 'idee', status: 'someday', ...old }),
+    task({ id: 'idee mit Frist', status: 'someday', dueDate: '2026-12-30', updatedAt: '2026-12-15' }),
+    task({ id: 'idee neu', status: 'someday', dueDate: '2027-06-30', ...fresh }),
+    task({ id: 'P leer', status: 'projects', ...fresh }),
+    task({ id: 'P läuft', status: 'projects', ...old }),
+    task({ id: 's1', projectId: 'P läuft', ...fresh }),
+    task({ id: 'P ruht', status: 'projects', ...old }),
+    task({ id: 's2', projectId: 'P ruht', dueDate: '2027-02-01', ...old }),
+    task({ id: 'fertig', status: 'done', ...old })
+  ];
+  assert.deepEqual(ids(list), {
+    inbox: ['eingang'],
+    lying: ['wartet überfällig', 'überfällig', 'alt'],
+    projects: ['P leer', 'P ruht'],
+    waiting: ['wartet lange'],
+    someday: ['idee mit Frist', 'idee']
+  });
+  const gone = (t, patch) => assert.equal(Object.values(ids([{ ...t, ...patch, updatedAt: today }])).flat().length, 0, `${t.id} ${JSON.stringify(patch)}`);
+  const by = (id) => list.find((t) => t.id === id);
+  for (const id of ['alt', 'wartet lange', 'idee', 'idee mit Frist']) gone(by(id), {}); // Behalten
+  for (const id of ['alt', 'überfällig', 'wartet lange', 'wartet überfällig']) gone(by(id), movePatch(by(id), '2026-12-23', today)); // Verschieben
+  for (const id of ['alt', 'überfällig', 'wartet überfällig']) gone(by(id), parkPatch()); // Später
+  for (const id of ['wartet lange', 'idee']) gone(by(id), { status: 'next' }); // Zu tun
+  assert.equal(restingDays({ createdAt: '2026-12-20' }, today), 2);
+});
+
+test('Für einen Tag eingeplant heißt: steht unter „Mit Datum“', () => {
+  const planned = task({ isFocus: true, focusDate: '2026-12-24' });
+  assert.deepEqual(groupTasks([planned], today).map((g) => g.id), ['dated']);
 });
 
 test('Suche: alle Wörter, ohne Umlaut-Sorgen, Offenes und Treffer im Titel zuerst', () => {

@@ -43,7 +43,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
     const firstList = [];
     const restList = [];
     for (const t of tasks) {
-      if (t.status === 'done' || t.status === 'projects') continue;
+      if (['done', 'projects', 'someday'].includes(t.status)) continue;
       const near =
         added.includes(t.id) ||
         isActiveFocusToday(t, today) ||

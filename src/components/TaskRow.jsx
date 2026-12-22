@@ -5,7 +5,7 @@ import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
 import TaskMeta from './TaskMeta';
 import { useReveal } from '../hooks/useReveal';
-import { parkText, toISODate } from '../utils/dates';
+import { toISODate } from '../utils/dates';
 
 /**
  * Eine Zeile, überall gleich: links Kasten, daneben Titel, darunter Tage und Beschreibung.
@@ -68,7 +68,7 @@ export default function TaskRow({
           <div className="-ml-3 flex flex-wrap items-center">
             {task.status !== 'someday' && (
               <button type="button" onClick={() => onPark(task)} className="btn btn-sm btn-ghost">
-                {parkText(task, today, { asAction: true })}
+                Später
               </button>
             )}
             <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-danger">

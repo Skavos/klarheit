@@ -5,7 +5,7 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, parkText, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, importantDoneCount } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount } from './utils/dates';
 import { computeNextRecurrence } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -21,6 +21,8 @@ import EventSheet from './components/EventSheet';
 import FocusPickerSheet from './components/FocusPickerSheet';
 import UpcomingSheet from './components/UpcomingSheet';
 import DayCloseSheet from './components/DayCloseSheet';
+import WeekPlanSheet from './components/WeekPlanSheet';
+import TidySheet from './components/TidySheet';
 import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
@@ -64,6 +66,8 @@ function AppShell() {
   const [searching, setSearching] = useState(false);
   const [upcomingDay, setUpcomingDay] = useState(''); // „Nächste Tage“, aufgeschlagen bei diesem Tag
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
+  const [weekPlanOpen, setWeekPlanOpen] = useState(false);
+  const [tidyOpen, setTidyOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
   const pageRef = useRef(null); // das Kalenderblatt
@@ -141,6 +145,8 @@ function AppShell() {
       focusPickerOpen ||
       upcomingDay ||
       dayCloseOpen ||
+      weekPlanOpen ||
+      tidyOpen ||
       settingsOpen ||
       focusNudge
   );
@@ -290,7 +296,7 @@ function AppShell() {
     }
   };
 
-  const handlePark = (task) => handleMove(task, parkPatch(task, today), parkText(task, today));
+  const handlePark = (task) => handleMove(task, parkPatch(), 'In „Später“');
 
   /** `also`: was der Knopf außerdem sagt, z. B. aus dem Eingang in „Zu tun“ */
   const setImportant = (task, also = {}) => {
@@ -329,6 +335,26 @@ function AppShell() {
         store.updateSettings({ dayClosedAt: '' });
         previous.forEach((t) => store.restoreTask(t));
       }
+    });
+  };
+
+  // Woche planen: Ausgesuchtes ist am gewählten Tag wichtig. Was vorher in diesen Tagen wichtig war und nicht mehr ausgesucht ist, ist es nicht mehr.
+  const handlePlanWeek = (plans, dropped) => {
+    const changes = [
+      ...dropped.map((id) => [id, { isFocus: false, focusDate: '' }]),
+      ...plans.map(({ id, date, whenWhere }) => {
+        const task = data.tasks.find((t) => t.id === id);
+        return [id, task && { ...(importantDay(task, today) === date ? {} : planPatch(task, date, today)), whenWhere: whenWhere.trim() }];
+      })
+    ].filter(([id, patch]) => {
+      const task = data.tasks.find((t) => t.id === id);
+      return task && Object.entries(patch).some(([key, value]) => (task[key] || '') !== (value || ''));
+    });
+    const previous = changes.map(([id, patch]) => store.updateTask(id, patch)).filter(Boolean).map((r) => r.previous);
+    setWeekPlanOpen(false);
+    const text = [plans.length > 0 ? `Woche geplant, ${plans.length} ${plans.length === 1 ? 'Aufgabe' : 'Aufgaben'}` : 'Nichts eingeplant', dropped.length > 0 && `${dropped.length} nicht mehr wichtig`];
+    showToast(text.filter(Boolean).join(', '), {
+      undoAction: previous.length > 0 ? () => previous.forEach((t) => store.restoreTask(t)) : null
     });
   };
 
@@ -454,13 +480,18 @@ function AppShell() {
                 </span>
               </h1>
             ) : (
-              <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-3 pr-12 sm:pr-0">
+              <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-1 pr-12 sm:pr-0">
                 <h1 className="page-title">{PAGE_TITLE[view]}</h1>
                 {/* Gilt für alle Listen, darum neben dem Titel */}
                 {view === 'lists' && !searching && (
-                  <button type="button" onClick={() => setSearching(true)} className="btn btn-sm btn-ghost -ml-3">
-                    Suchen
-                  </button>
+                  <span className="-ml-2 flex flex-wrap">
+                    <button type="button" onClick={() => setSearching(true)} className="btn btn-sm btn-ghost !px-2">
+                      Suchen
+                    </button>
+                    <button type="button" onClick={() => setTidyOpen(true)} className="btn btn-sm btn-ghost !px-2">
+                      Aufräumen
+                    </button>
+                  </span>
                 )}
               </div>
             )}
@@ -519,6 +550,7 @@ function AppShell() {
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={setUpcomingDay}
               onOpenDayClose={() => setDayCloseOpen(true)}
+              onPlanWeek={() => setWeekPlanOpen(true)}
               onDismissMoved={() => store.updateSettings({ fieldsMoved: false })}
               onSelectEvent={selectEvent}
               onToggleDone={handleToggleDone}
@@ -676,6 +708,31 @@ function AppShell() {
         onSelectEvent={selectEvent}
         onSelectTask={selectItem}
         onAdd={(date) => openCapture({ startDate: date, eventDate: date })}
+      />
+
+      <WeekPlanSheet
+        open={weekPlanOpen}
+        onClose={() => setWeekPlanOpen(false)}
+        // Abends beginnt die Planung morgen
+        from={data.settings.dayClosedAt === today || new Date().getHours() >= 18 ? addDays(today, 1) : today}
+        tasks={tasks}
+        events={events}
+        onAddTask={store.addTask}
+        onPlan={handlePlanWeek}
+      />
+
+      <TidySheet
+        open={tidyOpen}
+        onClose={() => setTidyOpen(false)}
+        tasks={tasks}
+        onAddTask={handleAddTask}
+        onMove={handleMove}
+        onMoveTask={handleMoveTask}
+        onPark={handlePark}
+        onMakeImportant={handleMakeImportant}
+        onToggleDone={handleToggleDone}
+        onDeleteTask={handleDeleteTask}
+        onSelectTask={selectItem}
       />
 
       <DayCloseSheet

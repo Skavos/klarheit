@@ -19,21 +19,20 @@ export function statusOfList(mapping, listHref) {
 }
 
 /*
- * Frühere Zusatzfelder. Eine Aufgabe besteht heute aus Titel, Beschreibung, Start, Fällig, „Heute wichtig“ und Liste.
+ * Frühere Zusatzfelder. Eine Aufgabe besteht heute aus Titel, Beschreibung, Start, Fällig, „Wann und wo“, „Heute wichtig“ und Liste.
  * Was in den alten Feldern steht, wird beim Lesen zu Zeilen der Beschreibung: hier und in Tasks.org sichtbar, nichts geht verloren.
  * „Passt zu“ (@leicht, @deep, @unterwegs) war schon immer ein Schlagwort in Tasks.org und bleibt dort eins.
  */
 const OLD_SLOTS = { morning: 'Vormittag', afternoon: 'Nachmittag', evening: 'Abend' };
 
 export function hasOldFields(t) {
-  return Boolean(t.waitingFor || t.whenWhere || t.planB || OLD_SLOTS[t.timeSlot]);
+  return Boolean(t.waitingFor || t.planB || OLD_SLOTS[t.timeSlot]);
 }
 
 /** Beschreibung samt dem, was in alten Feldern stand. Zweimal angewendet kommt dasselbe heraus. */
-export function foldOldFields(details = '', { waitingFor = '', whenWhere = '', planB = '', timeSlot = '' } = {}) {
+export function foldOldFields(details = '', { waitingFor = '', planB = '', timeSlot = '' } = {}) {
   const lines = [
     ['Wartet auf', waitingFor],
-    ['Wann und wo', whenWhere],
     ['Falls etwas dazwischenkommt', planB],
     ['Tageszeit', OLD_SLOTS[timeSlot]]
   ]
@@ -42,6 +41,21 @@ export function foldOldFields(details = '', { waitingFor = '', whenWhere = '', p
     .filter((line) => !details.split('\n').includes(line));
   if (lines.length === 0) return details;
   return [details.trimEnd(), lines.join('\n')].filter(Boolean).join('\n\n');
+}
+
+/**
+ * „Wann und wo“ stand kurze Zeit als Zeile in der Beschreibung. Beim Lesen kommt sie zurück ins eigene Feld,
+ * solange dort nichts anderes steht. Zweimal angewendet kommt dasselbe heraus.
+ */
+export function liftWhenWhere({ details = '', whenWhere = '' }) {
+  if (whenWhere.trim()) return { details, whenWhere: whenWhere.trim() };
+  const lines = details.split('\n');
+  const at = lines.findIndex((l) => /^Wann und wo: \S/.test(l));
+  if (at < 0) return { details, whenWhere: '' };
+  const [line] = lines.splice(at, 1);
+  // Stand sie allein in ihrem Absatz, geht auch die Leerzeile davor
+  if (at > 0 && !lines[at - 1].trim() && !(lines[at] || '').trim()) lines.splice(at - 1, 1);
+  return { details: lines.join('\n').trim() ? lines.join('\n') : '', whenWhere: line.slice('Wann und wo: '.length).trim() };
 }
 
 function utf8ToBase64(str) {
@@ -744,7 +758,7 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
     id: uid,
     uid,
     title: title || '(Ohne Titel)',
-    details: foldOldFields(details, { waitingFor, whenWhere, planB, timeSlot }),
+    ...liftWhenWhere({ details: foldOldFields(details, { waitingFor, planB, timeSlot }), whenWhere }),
     status: isCompleted ? 'done' : originList,
     originList,
     listHref,
@@ -819,12 +833,12 @@ const MANAGED_VTODO_PROPS = new Set([
   'LAST-MODIFIED',
   'DTSTAMP',
   'X-KLARHEIT-FOCUS-DATE',
+  'X-KLARHEIT-PROJECT-UID',
+  'X-KLARHEIT-WHEN-WHERE',
   // Frühere Felder: stehen jetzt in der Beschreibung und fallen beim nächsten Speichern weg
   'X-KLARHEIT-TIME-SLOT',
-  'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
   'X-KLARHEIT-WAITING-FOR',
-  'X-KLARHEIT-WHEN-WHERE',
   'X-KLARHEIT-PLAN-B',
   'X-KLARHEIT-SERIES-DATE',
   'X-KLARHEIT-LIST'
@@ -903,6 +917,9 @@ function buildManagedLines(task, { listHref = '', listMapping = null } = {}) {
   }
   if (task.projectId && task.projectId.trim()) {
     lines.push(`X-KLARHEIT-PROJECT-UID:${task.projectId.trim()}`);
+  }
+  if (task.whenWhere?.trim()) {
+    lines.push(`X-KLARHEIT-WHEN-WHERE:${escapeIcsText(task.whenWhere.trim())}`);
   }
   if (task.rrule && task.rrule.trim()) {
     lines.push(`RRULE:${task.rrule.trim()}`);

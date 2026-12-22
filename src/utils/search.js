@@ -13,7 +13,7 @@ export function searchTasks(tasks, query) {
   return tasks
     .map((task) => {
       const title = plain(task.title);
-      const all = `${title} ${plain(task.details)} ${plain((task.otherCategories || []).join(' '))} ${plain(projects.get(task.projectId))}`;
+      const all = `${title} ${plain(task.details)} ${plain(task.whenWhere)} ${plain((task.otherCategories || []).join(' '))} ${plain(projects.get(task.projectId))}`;
       if (!words.every((w) => all.includes(w))) return null;
       return { task, rank: (task.status === 'done' ? 2 : 0) + (words.every((w) => title.includes(w)) ? 0 : 1) };
     })

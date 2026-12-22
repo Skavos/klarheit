@@ -540,7 +540,7 @@ function AppShell() {
       <main className="min-w-0 flex-1 px-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 sm:pb-12 sm:pt-8">
         <div
           ref={pageRef}
-          className={`sheet mx-auto flex max-w-2xl flex-col px-4 sm:min-h-[calc(100dvh-5.75rem)] sm:px-8 ${view === 'today' ? 'pb-2' : 'pb-8'} ${
+          className={`sheet mx-auto flex max-w-2xl flex-col px-4 sm:min-h-[calc(100dvh-5.75rem)] sm:px-8 ${view === 'inbox' ? 'pb-8' : 'pb-2'} ${
             view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)]' : 'page-height'
           }`}
         >
@@ -557,13 +557,21 @@ function AppShell() {
                 </span>
               </h1>
             ) : (
-              <h1 className="page-title flex min-h-[48px] items-center pr-12">{PAGE_TITLE[view]}</h1>
+              <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-3 pr-12 sm:pr-0">
+                <h1 className="page-title">{PAGE_TITLE[view]}</h1>
+                {/* Gilt für alle Listen, darum neben dem Titel; selten, darum leise */}
+                {view === 'lists' && (
+                  <button type="button" onClick={() => setTidyOpen(true)} className="btn btn-sm btn-ghost -ml-3">
+                    Aufräumen
+                  </button>
+                )}
+              </div>
             )}
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
-              className={`absolute right-1 top-1 flex h-[48px] w-[48px] items-center justify-center hover:bg-elevated sm:hidden ${
+              className={`absolute right-1 ${view === 'today' ? 'top-1' : 'top-3'} flex h-[48px] w-[48px] items-center justify-center hover:bg-elevated sm:hidden ${
                 syncStatus.syncing ? 'text-accent' : 'text-secondary'
               }`}
             >
@@ -659,7 +667,6 @@ function AppShell() {
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
-              onOpenReview={() => setTidyOpen(true)}
               onPlanWeek={() => setWeekPlanOpen(true)}
             />
           )}

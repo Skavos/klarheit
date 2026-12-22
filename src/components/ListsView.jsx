@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskRow from './TaskRow';
@@ -42,7 +42,6 @@ export default function ListsView({
   onOpenFocusPicker,
   onSelectTask,
   onSpawnNextAction,
-  onOpenReview,
   onPlanWeek
 }) {
   const [contextFilter, setContextFilter] = useState('');
@@ -80,9 +79,6 @@ export default function ListsView({
     [tasks, tab, today]
   );
 
-  // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
-  const shownPlanned = showPlanned || planned.length <= SHOWN_PLANNED + 1 ? planned : planned.slice(0, SHOWN_PLANNED);
-
   const handleSelectTab = (nextTab) => {
     onTabChange(nextTab);
     setShowDone(false);
@@ -102,6 +98,31 @@ export default function ListsView({
         .slice(0, 20),
     [tasks, tab]
   );
+
+  // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
+  const folded = !showPlanned && planned.length > SHOWN_PLANNED + 1;
+
+  // Für ein paar Punkte zu scrollen nervt: Passt mit einer oder zwei Zeilen weniger alles auf den Bildschirm,
+  // fallen sie weg. Ist die Liste ohnehin länger, bleiben es drei. Gemessen wird immer mit allen dreien.
+  const plannedRef = useRef(null);
+  const [cut, setCut] = useState(null); // null = noch nicht gemessen
+  const [height, setHeight] = useState(() => window.innerHeight);
+  useLayoutEffect(() => {
+    const onResize = () => setHeight(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useLayoutEffect(() => setCut(null), [filteredTasks, planned, folded, contextFilter, doneTasks.length, height]);
+  useLayoutEffect(() => {
+    if (cut !== null) return;
+    const rows = folded && !showDone && plannedRef.current ? [...plannedRef.current.children] : [];
+    const over = document.documentElement.scrollHeight - window.innerHeight;
+    let saved = 0;
+    let n = 0;
+    while (saved < over && n < rows.length - 1) saved += rows[rows.length - 1 - n++].offsetHeight;
+    setCut(over > 0 && saved >= over ? n : 0);
+  }, [cut, folded, showDone]);
+  const shownPlanned = folded ? planned.slice(0, SHOWN_PLANNED - (cut || 0)) : planned;
 
   const rowProps = (task) => ({
     task,
@@ -228,9 +249,10 @@ export default function ListsView({
       {renderContent()}
 
       {/* Schon für einen Tag entschieden: gehört nicht mehr zur Auswahl. Der Tag steht in der Zeile. */}
-      {planned.length > 0 && !contextFilter && (
-        <Section title="Geplant">
-          <div className="rack">
+      {tab === 'next' && !contextFilter && (
+        <Section title="Geplant" action="Woche planen" onAction={onPlanWeek}>
+          {planned.length === 0 && <p className="row-text">Noch nichts geplant.</p>}
+          <div ref={plannedRef} className="rack">
             {shownPlanned.map((task) => (
               <TaskRow key={task.id} {...rowProps(task)} plannedGroup />
             ))}
@@ -251,16 +273,6 @@ export default function ListsView({
             </div>
           </Disclosure>
         )}
-      </div>
-
-      {/* Beides freiwillig, darum ganz unten und bei jeder Liste an derselben Stelle */}
-      <div className="mt-auto flex flex-wrap gap-2">
-        <button type="button" onClick={onPlanWeek} className="btn btn-secondary flex-1">
-          Woche planen
-        </button>
-        <button type="button" onClick={onOpenReview} className="btn btn-secondary flex-1">
-          Aufräumen
-        </button>
       </div>
     </div>
   );

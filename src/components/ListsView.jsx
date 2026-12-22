@@ -1,9 +1,10 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskRow from './TaskRow';
-import LinkText from './ui/LinkText';
 import Chip, { ChipRow } from './ui/Chip';
+import Section from './ui/Section';
+import Disclosure from './ui/Disclosure';
 import { toISODate, isDeferred, isActiveFocusToday, taskAgeDays, formatDate } from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
@@ -39,8 +40,7 @@ export default function ListsView({
   onToggleFocus,
   onSelectTask,
   onSpawnNextAction,
-  onOpenReview,
-  onPlanWeek
+  onOpenReview
 }) {
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
@@ -144,12 +144,12 @@ export default function ListsView({
                     type="button"
                     onClick={() => onSpawnNextAction(project)}
                     aria-label={`Nächsten Schritt für „${project.title}“ anlegen`}
-                    className="strip-cell shrink-0 px-3.5 text-sm font-semibold text-accent hover:bg-elevated"
+                    className="-mr-3 shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated"
                   >
-                    + Schritt
+                    Schritt anlegen
                   </button>
                 ) : (
-                  <span className="pointer-events-none flex w-10 shrink-0 items-center justify-center">
+                  <span className="pointer-events-none flex w-10 shrink-0 items-center justify-end">
                     <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
                   </span>
                 )}
@@ -160,49 +160,39 @@ export default function ListsView({
       );
     }
 
-    if (tab === 'someday') {
-      return (
-        <div className="rack">
-          {filteredTasks.map((task) => (
-            <div key={task.id} className="strip min-h-[48px] py-3">
-              <button
-                type="button"
-                onClick={() => onSelectTask(task)}
-                aria-label={`${task.title} bearbeiten`}
-                className="absolute inset-0 hover:bg-elevated"
-              />
-              <div className="pointer-events-none relative">
-                <p className="break-words text-base leading-snug text-primary">
-                  <LinkText text={task.title} />
-                </p>
-                {task.details && (
-                  <p className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-secondary">
-                    <LinkText text={task.details} />
-                  </p>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    return (
+    const rows = (list) => (
       <div className="rack">
-        {filteredTasks.map((task) => (
+        {list.map((task) => (
           <TaskRow
             key={task.id}
             {...rowProps(task)}
-            variant={tab === 'waiting' ? 'waiting' : 'task'}
-            onToggleFocus={tab === 'waiting' ? undefined : onToggleFocus}
+            variant={tab === 'next' ? 'task' : tab}
+            onToggleFocus={tab === 'next' ? onToggleFocus : undefined}
           />
         ))}
       </div>
     );
+
+    // „Zu tun“ in höchstens drei Gruppen; eine Gruppe allein braucht keine Überschrift
+    if (tab === 'next') {
+      const groups = [
+        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today))],
+        ['Mit Frist', filteredTasks.filter((t) => t.dueDate && !isActiveFocusToday(t, today))],
+        ['Ohne Frist', filteredTasks.filter((t) => !t.dueDate && !isActiveFocusToday(t, today))]
+      ].filter(([, list]) => list.length > 0);
+      if (groups.length > 1) {
+        return groups.map(([title, list]) => (
+          <Section key={title} title={title}>
+            {rows(list)}
+          </Section>
+        ));
+      }
+    }
+    return rows(filteredTasks);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-1 flex-col gap-4">
       <div role="tablist" aria-label="Listen" className="track flex flex-wrap">
         {LIST_TABS.map((t) => (
           <button
@@ -232,21 +222,16 @@ export default function ListsView({
 
       {renderContent()}
 
-      {planned.length > 0 && !contextFilter && (
-        <div>
-          <button type="button" onClick={() => setShowPlanned((v) => !v)} aria-expanded={showPlanned} className="btn btn-sm btn-ghost -ml-3">
-            {planned.length === 1 ? '1 Aufgabe für später geplant' : `${planned.length} Aufgaben für später geplant`}
-            <ChevronDown className={`h-4 w-4 transition-transform ${showPlanned ? 'rotate-180' : ''}`} strokeWidth={2} />
-          </button>
-          {showPlanned && (
-            <div className="rack mt-2">
+      <div>
+        {planned.length > 0 && !contextFilter && (
+          <Disclosure
+            open={showPlanned}
+            onToggle={() => setShowPlanned((v) => !v)}
+            label={planned.length === 1 ? '1 Aufgabe für später geplant' : `${planned.length} Aufgaben für später geplant`}
+          >
+            <div className="rack">
               {planned.map((task) => (
-                <button
-                  key={task.id}
-                  type="button"
-                  onClick={() => onSelectTask(task)}
-                  className="strip flex w-full items-stretch text-left hover:bg-elevated"
-                >
+                <button key={task.id} type="button" onClick={() => onSelectTask(task)} className="strip flex w-full items-stretch text-left hover:bg-elevated">
                   <span className="flex w-[5.75rem] shrink-0 items-center text-sm tabular-nums text-secondary">
                     {formatDate(task.startDate, { relative: true, weekday: true })}
                   </span>
@@ -256,42 +241,24 @@ export default function ListsView({
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      )}
+          </Disclosure>
+        )}
 
-      {doneTasks.length > 0 && (
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowDone((v) => !v)}
-            aria-expanded={showDone}
-            className="btn btn-sm btn-ghost -ml-3"
-          >
-            {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen`}
-            <ChevronDown className={`h-4 w-4 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={2} />
-          </button>
-          {showDone && (
-            <div className="rack mt-2">
+        {doneTasks.length > 0 && (
+          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
+            <div className="rack">
               {doneTasks.map((task) => (
                 <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
               ))}
             </div>
-          )}
-        </div>
-      )}
+          </Disclosure>
+        )}
+      </div>
 
-      {/* Beides freiwillig; „Heute“ erinnert nur ans Planen, und nur zu Wochenbeginn */}
-      {onOpenReview && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onPlanWeek} className="btn btn-secondary flex-1">
-            Woche planen
-          </button>
-          <button type="button" onClick={onOpenReview} className="btn btn-secondary flex-1">
-            Aufräumen
-          </button>
-        </div>
-      )}
+      {/* Freiwillig, darum ganz unten und bei jeder Liste an derselben Stelle. „Woche planen“ steht unter „Nächste Tage“. */}
+      <button type="button" onClick={onOpenReview} className="btn btn-secondary mt-auto w-full">
+        Listen aufräumen
+      </button>
     </div>
   );
 }

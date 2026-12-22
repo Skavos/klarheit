@@ -22,7 +22,8 @@ const LIST_NAME = { inbox: 'Inbox', next: '„Zu tun“', planned: '„Zu tun“
 
 /**
  * Unified Capture: ein Tipp auf + öffnet sofort dieses Sheet.
- * preset: { mode, title, status, projectId, isFocus, heading, startDate, eventDate }
+ * preset: { mode, title, status, projectId, isFocus, heading, startDate, dueDate, contexts, waitingFor, eventDate, event }
+ * (event: Entwurf eines Termins, der weitergeschrieben wird)
  * (title: vorausgefüllt, z. B. beim Teilen aus einer anderen App)
  */
 export default function CaptureSheet({ open, onClose, onDiscard, preset = null, projects = [], calendars = [], nextcloudConnected, onAddTask, onAddEvent }) {
@@ -37,7 +38,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
   const [dueDate, setDueDate] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
 
-  const eventDraft = useEventDraft({ active: open && mode === 'event', defaultDate: preset?.eventDate || '', calendars });
+  const eventDraft = useEventDraft({ active: open, restored: preset?.event || null, defaultDate: preset?.eventDate || '', calendars });
 
   useEffect(() => {
     if (!open) return;
@@ -46,10 +47,10 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setStatus(preset?.status || 'inbox');
     setForToday(Boolean(preset?.isFocus));
     setProjectId(preset?.projectId || '');
-    setContexts([]);
+    setContexts(preset?.contexts || []);
     setStartDate(preset?.startDate || '');
-    setDueDate('');
-    setWaitingFor('');
+    setDueDate(preset?.dueDate || '');
+    setWaitingFor(preset?.waitingFor || '');
     setShowMore(preset?.status === 'waiting');
   }, [open, preset]);
 
@@ -63,13 +64,24 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
   const taskCta = isProject
     ? 'Projekt anlegen'
-    : forToday
+    : forToday && ['inbox', 'next'].includes(status)
       ? 'Für heute speichern'
       : startDate === tomorrow
         ? 'Für morgen speichern'
         : `In ${destKey === 'inbox' ? 'die ' : ''}${LIST_NAME[destKey] || 'Inbox'}`;
   const heading =
     preset?.heading || (mode === 'event' ? 'Neuer Termin' : isProject ? 'Neues Projekt' : 'Neue Aufgabe');
+
+  // Der Titel zieht mit um, wenn aus der Aufgabe doch ein Termin wird
+  const switchMode = (next) => {
+    if (next === 'event') eventDraft.set({ title });
+    else setTitle(eventDraft.draft.title || '');
+    setMode(next);
+  };
+  const pickStart = (date) => {
+    setStartDate(date);
+    if (date > today) setForToday(false);
+  };
 
   const toggleCtx = (id) => setContexts((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
 
@@ -86,7 +98,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       title,
       status: effectiveStatus,
       projectId: isProject ? '' : projectId,
-      isFocus: forToday && !isProject,
+      isFocus: forToday && ['inbox', 'next'].includes(status),
       contexts: isProject ? [] : contexts,
       startDate,
       dueDate,
@@ -102,7 +114,9 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       open={open}
       onClose={() => {
         // Versehentlich zugetippt? Der Text ist nicht weg, die Snackbar holt ihn zurück
-        if (mode === 'task' && title.trim() && title !== preset?.title) onDiscard?.({ ...preset, title, status, projectId, isFocus: forToday });
+        if (mode === 'task' && title.trim() && title !== preset?.title)
+          onDiscard?.({ ...preset, mode, event: null, title, status, projectId, isFocus: forToday, startDate, dueDate, contexts, waitingFor });
+        if (mode === 'event' && eventDraft.draft.title?.trim()) onDiscard?.({ ...preset, mode, event: eventDraft.draft });
         onClose();
       }}
       title={heading}
@@ -123,7 +137,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
         </div>
       }
     >
-      {!lockedToTask && <Segmented options={isProject ? PROJECT_MODES : MODES} value={mode} onChange={setMode} label="Art" />}
+      {!lockedToTask && <Segmented options={isProject ? PROJECT_MODES : MODES} value={mode} onChange={switchMode} label="Art" />}
 
       {mode === 'event' ? (
         <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} autoFocusTitle />
@@ -237,7 +251,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 </Field>
               )}
 
-              {!isProject && <DateField label="Erst zeigen ab" value={startDate} onChange={setStartDate} />}
+              {!isProject && <DateField label="Erst zeigen ab" value={startDate} onChange={pickStart} />}
             </>
           )}
         </>

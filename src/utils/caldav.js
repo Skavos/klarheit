@@ -1,4 +1,4 @@
-import { toISODate, addDays, toCalDavUtcStamp } from './dates.js';
+import { toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor } from './dates.js';
 
 export const CONTEXT_TAGS = [
   { id: '@deep', label: 'Konzentriert', hint: 'Konzentriert am Stück' },
@@ -22,6 +22,13 @@ export const RECURRENCE_OPTIONS = [
 ];
 
 export const FOCUS_CATEGORY = 'Fokus';
+
+export const LIST_KEYS = ['inbox', 'next', 'projects', 'waiting', 'someday'];
+
+/** Welche Liste der App steht für diese Nextcloud-Liste? Teilen sich zwei dieselbe, gilt die erste. */
+export function statusOfList(mapping, listHref) {
+  return LIST_KEYS.find((key) => mapping?.[key] === listHref) || '';
+}
 
 const LEGACY_CONTEXT_MAP = {
   '@15m': '@leicht',
@@ -57,14 +64,16 @@ export function extractDavPath(fullOrPath) {
 /**
  * Fehler beim Abgleich: `message` steht auf der Seite, `detail` nur in den Einstellungen.
  * `setup`: Noch einmal versuchen hilft nicht, die Zugangsdaten müssen geändert werden.
+ * `reason`: `message` nennt den Grund für genau diese Aufgabe oder diesen Termin.
  */
 export class SyncError extends Error {
-  constructor(message, { detail = '', status = 0, setup = false } = {}) {
+  constructor(message, { detail = '', status = 0, setup = false, reason = false } = {}) {
     super(message);
     this.name = 'SyncError';
     this.detail = detail;
     this.status = status;
     this.setup = setup;
+    this.reason = reason;
   }
 }
 
@@ -103,11 +112,26 @@ export function httpSyncError(status, path = '') {
   return new SyncError(status >= 500 ? UNREACHABLE : UNEXPECTED, { detail: `Nextcloud meldet Fehler ${status}.`, status });
 }
 
+/** Zwischenstationen verändern ETags („W/“ oder „-gzip“); Nextcloud erkennt nur das Original wieder. */
+export function normalizeEtag(etag) {
+  return String(etag || '')
+    .trim()
+    .replace(/^W\//, '')
+    .replace(/-gzip"$/, '"');
+}
+
+/** Ordner einer Adresse: sagt, in welcher Liste oder welchem Kalender etwas auf dem Server wirklich liegt */
+export function folderOf(href) {
+  return String(href || '').replace(/[^/]*$/, '');
+}
+
+const withSlash = (href) => (href.endsWith('/') ? href : `${href}/`);
+
 /**
  * Sends a WebDAV/CalDAV request through the Cloudflare Worker proxy.
  * Uses POST + X-HTTP-Method-Override so Cloudflare Free Tier never drops PROPFIND/REPORT.
  */
-export async function davRequest(config, path, { method = 'GET', depth, contentType, body } = {}) {
+export async function davRequest(config, path, { method = 'GET', depth, contentType, body, ifMatch } = {}) {
   const proxyBase = normalizeBaseUrl(config.proxyUrl);
   if (!proxyBase) {
     throw new SyncError('Die Verbindung zu Nextcloud ist nicht fertig eingerichtet.', {
@@ -124,6 +148,7 @@ export async function davRequest(config, path, { method = 'GET', depth, contentT
   };
   if (depth !== undefined) headers.Depth = String(depth);
   if (contentType) headers['Content-Type'] = contentType;
+  if (ifMatch) headers['If-Match'] = ifMatch;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
@@ -193,6 +218,7 @@ export async function discoverCollections(config) {
     <c:supported-calendar-component-set />
     <ic:calendar-color />
     <cs:getctag />
+    <d:current-user-privilege-set />
   </d:prop>
 </d:propfind>`;
 
@@ -230,8 +256,13 @@ export async function discoverCollections(config) {
     const color = firstText(resp, 'calendar-color') || '';
     const ctag = firstText(resp, 'getctag') || '';
 
+    // Freigegebene Kalender dürfen manchmal nur gelesen werden
+    const privileges = byLocalName(resp, 'privilege').flatMap((el) => Array.from(el.childNodes).filter((n) => n.localName));
+    const canWrite = privileges.length === 0 || privileges.some((n) => ['write', 'write-content', 'bind', 'all'].includes(n.localName));
+
     const item = {
       href: normalizedHref,
+      canWrite,
       name: displayName,
       color,
       ctag,
@@ -257,10 +288,10 @@ export function autoMapTaskLists(taskLists) {
 
   const matchers = [
     ['inbox', /\b(inbox|eingang|posteingang)\b/i],
-    ['next', /\b(next|nächste|naechste|actions)\b/i],
+    ['next', /\b(next|nächste|naechste|actions|zu tun|to-?do)\b/i],
     ['projects', /\b(projekt|project)/i],
     ['waiting', /\b(wait|wart)/i],
-    ['someday', /\b(someday|maybe|irgendwann|vielleicht)\b/i]
+    ['someday', /\b(someday|maybe|irgendwann|vielleicht|später|spaeter)\b/i]
   ];
 
   for (const list of taskLists) {
@@ -301,12 +332,9 @@ function unfoldIcsLines(raw) {
   return lines;
 }
 
+/** In einem Durchgang: nacheinander ersetzt würde aus „C:\\neu“ ein Zeilenumbruch */
 function unescapeIcsText(val) {
-  return String(val || '')
-    .replace(/\\n/gi, '\n')
-    .replace(/\\,/g, ',')
-    .replace(/\\;/g, ';')
-    .replace(/\\\\/g, '\\');
+  return String(val || '').replace(/\\([nN,;\\])/g, (_, c) => (c === 'n' || c === 'N' ? '\n' : c));
 }
 
 function escapeIcsText(val) {
@@ -349,12 +377,30 @@ function parsePropLine(line) {
   return { name, params, value };
 }
 
+/** Uhrzeit in einer anderen Zeitzone → Zeitpunkt. Unbekannte Zonen (z. B. Outlook-Namen) gelten als Ortszeit. */
+function zonedEpoch(y, mo, d, hh, mm, ss, timeZone) {
+  try {
+    const format = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
+    });
+    const wanted = Date.UTC(y, mo - 1, d, hh, mm, ss);
+    let guess = wanted;
+    for (let i = 0; i < 2; i++) {
+      const p = Object.fromEntries(format.formatToParts(new Date(guess)).map((x) => [x.type, Number(x.value)]));
+      guess += wanted - Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+    }
+    return guess;
+  } catch {
+    return null;
+  }
+}
+
 function parseIcsDateTime(value, params = {}) {
   if (!value) return null;
   const v = value.trim();
 
   // Pure date: YYYYMMDD
-  if (params.VALUE === 'DATE' || /^\d{8}$/.test(v)) {
+  if ((params.VALUE || '').toUpperCase() === 'DATE' || /^\d{8}$/.test(v)) {
     const iso = `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}`;
     return { date: iso, time: '', allDay: true };
   }
@@ -364,8 +410,10 @@ function parseIcsDateTime(value, params = {}) {
   if (!match) return null;
 
   const [, y, mo, d, hh, mm, ss = '00', z] = match;
-  if (z === 'Z') {
-    const dt = new Date(Date.UTC(+y, +mo - 1, +d, +hh, +mm, +ss));
+  const instant =
+    z === 'Z' ? Date.UTC(+y, +mo - 1, +d, +hh, +mm, +ss) : params.TZID ? zonedEpoch(+y, +mo, +d, +hh, +mm, +ss, params.TZID) : null;
+  if (instant !== null) {
+    const dt = new Date(instant);
     return {
       date: toISODate(dt),
       time: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`,
@@ -374,7 +422,7 @@ function parseIcsDateTime(value, params = {}) {
     };
   }
 
-  // Local / TZID wall-clock time
+  // Ohne Zone: Ortszeit
   const dt = new Date(+y, +mo - 1, +d, +hh, +mm, +ss);
   return {
     date: `${y}-${mo}-${d}`,
@@ -460,112 +508,108 @@ export async function fetchEventsForCalendar(config, calendar, rangeStartIso, ra
   });
 
   const doc = parseXml(await res.text());
-  const responses = byLocalName(doc, 'response');
+  const isBirthdayCal = /contact_birthdays/i.test(calendar.href);
   const events = [];
 
-  for (const resp of responses) {
-    const respHref = firstText(resp, 'href');
+  for (const resp of byLocalName(doc, 'response')) {
+    const href = firstText(resp, 'href');
     const icsData = firstText(resp, 'calendar-data');
-    if (!icsData) continue;
+    if (!icsData || !href) continue;
+    const etag = normalizeEtag(firstText(resp, 'getetag'));
 
-    const vevents = extractComponents(icsData, 'VEVENT');
-    const isBirthdayCal = /contact_birthdays/i.test(calendar.href);
-    for (const lines of vevents) {
-      let uid = '';
-      let summary = '';
-      let description = '';
-      let location = '';
-      let dtstart = null;
-      let dtend = null;
-      let durationMs = 0;
-      let recurrenceId = '';
-      let hasRrule = false;
-      let status = '';
-
-      for (const line of lines) {
-        const prop = parsePropLine(line);
-        if (!prop) continue;
-        if (prop.name === 'UID') uid = prop.value.trim();
-        else if (prop.name === 'SUMMARY') summary = unescapeIcsText(prop.value);
-        else if (prop.name === 'DESCRIPTION') description = unescapeIcsText(prop.value);
-        else if (prop.name === 'LOCATION') location = unescapeIcsText(prop.value);
-        else if (prop.name === 'DTSTART') dtstart = parseIcsDateTime(prop.value, prop.params);
-        else if (prop.name === 'DTEND') dtend = parseIcsDateTime(prop.value, prop.params);
-        else if (prop.name === 'DURATION') durationMs = parseDurationMs(prop.value);
-        else if (prop.name === 'RECURRENCE-ID') recurrenceId = prop.value.trim();
-        else if (prop.name === 'RRULE') hasRrule = true;
-        else if (prop.name === 'STATUS') status = prop.value.trim().toUpperCase();
-      }
-
-      if (!dtstart || status === 'CANCELLED') continue;
-      const isRecurring = Boolean(recurrenceId || hasRrule || vevents.length > 1);
-      const deletable = !isRecurring && !isBirthdayCal && Boolean(respHref);
-
-      if (dtstart.allDay) {
-        // Expand multi-day all-day events cleanly across the visible window
-        const exclusiveEnd = dtend?.date || addDays(dtstart.date, 1);
-        let cur = dtstart.date;
-        let guard = 0;
-        while (cur < exclusiveEnd && guard < 31) {
-          if (cur >= rangeStartIso && cur <= rangeEndIso) {
-            events.push({
-              id: `nc-${calendar.href}-${uid}-${recurrenceId || cur}`,
-              uid,
-              href: respHref,
-              isRecurring,
-              deletable,
-              title: summary || '(Ohne Titel)',
-              description,
-              date: cur,
-              startTime: '',
-              endTime: '',
-              allDay: true,
-              location,
-              calendarHref: calendar.href,
-              calendarName: calendar.name,
-              calendarColor: calendar.color,
-              rawIcs: !isRecurring ? icsData : ''
-            });
-          }
-          cur = addDays(cur, 1);
-          guard++;
-        }
-      } else {
-        let endTime = dtend?.time || '';
-        if (!endTime && dtstart.epochMs && durationMs > 0) {
-          const endObj = new Date(dtstart.epochMs + durationMs);
-          endTime = `${String(endObj.getHours()).padStart(2, '0')}:${String(endObj.getMinutes()).padStart(2, '0')}`;
-        }
-        if (dtstart.date >= rangeStartIso && dtstart.date <= rangeEndIso) {
-          events.push({
-            id: `nc-${calendar.href}-${uid}-${recurrenceId || dtstart.date + dtstart.time}`,
-            uid,
-            href: respHref,
-            isRecurring,
-            deletable,
-            title: summary || '(Ohne Titel)',
-            description,
-            date: dtstart.date,
-            startTime: dtstart.time,
-            endTime,
-            allDay: false,
-            location,
-            calendarHref: calendar.href,
-            calendarName: calendar.name,
-            calendarColor: calendar.color,
-            rawIcs: !isRecurring ? icsData : ''
-          });
-        }
-      }
+    for (const ev of parseVevents(icsData)) {
+      if (ev.date > rangeEndIso || ev.endDate < rangeStartIso) continue;
+      const { recurrenceId, ...fields } = ev;
+      events.push({
+        ...fields,
+        // Einzeltermine behalten ihre Id, auch wenn sich die Uhrzeit ändert
+        id: ev.isRecurring ? `nc-${calendar.href}-${ev.uid}-${recurrenceId || ev.date + ev.startTime}` : ev.uid,
+        href,
+        etag,
+        deletable: !ev.isRecurring && !isBirthdayCal && calendar.canWrite !== false,
+        calendarHref: calendar.href,
+        calendarName: calendar.name,
+        calendarColor: calendar.color,
+        rawIcs: ev.isRecurring ? '' : icsData
+      });
     }
   }
 
   return events;
 }
 
+const hhmm = (ms) => {
+  const dt = new Date(ms);
+  return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+};
+
+/** Termine einer Datei. `endDate` ist der letzte Tag, auch bei mehrtägigen und über Mitternacht. */
+export function parseVevents(icsData) {
+  const vevents = extractComponents(icsData, 'VEVENT');
+  const out = [];
+  for (const lines of vevents) {
+    let uid = '';
+    let title = '';
+    let description = '';
+    let location = '';
+    let start = null;
+    let end = null;
+    let durationMs = 0;
+    let recurrenceId = '';
+    let repeats = false;
+    let status = '';
+
+    for (const line of lines) {
+      const prop = parsePropLine(line);
+      if (!prop) continue;
+      if (prop.name === 'UID') uid = prop.value.trim();
+      else if (prop.name === 'SUMMARY') title = unescapeIcsText(prop.value);
+      else if (prop.name === 'DESCRIPTION') description = unescapeIcsText(prop.value);
+      else if (prop.name === 'LOCATION') location = unescapeIcsText(prop.value);
+      else if (prop.name === 'DTSTART') start = parseIcsDateTime(prop.value, prop.params);
+      else if (prop.name === 'DTEND') end = parseIcsDateTime(prop.value, prop.params);
+      else if (prop.name === 'DURATION') durationMs = parseDurationMs(prop.value);
+      else if (prop.name === 'RECURRENCE-ID') recurrenceId = prop.value.trim();
+      else if (prop.name === 'RRULE' || prop.name === 'RDATE') repeats = true;
+      else if (prop.name === 'STATUS') status = prop.value.trim().toUpperCase();
+    }
+
+    if (!uid || !start || status === 'CANCELLED') continue;
+
+    let endDate = start.date;
+    let endTime = '';
+    if (start.allDay) {
+      // DTEND ist bei ganztägigen Terminen der Tag DANACH
+      const after = end?.date || addDays(start.date, Math.max(1, Math.round(durationMs / 86400000)));
+      endDate = after > start.date ? addDays(after, -1) : start.date;
+    } else {
+      const endMs = end && !end.allDay ? end.epochMs : durationMs > 0 ? start.epochMs + durationMs : null;
+      if (endMs !== null && endMs > start.epochMs) {
+        endDate = toISODate(new Date(endMs));
+        endTime = hhmm(endMs);
+      }
+    }
+
+    out.push({
+      uid,
+      recurrenceId,
+      isRecurring: Boolean(recurrenceId || repeats || vevents.length > 1),
+      title: title || '(Ohne Titel)',
+      description,
+      location,
+      date: start.date,
+      endDate,
+      startTime: start.allDay ? '' : start.time,
+      endTime,
+      allDay: start.allDay
+    });
+  }
+  return out;
+}
+
 // --- Fetch Tasks (VTODO, Full 2-Way Sync) ---
 
-export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) {
+export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, listHref = '', listMapping = null } = {}) {
   const vtodos = extractComponents(icsData, 'VTODO');
   if (vtodos.length === 0) return null;
   const lines = vtodos[0];
@@ -588,6 +632,8 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
   let planB = '';
   let hasRecurrence = false;
   let rrule = '';
+  let series = '';
+  let savedList = '';
   const rawCategories = [];
 
   for (const line of lines) {
@@ -635,8 +681,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
         break;
       }
       case 'CATEGORIES': {
-        const items = prop.value
-          .split(',')
+        const items = (prop.value.match(/(?:\\.|[^,\\])+/g) || [])
           .map((c) => unescapeIcsText(c).trim())
           .filter(Boolean);
         rawCategories.push(...items);
@@ -666,6 +711,12 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
       case 'X-KLARHEIT-WHEN-WHERE':
         whenWhere = unescapeIcsText(prop.value).trim();
         break;
+      case 'X-KLARHEIT-SERIES-DATE':
+        series = prop.value.trim();
+        break;
+      case 'X-KLARHEIT-LIST':
+        savedList = prop.value.trim();
+        break;
       case 'X-KLARHEIT-PLAN-B':
         planB = unescapeIcsText(prop.value).trim();
         break;
@@ -692,17 +743,23 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     }
   }
 
+  // Hat eine Liste kein eigenes Gegenstück in Nextcloud, steht sie in der Aufgabe selbst.
+  // Gilt nur, solange die Aufgabe noch in derselben Nextcloud-Liste liegt.
+  const [savedStatus, savedHref] = savedList.split('|');
+  const shared = LIST_KEYS.includes(savedStatus) && savedHref === listHref && (!listMapping?.[savedStatus] || listMapping[savedStatus] === listHref);
+  const originList = shared ? savedStatus : listStatus;
+
   const today = toISODate();
   return {
     id: uid,
     uid,
     title: title || '(Ohne Titel)',
     details,
-    status: isCompleted ? 'done' : listStatus,
-    originList: listStatus,
+    status: isCompleted ? 'done' : originList,
+    originList,
     listHref,
     href,
-    etag: etag || '',
+    etag: normalizeEtag(etag),
     dueDate,
     startDate,
     isFocus: isCompleted ? false : isFocus,
@@ -717,6 +774,7 @@ export function parseVtodoToTask(icsData, { href, etag, listStatus, listHref }) 
     deferCount,
     hasRecurrence,
     rrule,
+    series,
     createdAt: createdAt || today,
     updatedAt: updatedAt || createdAt || today,
     completedAt: isCompleted ? completedAt || updatedAt || today : '',
@@ -755,7 +813,7 @@ export async function fetchTasksForList(config, listHref, listStatus) {
     const icsData = firstText(resp, 'calendar-data');
     if (!icsData || !href) continue;
 
-    const task = parseVtodoToTask(icsData, { href, etag, listStatus, listHref });
+    const task = parseVtodoToTask(icsData, { href, etag, listStatus, listHref, listMapping: config.listMapping });
     if (task) tasks.push(task);
   }
 
@@ -782,11 +840,42 @@ const MANAGED_VTODO_PROPS = new Set([
   'X-KLARHEIT-DEFER-COUNT',
   'X-KLARHEIT-WAITING-FOR',
   'X-KLARHEIT-WHEN-WHERE',
-  'X-KLARHEIT-PLAN-B'
+  'X-KLARHEIT-PLAN-B',
+  'X-KLARHEIT-SERIES-DATE',
+  'X-KLARHEIT-LIST'
 ]);
 
-function buildManagedLines(task) {
+/** Zeilen einer Komponente nach Namen, ohne verschachtelte wie Erinnerungen */
+function rawProps(ics, component) {
+  const map = {};
+  for (const line of extractComponents(ics, component)[0] || []) {
+    const prop = parsePropLine(line);
+    if (prop && !map[prop.name]) map[prop.name] = { ...prop, line };
+  }
+  return map;
+}
+
+/**
+ * Datum einer Aufgabe. Klarheit kennt nur Tage; eine Uhrzeit aus Tasks.org bleibt stehen,
+ * auch wenn der Tag sich ändert (daran hängen dort die Erinnerungen).
+ */
+function dateLine(name, iso, raw) {
+  const parsed = raw && parseIcsDateTime(raw.value, raw.params);
+  if (parsed?.date === iso) return raw.line;
+  if (parsed && !parsed.allDay) {
+    const left = raw.line.slice(0, raw.line.length - raw.value.length);
+    if (/Z$/.test(raw.value.trim())) return left + toCalDavUtcStamp(new Date(`${iso}T${parsed.time}:00`));
+    const own = raw.value.trim();
+    const ownDay = `${own.slice(0, 4)}-${own.slice(4, 6)}-${own.slice(6, 8)}`;
+    return left + addDays(ownDay, daysBetween(parsed.date, iso)).replace(/-/g, '') + own.slice(8);
+  }
+  return `${name};VALUE=DATE:${iso.replace(/-/g, '')}`;
+}
+
+function buildManagedLines(task, { listHref = '', listMapping = null } = {}) {
   const nowStamp = toCalDavUtcStamp(new Date());
+  const raw = task.rawIcs ? rawProps(task.rawIcs, 'VTODO') : {};
+  const rawStatus = (raw.STATUS?.value || '').trim().toUpperCase();
   const lines = [
     `DTSTAMP:${nowStamp}`,
     `LAST-MODIFIED:${nowStamp}`,
@@ -798,23 +887,23 @@ function buildManagedLines(task) {
   }
 
   if (task.status === 'done') {
-    lines.push('STATUS:COMPLETED');
-    lines.push('PERCENT-COMPLETE:100');
-    const completedStamp = task.completedAt
-      ? `${task.completedAt.replace(/-/g, '')}T120000Z`
-      : nowStamp;
-    lines.push(`COMPLETED:${completedStamp}`);
+    const before = raw.COMPLETED && parseIcsDateTime(raw.COMPLETED.value, raw.COMPLETED.params);
+    if (['COMPLETED', 'CANCELLED'].includes(rawStatus) && (!before || before.date === task.completedAt)) {
+      // War schon erledigt: genauer Zeitpunkt und „abgebrochen“ bleiben, wie sie sind
+      for (const name of ['STATUS', 'PERCENT-COMPLETE', 'COMPLETED']) if (raw[name]) lines.push(raw[name].line);
+    } else {
+      lines.push('STATUS:COMPLETED', 'PERCENT-COMPLETE:100');
+      const earlier = task.completedAt && task.completedAt !== toISODate();
+      lines.push(`COMPLETED:${earlier ? `${task.completedAt.replace(/-/g, '')}T120000Z` : nowStamp}`);
+    }
+  } else if (rawStatus === 'IN-PROCESS') {
+    for (const name of ['STATUS', 'PERCENT-COMPLETE']) if (raw[name]) lines.push(raw[name].line);
   } else {
-    lines.push('STATUS:NEEDS-ACTION');
-    lines.push('PERCENT-COMPLETE:0');
+    lines.push('STATUS:NEEDS-ACTION', 'PERCENT-COMPLETE:0');
   }
 
-  if (task.startDate) {
-    lines.push(`DTSTART;VALUE=DATE:${task.startDate.replace(/-/g, '')}`);
-  }
-  if (task.dueDate) {
-    lines.push(`DUE;VALUE=DATE:${task.dueDate.replace(/-/g, '')}`);
-  }
+  if (task.startDate) lines.push(dateLine('DTSTART', task.startDate, raw.DTSTART));
+  if (task.dueDate) lines.push(dateLine('DUE', task.dueDate, raw.DUE));
 
   const allCategories = [
     ...(task.isFocus && task.status !== 'done' ? [FOCUS_CATEGORY] : []),
@@ -848,71 +937,68 @@ function buildManagedLines(task) {
   }
   if (task.rrule && task.rrule.trim()) {
     lines.push(`RRULE:${task.rrule.trim()}`);
+    if (task.series) lines.push(`X-KLARHEIT-SERIES-DATE:${task.series}`);
+  }
+  const list = task.originList || task.status;
+  if (listHref && LIST_KEYS.includes(list) && statusOfList(listMapping, listHref) !== list) {
+    lines.push(`X-KLARHEIT-LIST:${list}|${listHref}`);
   }
 
   return lines;
 }
 
-export function serializeTaskToVtodoIcs(task) {
-  const uid = task.uid || task.id;
-  const managed = buildManagedLines(task);
-
-  if (task.rawIcs) {
-    const rawLines = unfoldIcsLines(task.rawIcs);
-    const out = [];
-    let inVtodo = false;
-    let subDepth = 0;
-    let inserted = false;
-
-    for (const line of rawLines) {
-      const upper = line.toUpperCase();
-      if (upper === 'BEGIN:VTODO') {
-        inVtodo = true;
-        subDepth = 0;
-        out.push(line);
-        continue;
-      }
-      if (upper === 'END:VTODO' && inVtodo) {
-        if (!inserted) {
-          out.push(...managed);
-          inserted = true;
-        }
-        inVtodo = false;
-        out.push(line);
-        continue;
-      }
-
-      if (inVtodo) {
-        if (upper.startsWith('BEGIN:')) {
-          // Insert managed props before nested VALARM blocks
-          if (!inserted) {
-            out.push(...managed);
-            inserted = true;
-          }
-          subDepth++;
-          out.push(line);
-          continue;
-        }
-        if (upper.startsWith('END:')) {
-          subDepth = Math.max(0, subDepth - 1);
-          out.push(line);
-          continue;
-        }
-        if (subDepth === 0) {
-          const prop = parsePropLine(line);
-          if (prop && MANAGED_VTODO_PROPS.has(prop.name)) {
-            continue; // Replaced by updated managed lines
-          }
-        }
-      }
-
-      out.push(line);
+/** Zeilen über 75 Byte umbrechen (RFC 5545), ohne ein Zeichen zu zerteilen */
+function foldLine(line) {
+  const encoder = new TextEncoder();
+  if (encoder.encode(line).length <= 75) return line;
+  const parts = [];
+  let current = '';
+  let size = 0;
+  for (const char of line) {
+    const bytes = encoder.encode(char).length;
+    if (size + bytes > (parts.length === 0 ? 75 : 74)) {
+      parts.push(current);
+      current = '';
+      size = 0;
     }
-
-    if (inserted) {
-      return `${out.join('\r\n')}\r\n`;
-    }
+    current += char;
+    size += bytes;
   }
+  return [...parts, current].join('\r\n ');
+}
+
+const toIcs = (lines) => `${lines.map(foldLine).join('\r\n')}\r\n`;
+
+/**
+ * Nur die eigenen Zeilen der ersten Komponente ersetzen; alles andere bleibt
+ * (Erinnerungen, Teilnehmer, Angaben von Tasks.org, Ausnahmen einer Serie). null, wenn es nichts zu ersetzen gibt.
+ */
+function replaceManaged(rawIcs, component, names, managed) {
+  const out = [];
+  let depth = -1; // -1 = außerhalb der ersten Komponente
+  let inserted = false;
+  for (const line of unfoldIcsLines(rawIcs)) {
+    const upper = line.toUpperCase();
+    if (depth === -1) {
+      if (!inserted && upper === `BEGIN:${component}`) {
+        depth = 0;
+        out.push(line, ...managed);
+        inserted = true;
+        continue;
+      }
+    } else if (upper.startsWith('BEGIN:')) depth++;
+    else if (upper.startsWith('END:')) depth--;
+    else if (depth === 0 && names.has(parsePropLine(line)?.name)) continue;
+    out.push(line);
+  }
+  return inserted ? toIcs(out) : null;
+}
+
+export function serializeTaskToVtodoIcs(task, place) {
+  const uid = task.uid || task.id;
+  const managed = buildManagedLines(task, place);
+  const replaced = task.rawIcs && replaceManaged(task.rawIcs, 'VTODO', MANAGED_VTODO_PROPS, managed);
+  if (replaced) return replaced;
 
   // Fresh RFC 5545 VTODO
   const createdStamp = toCalDavUtcStamp(new Date());
@@ -927,53 +1013,90 @@ export function serializeTaskToVtodoIcs(task) {
     'END:VTODO',
     'END:VCALENDAR'
   ];
-  return `${lines.join('\r\n')}\r\n`;
+  return toIcs(lines);
 }
 
-// --- CalDAV Write Operations ---
+// --- Einzelne Dateien auf dem Server lesen und schreiben. Wann was passiert, entscheidet sync.js. ---
 
-export async function putTaskToNextcloud(config, task, targetListHref) {
-  const uid = task.uid || task.id;
-  const listBase = targetListHref.endsWith('/') ? targetListHref : `${targetListHref}/`;
-  const targetHref =
-    task.href && task.listHref === listBase ? task.href : `${listBase}${encodeURIComponent(uid)}.ics`;
-
-  const icsBody = serializeTaskToVtodoIcs(task);
-  const res = await davRequest(config, targetHref, {
-    method: 'PUT',
-    contentType: 'text/calendar; charset=utf-8',
-    body: icsBody
-  });
-
-  const etag = res.headers.get('etag') || '';
-  return { href: targetHref, listHref: listBase, etag, rawIcs: icsBody };
+async function reportObjects(config, folder, body, depth) {
+  const res = await davRequest(config, folder, { method: 'REPORT', depth, contentType: 'application/xml; charset=utf-8', body });
+  return byLocalName(parseXml(await res.text()), 'response')
+    .map((resp) => ({
+      href: firstText(resp, 'href'),
+      etag: normalizeEtag(firstText(resp, 'getetag')),
+      ics: firstText(resp, 'calendar-data')
+    }))
+    .filter((o) => o.href && o.ics);
 }
 
-export async function deleteTaskFromNextcloud(config, href) {
-  if (!href) return;
+const xmlText = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Aktueller Stand einer Datei auf dem Server: { href, etag, ics } oder null, wenn es sie nicht mehr gibt. */
+export async function fetchObject(config, href) {
   try {
-    await davRequest(config, href, { method: 'DELETE' });
+    const found = await reportObjects(
+      config,
+      folderOf(href),
+      `<?xml version="1.0" encoding="utf-8" ?>
+<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag /><c:calendar-data /></d:prop>
+  <d:href>${xmlText(href)}</d:href>
+</c:calendar-multiget>`,
+      1
+    );
+    return found[0] ? { ...found[0], href } : null;
   } catch (err) {
-    // Already deleted on another device -> ignore 404
-    if (err.status === 404) return;
+    if (err.status === 404) return null;
     throw err;
   }
 }
 
-export async function moveTaskInNextcloud(config, task, oldHref, targetListHref) {
-  // Safe move: PUT to new list FIRST, only DELETE old href after PUT succeeds
-  const freshTask = { ...task, href: '' };
-  const result = await putTaskToNextcloud(config, freshTask, targetListHref);
-  if (oldHref && oldHref !== result.href) {
-    await deleteTaskFromNextcloud(config, oldHref);
+/** Aufgabe anhand ihrer UID suchen, z. B. wenn Tasks.org sie in eine andere Liste verschoben hat. */
+export async function findTaskObject(config, uid, listHrefs) {
+  for (const listHref of listHrefs) {
+    const found = await reportObjects(
+      config,
+      listHref,
+      `<?xml version="1.0" encoding="utf-8" ?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag /><c:calendar-data /></d:prop>
+  <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VTODO">
+    <c:prop-filter name="UID"><c:text-match collation="i;octet">${xmlText(uid)}</c:text-match></c:prop-filter>
+  </c:comp-filter></c:comp-filter></c:filter>
+</c:calendar-query>`,
+      1
+    );
+    const exact = found.find((o) => parseVtodoToTask(o.ics, { listStatus: 'inbox' })?.uid === uid);
+    if (exact) return exact;
   }
-  return result;
+  return null;
+}
+
+/** Schreiben. Mit `etag` nur, wenn sich dort seitdem nichts geändert hat (sonst Fehler 412). */
+export async function putObject(config, href, ics, etag = '') {
+  const res = await davRequest(config, href, { method: 'PUT', contentType: 'text/calendar; charset=utf-8', body: ics, ifMatch: etag || undefined });
+  const fresh = normalizeEtag(res.headers.get('etag'));
+  return fresh || (await fetchObject(config, href))?.etag || '';
+}
+
+/** Löschen. Ist es schon weg, ist das kein Fehler. Mit `etag` nur, wenn sich dort seitdem nichts geändert hat. */
+export async function deleteObject(config, href, etag = '') {
+  try {
+    await davRequest(config, href, { method: 'DELETE', ifMatch: etag || undefined });
+  } catch (err) {
+    if (err.status !== 404) throw err;
+  }
+}
+
+/** Adresse für etwas Neues */
+export function newHref(folder, uid) {
+  return `${withSlash(folder)}${encodeURIComponent(uid)}.ics`;
 }
 
 // --- CalDAV VEVENT Write Operations (Single Events -> Nextcloud Calendar) ---
 
 export function getWritableCalendars(calendars = []) {
-  return calendars.filter((c) => !/contact_birthdays/i.test(c.href || ''));
+  return calendars.filter((c) => c.canWrite !== false && !/contact_birthdays/i.test(c.href || ''));
 }
 
 export function getDefaultWritableCalendar(calendars = []) {
@@ -1004,24 +1127,19 @@ function buildManagedVeventLines(ev) {
     `SUMMARY:${escapeIcsText(ev.title || '(Ohne Titel)')}`
   ];
 
-  if (ev.allDay) {
+  // Zeiten unverändert: Originalzeilen behalten, samt Zeitzone
+  const before = ev.rawIcs ? parseVevents(ev.rawIcs)[0] : null;
+  const endDate = ev.endDate || ev.date;
+  if (before && before.date === ev.date && before.endDate === endDate && before.allDay === Boolean(ev.allDay) && before.startTime === (ev.startTime || '') && before.endTime === (ev.endTime || '')) {
+    const raw = rawProps(ev.rawIcs, 'VEVENT');
+    for (const name of ['DTSTART', 'DTEND', 'DURATION']) if (raw[name]) lines.push(raw[name].line);
+  } else if (ev.allDay) {
     lines.push(`DTSTART;VALUE=DATE:${ev.date.replace(/-/g, '')}`);
-    lines.push(`DTEND;VALUE=DATE:${addDays(ev.date, 1).replace(/-/g, '')}`);
+    lines.push(`DTEND;VALUE=DATE:${addDays(endDate, 1).replace(/-/g, '')}`);
   } else {
-    const startTime = ev.startTime || '09:00';
-    const [y, m, d] = ev.date.split('-').map(Number);
-    const [sh, sm] = startTime.split(':').map(Number);
-    const startDt = new Date(y, m - 1, d, sh || 0, sm || 0, 0);
-
-    let endDt;
-    if (ev.endTime && ev.endTime.includes(':')) {
-      const [eh, em] = ev.endTime.split(':').map(Number);
-      endDt = new Date(y, m - 1, d, eh || 0, em || 0, 0);
-      if (endDt <= startDt) endDt = new Date(startDt.getTime() + 60 * 60 * 1000);
-    } else {
-      endDt = new Date(startDt.getTime() + 60 * 60 * 1000);
-    }
-
+    const startDt = new Date(`${ev.date}T${ev.startTime || '09:00'}:00`);
+    let endDt = ev.endTime ? new Date(`${endDate}T${ev.endTime}:00`) : null;
+    if (!endDt || endDt <= startDt) endDt = new Date(startDt.getTime() + 60 * 60 * 1000);
     lines.push(`DTSTART:${toCalDavUtcStamp(startDt)}`);
     lines.push(`DTEND:${toCalDavUtcStamp(endDt)}`);
   }
@@ -1040,55 +1158,8 @@ export function serializeEventToVeventIcs(ev) {
   const uid = ev.uid || ev.id;
   const managed = buildManagedVeventLines(ev);
 
-  if (ev.rawIcs) {
-    const rawLines = unfoldIcsLines(ev.rawIcs);
-    const out = [];
-    let inVevent = false;
-    let subDepth = 0;
-    let inserted = false;
-
-    for (const line of rawLines) {
-      const upper = line.toUpperCase();
-      if (upper === 'BEGIN:VEVENT') {
-        inVevent = true;
-        subDepth = 0;
-        out.push(line);
-        continue;
-      }
-      if (upper === 'END:VEVENT' && inVevent) {
-        if (!inserted) {
-          out.push(...managed);
-          inserted = true;
-        }
-        inVevent = false;
-        out.push(line);
-        continue;
-      }
-      if (inVevent) {
-        if (upper.startsWith('BEGIN:')) {
-          if (!inserted) {
-            out.push(...managed);
-            inserted = true;
-          }
-          subDepth++;
-          out.push(line);
-          continue;
-        }
-        if (upper.startsWith('END:')) {
-          subDepth = Math.max(0, subDepth - 1);
-          out.push(line);
-          continue;
-        }
-        if (subDepth === 0) {
-          const prop = parsePropLine(line);
-          if (prop && MANAGED_VEVENT_PROPS.has(prop.name)) continue;
-        }
-      }
-      out.push(line);
-    }
-
-    if (inserted) return `${out.join('\r\n')}\r\n`;
-  }
+  const replaced = ev.rawIcs && replaceManaged(ev.rawIcs, 'VEVENT', MANAGED_VEVENT_PROPS, managed);
+  if (replaced) return replaced;
 
   const createdStamp = toCalDavUtcStamp(new Date());
   const lines = [
@@ -1102,116 +1173,103 @@ export function serializeEventToVeventIcs(ev) {
     'END:VEVENT',
     'END:VCALENDAR'
   ];
-  return `${lines.join('\r\n')}\r\n`;
+  return toIcs(lines);
 }
 
-export async function putEventToNextcloud(config, ev, calendarHref) {
-  const uid = ev.uid || ev.id;
-  const calBase = calendarHref.endsWith('/') ? calendarHref : `${calendarHref}/`;
-  const targetHref = ev.href || `${calBase}${encodeURIComponent(uid)}.ics`;
-  const icsBody = serializeEventToVeventIcs(ev);
+// --- Alles holen ---
 
-  await davRequest(config, targetHref, {
-    method: 'PUT',
-    contentType: 'text/calendar; charset=utf-8',
-    body: icsBody
-  });
-
-  return { href: targetHref, calendarHref: calBase, rawIcs: icsBody };
-}
-
-export async function deleteEventFromNextcloud(config, href) {
-  if (!href) return;
-  try {
-    await davRequest(config, href, { method: 'DELETE' });
-  } catch (err) {
-    if (err.status === 404) return;
-    throw err;
-  }
-}
-
-// --- Full Sync Pull ---
-
+/**
+ * Termine und Aufgaben. Fehlt ein einzelner Kalender oder eine Liste (403/404), kommt der Rest trotzdem;
+ * `failed` nennt die Adressen, damit niemand „nicht gelesen“ mit „leer“ verwechselt.
+ */
 export async function pullAllFromNextcloud(config) {
   const today = toISODate();
   const rangeStart = addDays(today, -1);
   const rangeEnd = addDays(today, 14);
+  const failed = [];
+  let firstError = null;
+  const guarded = (href, promise) =>
+    promise.catch((err) => {
+      if (err.status !== 403 && err.status !== 404) throw err;
+      firstError = firstError || err;
+      failed.push({ href, status: err.status });
+      return [];
+    });
 
-  const visibleCalendars = (config.calendars || []).filter(
-    (c) => !(config.hiddenCalendars || []).includes(c.href)
-  );
+  const calendars = (config.calendars || []).filter((c) => !(config.hiddenCalendars || []).includes(c.href));
+  const lists = [...new Set(LIST_KEYS.map((key) => config.listMapping?.[key]).filter(Boolean))];
 
-  // Pull events in parallel
-  const eventPromises = visibleCalendars.map((cal) =>
-    fetchEventsForCalendar(config, cal, rangeStart, rangeEnd)
-  );
-
-  // Pull tasks from mapped lists (deduplicated by href)
-  const listMapping = config.listMapping || {};
-  const seenHrefs = new Set();
-  const taskListEntries = [];
-
-  for (const statusKey of ['inbox', 'next', 'projects', 'waiting', 'someday']) {
-    const href = listMapping[statusKey];
-    if (href && !seenHrefs.has(href)) {
-      seenHrefs.add(href);
-      taskListEntries.push([statusKey, href]);
-    }
-  }
-
-  const taskPromises = taskListEntries.map(([statusKey, href]) =>
-    fetchTasksForList(config, href, statusKey)
-  );
-
-  const [eventArrays, taskArrays] = await Promise.all([
-    Promise.all(eventPromises),
-    Promise.all(taskPromises)
+  const [events, tasks] = await Promise.all([
+    Promise.all(calendars.map((cal) => guarded(cal.href, fetchEventsForCalendar(config, cal, rangeStart, rangeEnd)))),
+    Promise.all(lists.map((href) => guarded(href, fetchTasksForList(config, href, statusOfList(config.listMapping, href)))))
   ]);
+  // Gar nichts lesbar: Zugang gesperrt, nicht ein einzelner Kalender
+  if (failed.length > 0 && failed.length === calendars.length + lists.length) throw firstError;
 
-  const events = eventArrays.flat();
-  const tasks = taskArrays.flat();
-
-  return { events, tasks };
+  return { events: events.flat(), tasks: tasks.flat(), failed };
 }
 
 // --- Safe RRULE Advancement (Tasks.org-compatible) ---
 
-const BYDAY_INDEX = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
-function addMonthsClamped(isoDate, months) {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const targetMonthIdx = m - 1 + months;
-  const targetYear = y + Math.floor(targetMonthIdx / 12);
-  const normMonth = ((targetMonthIdx % 12) + 12) % 12;
-  const maxDay = new Date(targetYear, normMonth + 1, 0).getDate();
-  return toISODate(new Date(targetYear, normMonth, Math.min(d, maxDay)));
+/** Wochentag ab Montag gezählt (0–6), weil Wochen hier montags beginnen */
+const weekdayOf = (iso) => (new Date(`${iso}T12:00:00`).getDay() + 6) % 7;
+
+function isoOf(year, monthIndex, day) {
+  return toISODate(new Date(year, monthIndex, day));
 }
 
-function stepRruleOnce(isoDate, freq, interval, byDays) {
-  if (freq === 'DAILY') return addDays(isoDate, interval);
-  if (freq === 'MONTHLY') return addMonthsClamped(isoDate, interval);
-  if (freq === 'YEARLY') return addMonthsClamped(isoDate, interval * 12);
-  if (freq === 'WEEKLY') {
-    if (byDays.length > 0) {
-      const [y, m, d] = isoDate.split('-').map(Number);
-      const curDow = new Date(y, m - 1, d).getDay();
-      const sorted = [...byDays].sort((a, b) => a - b);
-      const nextInWeek = sorted.find((dow) => dow > curDow);
-      if (nextInWeek !== undefined) {
-        return addDays(isoDate, nextInWeek - curDow);
-      }
-      // Jump to first matching weekday in +interval weeks
-      const daysToWeekStart = 7 * interval - curDow;
-      return addDays(isoDate, daysToWeekStart + sorted[0]);
+/** Tage eines Monats, auf die eine monatliche Regel fällt. Gibt es den 31. nicht, gilt der Monatsletzte. */
+function daysOfMonth(year, monthIndex, { byDays, byMonthDays, bySetPos, anchorDay }) {
+  const last = new Date(year, monthIndex + 1, 0).getDate();
+  let days = [];
+  if (byDays.length > 0) {
+    for (const { weekday, ordinal } of byDays) {
+      const matching = [];
+      for (let d = 1; d <= last; d++) if (weekdayOf(isoOf(year, monthIndex, d)) === weekday) matching.push(d);
+      if (!ordinal) days.push(...matching);
+      else days.push(matching[ordinal > 0 ? ordinal - 1 : matching.length + ordinal]);
     }
-    return addDays(isoDate, 7 * interval);
+  } else if (byMonthDays.length > 0) {
+    days = byMonthDays.map((d) => (d > 0 ? Math.min(d, last) : last + 1 + d));
+  } else {
+    days = [Math.min(anchorDay, last)];
+  }
+  days = [...new Set(days.filter((d) => d >= 1))].sort((a, b) => a - b);
+  if (bySetPos) days = [days[bySetPos > 0 ? bySetPos - 1 : days.length + bySetPos]].filter(Boolean);
+  return days.map((d) => isoOf(year, monthIndex, d));
+}
+
+/** Erster Termin der Serie nach `after`. Gerechnet wird immer vom Anker aus, damit sich nichts verschiebt. */
+function nextInSeries(anchor, rule, after) {
+  const { freq, interval } = rule;
+  const [y, m, d] = anchor.split('-').map(Number);
+  if (freq === 'DAILY') {
+    const steps = Math.max(1, Math.floor(daysBetween(anchor, after) / interval) + 1);
+    return addDays(anchor, steps * interval);
+  }
+  if (freq === 'WEEKLY') {
+    const weekStart = addDays(anchor, -weekdayOf(anchor));
+    const weekdays = rule.byDays.length > 0 ? rule.byDays.map((b) => b.weekday).sort((a, b) => a - b) : [weekdayOf(anchor)];
+    let week = Math.max(0, Math.floor(daysBetween(weekStart, after) / 7 / interval)) * interval;
+    for (let guard = 0; guard < 3; guard++, week += interval) {
+      const hit = weekdays.map((w) => addDays(weekStart, week * 7 + w)).find((day) => day > after && day > anchor);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  const step = freq === 'YEARLY' ? interval * 12 : interval;
+  for (let months = 0, guard = 0; guard < 1200; guard++, months += step) {
+    const hit = daysOfMonth(y, m - 1 + months, { ...rule, anchorDay: d }).find((day) => day > after && day > anchor);
+    if (hit) return hit;
   }
   return null;
 }
 
 /**
- * Computes the next startDate/dueDate for a recurring VTODO without destroying RRULE.
- * Returns null if no supported RRULE exists, or { donePermanently: true } if past UNTIL.
+ * Nächster Termin einer Serie beim Abhaken: { startDate, dueDate, rrule, series, nextDate }.
+ * null: keine Regel, die wir kennen. { donePermanently: true }: das war der letzte.
  */
 export function computeNextRecurrence(task, today = toISODate()) {
   if (!task?.hasRecurrence || !task.rrule) return null;
@@ -1223,57 +1281,47 @@ export function computeNextRecurrence(task, today = toISODate()) {
       .filter(([k, v]) => k && v)
       .map(([k, v]) => [k.trim().toUpperCase(), v.trim().toUpperCase()])
   );
+  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null;
 
-  const freq = parts.FREQ;
-  if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)) return null;
+  const numbers = (value) => (value || '').split(',').map(Number).filter(Boolean);
+  const rule = {
+    freq: parts.FREQ,
+    interval: Math.max(1, parseInt(parts.INTERVAL || '1', 10) || 1),
+    byDays: (parts.BYDAY || '')
+      .split(',')
+      .map((tok) => tok.match(/^([+-]?\d+)?(MO|TU|WE|TH|FR|SA|SU)$/))
+      .filter(Boolean)
+      .map(([, ordinal, day]) => ({ ordinal: Number(ordinal) || 0, weekday: WEEKDAYS.indexOf(day) })),
+    byMonthDays: numbers(parts.BYMONTHDAY),
+    bySetPos: numbers(parts.BYSETPOS)[0] || 0
+  };
 
-  const interval = Math.max(1, parseInt(parts.INTERVAL || '1', 10) || 1);
-  const byDays = (parts.BYDAY || '')
-    .split(',')
-    .map((tok) => tok.replace(/^[+-]?\d+/, ''))
-    .map((tok) => BYDAY_INDEX[tok])
-    .filter((idx) => idx !== undefined);
+  const count = parts.COUNT ? parseInt(parts.COUNT, 10) : 0;
+  if (count === 1) return { donePermanently: true };
 
-  let untilIso = '';
-  if (parts.UNTIL && /^\d{8}/.test(parts.UNTIL)) {
-    untilIso = `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}`;
-  }
+  const shown = task.dueDate || task.startDate || today;
+  const anchor = seriesAnchor(task, shown);
+  // Nach dem Serientag, dem angezeigten Tag und heute; sonst käme beim Abhaken vorab derselbe noch einmal
+  const after = [anchor, shown, today].sort().pop();
+  const next = nextInSeries(anchor, rule, after);
+  if (!next) return null;
 
-  const anchor = task.dueDate || task.startDate || today;
-  let nextAnchor = stepRruleOnce(anchor, freq, interval, byDays);
-  let guard = 0;
-  while (nextAnchor && nextAnchor <= today && guard < 400) {
-    nextAnchor = stepRruleOnce(nextAnchor, freq, interval, byDays);
-    guard++;
-  }
-  if (!nextAnchor) return null;
+  const until = /^\d{8}/.test(parts.UNTIL || '') ? `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}` : '';
+  if (until && next > until) return { donePermanently: true };
 
-  if (untilIso && nextAnchor > untilIso) {
-    return { donePermanently: true };
-  }
+  // Am 31. begonnen: im Februar am 28., danach wieder am 31.
+  const day = Number(anchor.slice(8));
+  const plainMonthly = ['MONTHLY', 'YEARLY'].includes(rule.freq) && rule.byDays.length === 0 && rule.byMonthDays.length === 0;
+  const series = plainMonthly && Number(next.slice(8)) !== day ? `${anchor}/${next}` : '';
 
-  let nextStartDate = task.startDate;
-  let nextDueDate = task.dueDate;
-
-  if (task.startDate && task.dueDate) {
-    const [sy, sm, sd] = task.startDate.split('-').map(Number);
-    const [dy, dm, dd] = task.dueDate.split('-').map(Number);
-    const deltaDays = Math.round(
-      (Date.UTC(dy, dm - 1, dd) - Date.UTC(sy, sm - 1, sd)) / 86400000
-    );
-    nextDueDate = nextAnchor;
-    nextStartDate = addDays(nextAnchor, -deltaDays);
-  } else if (task.dueDate) {
-    nextDueDate = nextAnchor;
-  } else {
-    nextStartDate = nextAnchor;
-  }
-
+  const lead = task.startDate && task.dueDate ? daysBetween(task.startDate, task.dueDate) : 0;
   return {
     donePermanently: false,
-    startDate: nextStartDate,
-    dueDate: nextDueDate,
-    nextDate: nextAnchor
+    startDate: task.startDate ? addDays(next, -lead) : task.dueDate ? '' : next,
+    dueDate: task.dueDate ? next : '',
+    rrule: count > 1 ? task.rrule.replace(/COUNT=\d+/i, `COUNT=${count - 1}`) : task.rrule,
+    series,
+    nextDate: next
   };
 }
 

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Download, Upload, ChevronDown, Check } from 'lucide-react';
+import { RefreshCw, Download, Upload, Check } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import Segmented from './ui/Segmented';
 import Chip, { ChipRow } from './ui/Chip';
+import Disclosure from './ui/Disclosure';
 import { useConfirm } from './ui/ConfirmDialog';
 import { discoverCollections, autoMapTaskLists, describeSyncError } from '../utils/caldav';
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
@@ -16,23 +17,6 @@ const GTD_LIST_SLOTS = [
   { key: 'someday', label: 'Später' }
 ];
 
-function Disclosure({ open, onToggle, label, children }) {
-  return (
-    <div className="border-t border-subtle pt-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex min-h-[44px] w-full items-center justify-between text-[0.9375rem] font-medium text-primary"
-      >
-        <span>{label}</span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth={1.8} />
-      </button>
-      {open && <div className="space-y-4 pb-1 pt-2">{children}</div>}
-    </div>
-  );
-}
-
 export default function SettingsSheet({
   open,
   onClose,
@@ -44,6 +28,7 @@ export default function SettingsSheet({
   onSaveNextcloud,
   onToggleCalendarVisibility,
   onSyncNow,
+  onDiscardStuck,
   onExport,
   onImport,
   onResetEmpty,
@@ -76,7 +61,8 @@ export default function SettingsSheet({
     setListMapping(nextcloud?.listMapping || {});
     setShowConnectionForm(!nextcloud?.enabled);
     setFeedback({ type: '', text: '' });
-  }, [open, nextcloud]);
+    // Nur beim Öffnen: Ein Abgleich im Hintergrund darf nichts überschreiben, was gerade getippt wird
+  }, [open]);
 
   const handleDiscoverAndConnect = async (e) => {
     e.preventDefault();
@@ -112,11 +98,12 @@ export default function SettingsSheet({
         calendars: discovered.calendars,
         hiddenCalendars,
         taskLists: discovered.taskLists,
-        listMapping: mergedMapping
+        listMapping: mergedMapping,
+        discoveredAt: new Date().toISOString()
       };
 
       onSaveNextcloud(nextConfig);
-      const ok = await onSyncNow(nextConfig);
+      const ok = await onSyncNow({ reconcile: true });
       if (ok) {
         setFeedback({
           type: 'ok',
@@ -145,7 +132,7 @@ export default function SettingsSheet({
       listMapping
     };
     onSaveNextcloud(nextConfig);
-    const ok = await onSyncNow(nextConfig);
+    const ok = await onSyncNow({ reconcile: true });
     if (ok) setFeedback({ type: 'ok', text: 'Zuordnung gespeichert und abgeglichen.' });
   };
 
@@ -159,6 +146,15 @@ export default function SettingsSheet({
     onSaveNextcloud({ enabled: false });
     setShowConnectionForm(true);
     setFeedback({ type: 'ok', text: 'Getrennt. Deine Daten sind noch da.' });
+  };
+
+  const handleDiscardStuck = async () => {
+    const ok = await confirm({
+      title: 'Änderungen verwerfen?',
+      message: 'Dann gilt wieder, was in Nextcloud steht. Was es nur hier gibt, bleibt auf diesem Gerät.',
+      confirmLabel: 'Verwerfen'
+    });
+    if (ok) onDiscardStuck();
   };
 
   const handleResetEmpty = async () => {
@@ -198,7 +194,7 @@ export default function SettingsSheet({
     reader.onload = async () => {
       const ok = await confirm({
         title: 'Sicherung laden?',
-        message: `„${file.name}“ ersetzt deine aktuellen lokalen Daten.`,
+        message: `„${file.name}“ ersetzt, was auf diesem Gerät ist.${nextcloud?.enabled ? ' Was davon in Nextcloud fehlt, wird dort wieder angelegt. Neueres in Nextcloud bleibt.' : ''}`,
         confirmLabel: 'Sicherung laden',
         danger: false
       });
@@ -281,6 +277,7 @@ export default function SettingsSheet({
         onToggle={() => setShowConnectionForm((v) => !v)}
         label="Nextcloud-Zugang und Listen"
       >
+        <div className="space-y-4 pb-1 pt-2">
         <p className="text-sm leading-relaxed text-secondary">
           Die Zugangsdaten bleiben auf diesem Gerät. Am besten ein eigenes App-Passwort in Nextcloud anlegen.
         </p>
@@ -349,6 +346,7 @@ export default function SettingsSheet({
             </button>
           </div>
         )}
+        </div>
       </Disclosure>
 
       {(feedback.text || syncStatus.error) && (
@@ -357,8 +355,19 @@ export default function SettingsSheet({
           {errorText && errorDetail && <span className="mt-1 block break-words text-secondary">{errorDetail}</span>}
         </p>
       )}
+      {nextcloud?.enabled && syncStatus.stuckTitles?.length > 0 && (
+        <div className="strip flex items-center justify-between gap-3 py-3.5">
+          <p className="min-w-0 break-words text-sm text-secondary">
+            Noch nicht in Nextcloud: {syncStatus.stuckTitles.join(', ')}
+          </p>
+          <button type="button" onClick={handleDiscardStuck} disabled={syncStatus.syncing} className="btn btn-secondary shrink-0">
+            Verwerfen
+          </button>
+        </div>
+      )}
 
       <Disclosure open={showLocalTools} onToggle={() => setShowLocalTools((v) => !v)} label="Sicherung und Zurücksetzen">
+        <div className="space-y-4 pb-1 pt-2">
         {lastBackupAt && (
           <p className="text-sm tabular-nums text-secondary">Letzte Sicherung: {formatDateNumeric(lastBackupAt)} (ohne Passwort)</p>
         )}
@@ -387,6 +396,7 @@ export default function SettingsSheet({
         <button type="button" onClick={handleResetEmpty} className="btn btn-danger w-full">
           Alles auf diesem Gerät löschen
         </button>
+        </div>
       </Disclosure>
     </Sheet>
   );

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Plus, ChevronDown } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import PickRow from './ui/PickRow';
+import Section from './ui/Section';
+import Disclosure from './ui/Disclosure';
 import { MAX_IMPORTANT } from './TodayView';
 import { toISODate, addDays, isActiveFocusToday, isStaleFocus, isDeferred, isUpcomingFocus, sortEvents } from '../utils/dates';
 
@@ -10,7 +12,7 @@ import { toISODate, addDays, isActiveFocusToday, isStaleFocus, isDeferred, isUpc
  * Offenes von heute ist vorausgewählt; ein konkreter Plan für Unerledigtes entlastet den Kopf
  * (Masicampo & Baumeister 2011, Smit 2016, siehe docs/UX-PRUEFUNG.md).
  */
-export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCalendars = [], onAddTask, onCloseDay }) {
+export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask, onCloseDay }) {
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const [picks, setPicks] = useState([]);
@@ -56,8 +58,8 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
   }, [tasks, today, tomorrow, added]);
 
   const dayEvents = useMemo(
-    () => events.filter((e) => e.date === tomorrow && !hiddenCalendars.includes(e.calendarHref)).sort(sortEvents),
-    [events, hiddenCalendars, tomorrow]
+    () => events.filter((e) => e.date === tomorrow).sort(sortEvents),
+    [events, tomorrow]
   );
   const firstTimed = dayEvents.find((e) => !e.allDay && e.startTime);
 
@@ -89,8 +91,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
       bodyClassName="space-y-6"
     >
       {done.length > 0 && (
-        <section className="space-y-1.5">
-          <h3 className="section-title">Heute erledigt</h3>
+        <Section as="h3" title="Heute erledigt">
           <ul className="space-y-1">
             {done.slice(0, 5).map((t) => (
               <li key={t.id} className="flex items-start gap-2 text-[0.9375rem] leading-snug text-primary">
@@ -100,18 +101,12 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
             ))}
             {done.length > 5 && <li className="pl-6 text-sm text-secondary">und {done.length - 5} weitere</li>}
           </ul>
-        </section>
+        </Section>
       )}
 
-      <section className="space-y-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="section-title">Was zählt morgen?</h3>
-          <span className="text-sm tabular-nums text-secondary">
-            {picks.length} von {MAX_IMPORTANT}
-          </span>
-        </div>
+      <Section as="h3" title="Was zählt morgen?" aside={`${picks.length} von ${MAX_IMPORTANT}`}>
         {dayEvents.length > 0 && (
-          <p className="text-sm text-secondary">
+          <p className="row-text">
             Morgen {dayEvents.length === 1 ? 'ist 1 Termin' : `sind ${dayEvents.length} Termine`}
             {firstTimed ? `, der erste um ${firstTimed.startTime}` : ''}.
           </p>
@@ -126,12 +121,9 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
             ))}
         </div>
         {rest.length > 0 && !showMore && (
-          <button type="button" onClick={() => setShowMore(true)} className="btn btn-sm btn-ghost -ml-3">
-            Mehr aus „Zu tun“
-            <ChevronDown className="h-4 w-4" strokeWidth={2} />
-          </button>
+          <Disclosure open={false} onToggle={() => setShowMore(true)} label="Mehr aus „Zu tun“" />
         )}
-        <form onSubmit={add} className="flex items-center gap-2 pt-1">
+        <form onSubmit={add} className="flex items-center gap-2 border-t border-subtle pt-4">
           <input
             type="text"
             value={text}
@@ -145,7 +137,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, hiddenCale
             <Plus className="h-5 w-5" strokeWidth={2} />
           </button>
         </form>
-      </section>
+      </Section>
     </Sheet>
   );
 }

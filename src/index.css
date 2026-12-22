@@ -6,7 +6,8 @@
  * Design-Tokens, einzige Quelle.
  *
  * Vorbild: der Abreißkalender. Ein weißes Blatt, oben geheftet, auf farbigem Karton.
- *   - Alles steht auf EINEM Blatt. Keine Kästen darin, nur feine Linien und Abstand.
+ *   - Alles steht auf EINEM Blatt. Keine Kästen darin. Kräftige Linie = neuer Abschnitt, feine Linie = nächste Zeile.
+ *   - Der eine Hinweis des Tages liegt als grüner Streifen über der ganzen Breite, sonst nichts.
  *   - Druckfarbe Schwarz. Grün ist der Karton und die Schrift dessen, was man antippen kann.
  *   - Rot trägt nur die Zahl am Sonntag, wie auf jedem Kalender. Nie für Aufgaben.
  *   - Besley (Clarendon) nur für Datum und Überschriften, Commissioner für alles, was man liest.
@@ -155,6 +156,20 @@
   .strip :focus-visible {
     outline-offset: -3px;
   }
+  /* Abschnitt (ui/Section.jsx): kräftige Linie oben, die Überschrift gehört sichtbar zu ihren Zeilen */
+  .section {
+    border-top: 2px solid var(--text-primary);
+  }
+  .section > .rack > .strip:first-child {
+    border-top: 0;
+  }
+  .row-text {
+    @apply pb-3 text-[0.9375rem] leading-snug text-secondary;
+  }
+  /* Der eine Hinweis: über die ganze Blattbreite, damit er nicht wie eine Zeile aussieht */
+  .notice {
+    @apply -mx-4 bg-[var(--accent-soft)] px-4 sm:-mx-8 sm:px-8;
+  }
   .strip-cell {
     @apply border-l border-subtle;
   }
@@ -169,11 +184,6 @@
   .track + .rack > .strip:first-child {
     border-top: 0;
   }
-  /* Hinweis oder Auswahl */
-  .panel {
-    @apply border-y border-subtle py-4;
-  }
-
   /* Kurze Fenster ohne Fußleiste: Die Rückmeldung steht oben, sonst verdeckt sie Titel und Schließen */
   body:has([data-sheet='short']) .toast {
     top: max(0.75rem, env(safe-area-inset-top));
@@ -238,6 +248,11 @@
   }
   .icon-btn {
     @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-elevated hover:text-primary;
+  }
+
+  /* Symbol am rechten Rand einer Zeile: Trefferfläche 48 px, das Symbol selbst steht bündig */
+  .edge-btn {
+    @apply relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-end text-muted hover:bg-elevated;
   }
 
   /* Auswahl (Liste, Tag, Filter) */

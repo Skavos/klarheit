@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Trash2, Star, ChevronDown } from 'lucide-react';
+import { Trash2, Star } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
+import Disclosure from './ui/Disclosure';
+import TaskCheck from './ui/TaskCheck';
 import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
 import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus } from '../utils/dates';
 
@@ -16,8 +18,8 @@ export const LIST_OPTIONS = [
   { value: 'someday', label: 'Später' }
 ];
 
-/** „Aufgabe bearbeiten“ — speichert jede Änderung sofort (Fertig schließt nur). */
-export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onToggleFocus }) {
+/** „Aufgabe bearbeiten“ — speichert jede Änderung sofort („Schließen“ schließt nur; „Fertig“ klang wie erledigt). */
+export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onToggleFocus }) {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
@@ -103,25 +105,28 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
             Löschen
           </button>
           <button type="button" onClick={onClose} className="btn btn-primary min-w-[96px]">
-            Fertig
+            Schließen
           </button>
         </div>
       }
     >
       <Field label="Titel">
         {(id) => (
-          <AutoTextarea
-            id={id}
-            singleLine
-            value={title}
-            onChange={(v) => {
-              setTitle(v);
-              if (v.trim()) save({ title: v });
-            }}
-            onBlur={() => !title.trim() && setTitle(task.title)}
-            onEnter={(e) => e.currentTarget.blur()}
-            className="input font-semibold"
-          />
+          <div className="flex items-stretch">
+            <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} label={isDone ? undefined : 'Erledigt'} className="!w-9" />
+            <AutoTextarea
+              id={id}
+              singleLine
+              value={title}
+              onChange={(v) => {
+                setTitle(v);
+                if (v.trim()) save({ title: v });
+              }}
+              onBlur={() => !title.trim() && setTitle(task.title)}
+              onEnter={(e) => e.currentTarget.blur()}
+              className="input font-semibold"
+            />
+          </div>
         )}
       </Field>
 
@@ -161,36 +166,27 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      <Field label="Notizen">
-        {(id) => (
-          <AutoTextarea
-            id={id}
-            minRows={2}
-            value={details}
-            onChange={(v) => {
-              setDetails(v);
-              save({ details: v });
-            }}
-            placeholder="Links, Details, Teilschritte"
-            className="input leading-relaxed"
-          />
-        )}
-      </Field>
-
       <DateField label="Fällig" value={task.dueDate || ''} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
 
-      <Field label="Liste">
-        {(id) => (
-          <select id={id} value={task.status} onChange={(e) => save({ status: e.target.value })} className="input">
-            {LIST_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-            <option value="done">Erledigt</option>
-          </select>
-        )}
-      </Field>
+      <div>
+        <span className="field-label">Liste</span>
+        <ChipRow>
+          {LIST_OPTIONS.map((o) => (
+            <Chip
+              key={o.value}
+              active={task.status === o.value}
+              onClick={() => {
+                if (task.status === o.value) return;
+                // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
+                if (o.value === 'projects') onMove(task, { status: 'projects' }, 'Projekt angelegt');
+                else save({ status: o.value });
+              }}
+            >
+              {o.label}
+            </Chip>
+          ))}
+        </ChipRow>
+      </div>
 
       {task.status === 'waiting' && (
         <Field label="Wartet auf">
@@ -211,25 +207,24 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      {/* Progressive Disclosure: Seltenes bleibt eingeklappt — sichtbar bleibt nur, was gesetzt ist */}
-      <div className="border-t border-subtle pt-1">
-        <button
-          type="button"
-          onClick={() => setShowMore((v) => !v)}
-          aria-expanded={showMore}
-          className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
-        >
-          <span className="min-w-0">
-            <span className="block text-[0.9375rem] font-medium text-primary">Weitere Details</span>
-            {!showMore && moreSummary && <span className="block truncate text-sm text-secondary">{moreSummary}</span>}
-          </span>
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showMore ? 'rotate-180' : ''}`}
-            strokeWidth={1.8}
+      <Field label="Notizen">
+        {(id) => (
+          <AutoTextarea
+            id={id}
+            minRows={2}
+            value={details}
+            onChange={(v) => {
+              setDetails(v);
+              save({ details: v });
+            }}
+            placeholder="Links, Details, Teilschritte"
+            className="input leading-relaxed"
           />
-        </button>
+        )}
+      </Field>
 
-        {showMore && (
+      {/* Progressive Disclosure: Seltenes bleibt eingeklappt — sichtbar bleibt nur, was gesetzt ist */}
+      <Disclosure open={showMore} onToggle={() => setShowMore((v) => !v)} label="Weitere Details" summary={moreSummary}>
           <div className="space-y-5 pb-1 pt-3">
             <div>
               <span className="field-label">Passt zu</span>
@@ -281,8 +276,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
               )}
             </Field>
           </div>
-        )}
-      </div>
+      </Disclosure>
     </Sheet>
   );
 }

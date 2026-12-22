@@ -1,4 +1,5 @@
 import React from 'react';
+import Section from './Section';
 import { formatDate, formatDurationHours, eventTimeState, toISODate, addDays, minutesNow } from '../../utils/dates';
 
 const PRIMARY_CAL = /^(personal|persönlich|privat)$/i;
@@ -12,6 +13,11 @@ export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMin
     ev.location,
     showCalendarName && ev.calendarName && !PRIMARY_CAL.test(ev.calendarName.trim()) ? ev.calendarName : ''
   ].filter(Boolean);
+
+  // Geht es noch weiter, steht rechts der letzte Tag
+  const overnight = ev.openEnd && ev.source.endDate === addDays(ev.date, 1);
+  const lastDay = !overnight && ev.source?.endDate > ev.date && (ev.allDay || ev.openEnd) ? formatDate(ev.source.endDate, { weekday: true }) : '';
+  const until = overnight ? `bis ${ev.source.endTime}` : lastDay ? `bis ${lastDay}` : ev.allDay ? 'ganztägig' : ev.endTime && `bis ${ev.endTime}`;
 
   const Tag = onSelect ? 'button' : 'div';
   return (
@@ -29,10 +35,10 @@ export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMin
         <span className={`block break-words text-base leading-snug ${past ? 'text-muted' : 'text-primary'}`}>{ev.title}</span>
         {sub.length > 0 && <span className="text-sm leading-snug text-secondary">{sub.join(', ')}</span>}
       </span>
-      {(ev.allDay || ev.endTime || isNow) && (
+      {(until || isNow) && (
         <span className="ml-auto shrink-0 py-[13px] pl-3 text-sm leading-snug tabular-nums text-muted">
           {isNow && <b className="font-bold text-accent">jetzt </b>}
-          {ev.allDay ? 'ganztägig' : ev.endTime && `bis ${ev.endTime}`}
+          {until}
         </span>
       )}
     </Tag>
@@ -43,7 +49,7 @@ export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMin
 export function EventList({ events, onSelectEvent, showCalendarName, emptyText = 'Keine Termine.' }) {
   const today = toISODate();
   const now = minutesNow();
-  if (events.length === 0) return <p className="text-[0.9375rem] text-secondary">{emptyText}</p>;
+  if (events.length === 0) return <p className="row-text">{emptyText}</p>;
   return (
     <div className="rack">
       {events.map((ev) => (
@@ -53,7 +59,7 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
   );
 }
 
-const REASON = { important: 'wichtig', due: 'fällig', start: 'startet' };
+const REASON = { important: 'wichtig', due: 'fällig', start: 'geplant' };
 
 /**
  * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochenplan.
@@ -64,26 +70,21 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, sh
   const tomorrow = addDays(today, 1);
   const now = minutesNow();
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {days.map((day) => {
         const label = formatDate(day.date, { weekday: true });
         const name = day.date === today ? 'Heute, ' : day.date === tomorrow ? 'Morgen, ' : '';
         const tasks = day.tasks || [];
         const empty = day.events.length === 0 && tasks.length === 0;
         return (
-          <section key={day.date} id={`tag-${day.date}`} aria-label={label} className={empty ? 'flex items-baseline justify-between' : 'space-y-2'}>
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 className={`text-[0.9375rem] tabular-nums ${day.date === activeDate ? 'font-semibold text-accent' : `text-primary ${empty ? '' : 'font-semibold'}`}`}>
-                {name}
-                {label}
-              </h3>
-              {day.bookedMinutes > 0 && (
-                <span className="text-sm tabular-nums text-secondary">{formatDurationHours(day.bookedMinutes)} verplant</span>
-              )}
-            </div>
-            {empty ? (
-              <span className="text-sm text-muted">frei</span>
-            ) : (
+          <Section
+            key={day.date}
+            id={`tag-${day.date}`}
+            as="h3"
+            title={<span className={day.date === activeDate ? 'text-accent' : ''}>{name}{label}</span>}
+            aside={empty ? 'frei' : day.bookedMinutes > 0 ? `${formatDurationHours(day.bookedMinutes)} verplant` : ''}
+          >
+            {!empty && (
               <div className="rack">
                 {day.events.map((ev) => (
                   <EventRow
@@ -112,7 +113,7 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, sh
                 })}
               </div>
             )}
-          </section>
+          </Section>
         );
       })}
     </div>

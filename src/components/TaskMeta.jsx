@@ -6,7 +6,7 @@ import { formatDate, formatSince, isUpcomingFocus, taskAgeDays, toISODate } from
 const CONTEXT_LABEL = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]));
 
 /** Einheitliche Zusatzzeile einer Aufgabe. showContexts nur dort, wo danach ausgewählt wird. */
-export default function TaskMeta({ task, variant = 'task', projectName = '', showContexts = false, forDay = '', className = '' }) {
+export default function TaskMeta({ task, variant = 'task', projectName = '', showContexts = false, showPlanned = false, forDay = '', className = '' }) {
   const today = toISODate();
   const isDone = task.status === 'done';
   const overdue = !isDone && task.dueDate && task.dueDate < today;
@@ -14,12 +14,16 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
 
   let due = '';
   if (task.dueDate && task.dueDate !== forDay) {
-    if (overdue) due = `seit ${formatDate(task.dueDate, { relative: true, weekday: true })}`.replace('seit Gestern', 'seit gestern');
+    if (overdue) due = `fällig seit ${formatDate(task.dueDate, { relative: true, weekday: true })}`.replace('Gestern', 'gestern');
     else {
       const day = formatDate(task.dueDate, { relative: true, weekday: true });
       due = `fällig ${day === 'Heute' || day === 'Morgen' ? day.toLowerCase() : day}`;
     }
   }
+
+  // Auf einen Tag gelegt und liegen geblieben: sagen, warum es noch dasteht
+  if (!due && showPlanned && task.startDate && task.startDate < today && !task.hasRecurrence)
+    due = `geplant für ${formatDate(task.startDate, { relative: true, weekday: true })}`.replace('Gestern', 'gestern');
 
   return (
     <MetaRow className={className}>

@@ -12,5 +12,5 @@ export function MetaRow({ children, className = '' }) {
 }
 
 export function MetaItem({ strong = false, children, className = '' }) {
-  return <span className={`min-w-0 break-words ${strong ? 'font-semibold text-primary' : ''} ${className}`}>{children}</span>;
+  return <span className={`min-w-0 break-words ${strong ? 'text-primary' : ''} ${className}`}>{children}</span>;
 }

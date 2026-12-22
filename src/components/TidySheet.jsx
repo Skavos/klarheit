@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Sheet from './ui/Sheet';
-import TaskCheck from './ui/TaskCheck';
+import Disclosure from './ui/Disclosure';
+import { InboxList } from './InboxView';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskMeta from './TaskMeta';
 import {
@@ -41,6 +42,7 @@ export default function TidySheet({
   onAddTask,
   onUpdateTask,
   onMove,
+  onMakeImportant,
   onToggleDone,
   onDeleteTask,
   onSelectTask,
@@ -172,33 +174,14 @@ export default function TidySheet({
         (inbox.length === 0 ? (
           <p className="text-base text-primary">Die Inbox ist leer.</p>
         ) : (
-          <div className="rack">
-            {inbox.map((t) => (
-              <ReviewItem
-                key={t.id}
-                actions={
-                  <>
-                    <button type="button" onClick={() => onMove(t, { status: 'next' }, 'In „Zu tun“')}>
-                      Zu tun
-                    </button>
-                    <button type="button" onClick={() => onMove(t, { status: 'someday' }, 'In „Später“')}>
-                      Später
-                    </button>
-                    <button type="button" onClick={() => onDeleteTask(t)} className="!text-danger">
-                      Löschen
-                    </button>
-                  </>
-                }
-              >
-                <div className="flex items-stretch">
-                  <TaskCheck onToggle={() => onToggleDone(t)} label={`„${t.title}“ schon erledigt`} />
-                  <button type="button" onClick={() => onSelectTask(t)} className="min-h-[48px] min-w-0 flex-1 break-words py-2.5 pr-3 text-left text-base leading-snug text-primary">
-                    {t.title}
-                  </button>
-                </div>
-              </ReviewItem>
-            ))}
-          </div>
+          <InboxList
+            tasks={tasks}
+            onMove={onMove}
+            onMakeImportant={onMakeImportant}
+            onToggleDone={onToggleDone}
+            onSelectTask={onSelectTask}
+            onDeleteTask={onDeleteTask}
+          />
         ))}
 
       {/* 2 · Liegengebliebenes: ohne Datum heißt „Behalten“, nicht künstlich ein Datum bekommen */}
@@ -354,24 +337,18 @@ export default function TidySheet({
               )}
 
               {projectAnalysis.healthy.length > 0 && (
-                <div className="strip">
-                  <button
-                    type="button"
-                    onClick={() => setShowHealthy((v) => !v)}
-                    aria-expanded={showHealthy}
-                    className="flex min-h-[48px] w-full items-center justify-between gap-2 py-3 text-left hover:bg-elevated"
-                  >
-                    <span className="text-[0.9375rem] text-primary">
-                      {projectAnalysis.missing.length === 0
-                        ? projectAnalysis.healthy.length === 1
-                          ? 'Dein Projekt hat einen nächsten Schritt'
-                          : `Alle ${projectAnalysis.healthy.length} Projekte haben einen nächsten Schritt`
-                        : `${projectAnalysis.healthy.length} weitere mit nächstem Schritt`}
-                    </span>
-                    <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showHealthy ? 'rotate-180' : ''}`} />
-                  </button>
-                  {showHealthy && (
-                    <div className="space-y-2 border-t border-subtle px-3 pb-3 pt-2">
+                <Disclosure
+                  open={showHealthy}
+                  onToggle={() => setShowHealthy((v) => !v)}
+                  label={
+                    projectAnalysis.missing.length === 0
+                      ? projectAnalysis.healthy.length === 1
+                        ? 'Dein Projekt hat einen nächsten Schritt'
+                        : `Alle ${projectAnalysis.healthy.length} Projekte haben einen nächsten Schritt`
+                      : `${projectAnalysis.healthy.length} weitere mit nächstem Schritt`
+                  }
+                >
+                    <div className="space-y-2 border-t border-subtle pb-3 pt-2">
                       {projectAnalysis.healthy.map(({ project: p, info }) => (
                         <div key={p.id} className="space-y-1 py-1">
                           <div className="flex items-baseline justify-between gap-2">
@@ -395,27 +372,16 @@ export default function TidySheet({
                         </div>
                       ))}
                     </div>
-                  )}
-                </div>
+                </Disclosure>
               )}
             </>
           )}
 
           {somedayTasks.length > 0 && (
-            <div className="strip">
-              <button
-                type="button"
-                onClick={() => setShowSomeday((v) => !v)}
-                aria-expanded={showSomeday}
-                className="flex min-h-[48px] w-full items-center justify-between gap-2 py-3 text-left hover:bg-elevated"
-              >
-                <span className="text-[0.9375rem] text-primary">„Später“ durchsehen</span>
-                <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showSomeday ? 'rotate-180' : ''}`} />
-              </button>
-              {showSomeday && (
+            <Disclosure open={showSomeday} onToggle={() => setShowSomeday((v) => !v)} label="„Später“ durchsehen">
                 <div className="divide-y divide-subtle border-t border-subtle">
                   {somedayTasks.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between gap-2 py-1 pl-3.5 pr-1.5">
+                    <div key={t.id} className="flex items-center justify-between gap-2 py-1">
                       <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
                       <button type="button" onClick={() => onMove(t, { status: 'next' }, 'In „Zu tun“')} className="btn btn-sm btn-ghost shrink-0 text-accent">
                         Zu tun
@@ -423,8 +389,7 @@ export default function TidySheet({
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
+            </Disclosure>
           )}
         </div>
       )}

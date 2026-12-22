@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { davRequest, deleteTaskFromNextcloud, describeSyncError, httpSyncError } from '../src/utils/caldav.js';
+import { davRequest, deleteObject, describeSyncError, httpSyncError } from '../src/utils/caldav.js';
 
 const config = { proxyUrl: 'https://proxy.example', username: 'ich', password: 'geheim' };
 const withFetch = async (fetchImpl, run) => {
@@ -44,4 +44,4 @@ test('Unerwarteter Fehler: Text nur als Detail', () => {
 });
 
 test('Löschen: 404 heißt, es ist schon weg', () =>
-  withFetch(async () => new Response('', { status: 404 }), () => deleteTaskFromNextcloud(config, '/x.ics')));
+  withFetch(async () => new Response('', { status: 404 }), () => deleteObject(config, '/x.ics')));

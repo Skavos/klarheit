@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ChevronDown, Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import PickRow from './ui/PickRow';
+import Disclosure from './ui/Disclosure';
 import { DayList } from './ui/Calendar';
 import { MAX_IMPORTANT } from './TodayView';
 import {
@@ -27,7 +28,7 @@ const SHORT_LIST = 6;
  * Unerledigtes und Grübeln (Uhlig u. a. 2023, siehe docs/UX-PRUEFUNG.md).
  * Aufräumen der Listen ist davon getrennt und freiwillig.
  */
-export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCalendars = [], onAddTask, onApply }) {
+export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask, onApply }) {
   const today = toISODate();
   const [step, setStep] = useState(0);
   const [picks, setPicks] = useState([]);
@@ -44,12 +45,12 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
     () =>
       open
         ? buildDays(
-            events.filter((e) => !hiddenCalendars.includes(e.calendarHref)),
+            events,
             weekDates[0],
             weekDates.length
           ).map((d) => ({ ...d, tasks: tasksOnDay(tasks, d.date) }))
         : [],
-    [open, events, hiddenCalendars, tasks, weekDates]
+    [open, events, tasks, weekDates]
   );
 
   const plannedDay = (t) => {
@@ -162,10 +163,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
             ))}
           </div>
           {candidates.length > SHORT_LIST && !showAll && (
-            <button type="button" onClick={() => setShowAll(true)} className="btn btn-sm btn-ghost -ml-3">
-              Mehr anzeigen
-              <ChevronDown className="h-4 w-4" strokeWidth={2} />
-            </button>
+            <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus „Zu tun“" />
           )}
           <form onSubmit={add} className="flex items-center gap-2">
             <input

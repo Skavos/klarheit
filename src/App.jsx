@@ -3,9 +3,11 @@ import { Inbox, ListTodo, CalendarDays, Plus, RefreshCw, Settings } from 'lucide
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
+import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
+import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
 import TodayView, { MAX_IMPORTANT } from './components/TodayView';
@@ -50,6 +52,7 @@ function AppShell() {
   const store = useLocalStore();
   const { data, syncStatus } = store;
   const keyboard = useKeyboard();
+  useNow();
 
   const [view, setView] = useState('today');
   const [listsTab, setListsTab] = useState('next');
@@ -72,6 +75,13 @@ function AppShell() {
   const toastTimerRef = useRef(null);
 
   const today = toISODate();
+  // Mehrtägiges steht an jedem Tag; ausgeblendete Kalender nirgends
+  const hiddenCalendars = data.settings.nextcloud?.hiddenCalendars || [];
+  const events = useMemo(
+    () => eventsByDay(data.events.filter((e) => !hiddenCalendars.includes(e.calendarHref))),
+    [data.events, data.settings.nextcloud?.hiddenCalendars]
+  );
+  const selectEvent = useCallback((ev) => setSelectedEvent(ev.source || ev), []);
 
   // Wiedereinstieg: wie lange war die App zu? (einmal beim Start gemessen, danach auf heute gesetzt)
   const [awayDays] = useState(() =>
@@ -219,6 +229,8 @@ function AppShell() {
           status: task.originList || 'next',
           startDate: nextRec.startDate,
           dueDate: nextRec.dueDate,
+          rrule: nextRec.rrule,
+          series: nextRec.series,
           isFocus: false,
           focusDate: '',
           deferCount: 0
@@ -281,7 +293,7 @@ function AppShell() {
   };
 
   const handleDeferTask = (task, newDueDate) => {
-    const res = store.updateTask(task.id, { dueDate: newDueDate, deferCount: (task.deferCount || 0) + 1 });
+    const res = store.updateTask(task.id, movePatch(task, newDueDate, today));
     if (res) {
       showToast(`Verschoben: ${formatDate(newDueDate, { relative: true, weekday: true })}`, {
         undoAction: () => store.restoreTask(res.previous)
@@ -291,7 +303,7 @@ function AppShell() {
 
   const handleBulkReschedule = (list, newDueDate, label) => {
     const previous = list
-      .map((t) => store.updateTask(t.id, { dueDate: newDueDate, deferCount: (t.deferCount || 0) + 1 }))
+      .map((t) => store.updateTask(t.id, movePatch(t, newDueDate, today)))
       .filter(Boolean)
       .map((r) => r.previous);
     if (previous.length > 0) {
@@ -462,6 +474,8 @@ function AppShell() {
     store.updateNextcloudSettings({
       hiddenCalendars: cur.includes(calHref) ? cur.filter((h) => h !== calHref) : [...cur, calHref]
     });
+    // Ausgeblendetes wird nicht geladen: beim Einblenden gleich holen
+    if (cur.includes(calHref)) store.syncNow();
   };
 
   const handleDeleteEvent = (ev) => {
@@ -488,7 +502,6 @@ function AppShell() {
     return created;
   };
 
-  const hiddenCalendars = data.settings.nextcloud?.hiddenCalendars || [];
   const hideBottomChrome = keyboard.open;
 
   const shown = dayParts(dayClosed ? addDays(today, 1) : today);
@@ -580,6 +593,12 @@ function AppShell() {
             </p>
           )}
 
+          {syncStatus.storageFull && (
+            <p className="mb-5 text-sm text-danger">
+              Der Speicher ist voll. Neue Änderungen gehen beim Schließen verloren. Speichere in den Einstellungen eine Sicherung und lösche dann alte erledigte Aufgaben.
+            </p>
+          )}
+
           {!syncStatus.offline && syncStatus.error && (
             <div className="strip mb-5 flex items-stretch text-sm">
               <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
@@ -592,7 +611,7 @@ function AppShell() {
           {view === 'today' && (
             <TodayView
               tasks={data.tasks}
-              events={data.events}
+              events={events}
               nextcloud={data.settings.nextcloud}
               focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
               onOpenSyncSettings={() => setSettingsOpen(true)}
@@ -601,7 +620,7 @@ function AppShell() {
               onOpenDayClose={() => setDayCloseOpen(true)}
               onPlanWeek={() => setWeekPlanOpen(true)}
               onSnoozeWeekPlan={() => store.updateSettings({ reviewSnoozedAt: today })}
-              onSelectEvent={setSelectedEvent}
+              onSelectEvent={selectEvent}
               onToggleDone={handleToggleDone}
               onToggleFocus={handleToggleFocus}
               onConfirmStaleFocus={handleConfirmStaleFocus}
@@ -645,7 +664,6 @@ function AppShell() {
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
               onOpenReview={() => setTidyOpen(true)}
-              onPlanWeek={() => setWeekPlanOpen(true)}
             />
           )}
           <div className="sheet-rest" aria-hidden="true" />
@@ -755,18 +773,21 @@ function AppShell() {
         day={upcomingDay}
         onClose={() => setUpcomingDay('')}
         tasks={data.tasks}
-        events={data.events}
+        events={events}
         nextcloud={data.settings.nextcloud}
-        onSelectEvent={setSelectedEvent}
+        onSelectEvent={selectEvent}
         onSelectTask={selectItem}
+        onPlanWeek={() => {
+          setUpcomingDay('');
+          setWeekPlanOpen(true);
+        }}
       />
 
       <DayCloseSheet
         open={dayCloseOpen}
         onClose={() => setDayCloseOpen(false)}
         tasks={data.tasks}
-        events={data.events}
-        hiddenCalendars={hiddenCalendars}
+        events={events}
         onAddTask={store.addTask}
         onCloseDay={handleCloseDay}
       />
@@ -785,8 +806,7 @@ function AppShell() {
         open={weekPlanOpen}
         onClose={() => setWeekPlanOpen(false)}
         tasks={data.tasks}
-        events={data.events}
-        hiddenCalendars={hiddenCalendars}
+        events={events}
         onAddTask={store.addTask}
         onApply={handleApplyWeek}
       />
@@ -798,6 +818,7 @@ function AppShell() {
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
         onMove={handleMove}
+        onMakeImportant={handleToggleFocus}
         onToggleDone={handleToggleDone}
         onDeleteTask={handleDeleteTask}
         onSelectTask={selectItem}
@@ -826,6 +847,11 @@ function AppShell() {
           onClose={() => setSelectedTaskId(null)}
           onUpdate={store.updateTask}
           onDelete={handleDeleteTask}
+          onMove={handleMove}
+          onToggleDone={(t) => {
+            setSelectedTaskId(null);
+            handleToggleDone(t);
+          }}
           onToggleFocus={handleToggleFocus}
         />
       )}
@@ -884,6 +910,7 @@ function AppShell() {
         onSaveNextcloud={store.updateNextcloudSettings}
         onToggleCalendarVisibility={handleToggleCalendarVisibility}
         onSyncNow={store.syncNow}
+        onDiscardStuck={store.discardStuck}
         onExport={store.exportBackup}
         onImport={store.importBackup}
         onResetEmpty={store.resetToEmpty}

@@ -18,6 +18,8 @@ export default function DateField({
   placeholder = 'Kein Datum',
   mode = 'field',
   skipToday = false,
+  min,
+  shortcuts = true,
   className = ''
 }) {
   const id = useId();
@@ -33,6 +35,7 @@ export default function DateField({
       type="date"
       aria-label={label ? `${label}: Datum im Kalender wählen` : 'Datum im Kalender wählen'}
       value={value || ''}
+      min={min}
       onChange={(e) => onChange(e.target.value)}
       onClick={(e) => {
         try {
@@ -85,7 +88,7 @@ export default function DateField({
         </div>
       )}
 
-      <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-2 ${mode === 'field' ? 'mt-2' : ''}`}>
+      {shortcuts && <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-2 ${mode === 'field' ? 'mt-2' : ''}`}>
         {quick.map(shortcut)}
         {mode === 'pick' && (
           <span className="chip relative">
@@ -94,7 +97,7 @@ export default function DateField({
             {picker}
           </span>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

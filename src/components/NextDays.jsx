@@ -1,25 +1,23 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import Section from './ui/Section';
 import { daysInWords } from '../utils/dates';
 
-const ROW_REM = 3.0625; // Höhe einer Zeile, damit sich ausrechnen lässt, wie viele noch passen
-
-function Day({ d, fixed = false, onOpen }) {
+function Day({ d, hidden = false, onOpen }) {
   return (
     <button
       type="button"
       onClick={onOpen}
-      style={fixed ? { height: `${ROW_REM}rem` } : undefined}
-      className="strip flex min-h-[48px] w-full items-baseline py-3 text-left leading-snug hover:bg-elevated"
+      className={`strip flex min-h-[48px] w-full items-baseline py-3 text-left leading-snug hover:bg-elevated ${hidden ? 'invisible' : ''}`}
     >
       <span className="w-14 shrink-0 text-[0.9375rem] font-bold tabular-nums">{d.day}</span>
-      <span className={`min-w-0 flex-1 text-base ${fixed ? 'line-clamp-1' : 'line-clamp-2'}`}>
-        {d.events}
-        {d.events && d.tasks && ', '}
-        {d.tasks}
-        {!d.events && !d.tasks && <span className="text-muted">frei</span>}
+      <span className="min-w-0 flex-1">
+        {d.events && <span className="block truncate text-base">{d.events}</span>}
+        {/* Aufgaben eigene Zeile und leiser: Termine liegen fest, Aufgaben nicht */}
+        {d.tasks && <span className={`block truncate ${d.events ? 'text-sm text-secondary' : 'text-base'}`}>{d.tasks}</span>}
+        {!d.events && !d.tasks && <span className="text-base text-muted">frei</span>}
       </span>
-      <ChevronRight className="ml-2 h-4 w-4 shrink-0 self-start mt-[3px] text-muted" strokeWidth={2} aria-hidden="true" />
+      <ChevronRight className="ml-2 mt-[3px] h-4 w-4 shrink-0 self-start text-muted" strokeWidth={2} aria-hidden="true" />
     </button>
   );
 }
@@ -35,21 +33,28 @@ export default function NextDays({ events, tasks, from, onOpenDay }) {
 
   useLayoutEffect(() => {
     const el = restRef.current;
-    const measure = () => setFits(Math.floor(el.clientHeight / (ROW_REM * parseFloat(getComputedStyle(document.documentElement).fontSize))));
+    // Zeilen sind verschieden hoch: zählen, wie viele vollständig in den freien Platz passen
+    const measure = () => {
+      const top = el.getBoundingClientRect().top;
+      const bottoms = [...el.children].map((row) => row.getBoundingClientRect().bottom - top);
+      setFits(bottoms.filter((b) => b <= el.clientHeight + 0.5).length);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [rest.length, events, tasks]);
 
   return (
-    <section aria-label="Nächste Tage" className="flex flex-1 flex-col">
-      <Day d={first} onOpen={() => onOpenDay(first.date)} />
+    <Section title="Nächste Tage" className="flex flex-1 flex-col">
+      <div className="rack">
+        <Day d={first} onOpen={() => onOpenDay(first.date)} />
+      </div>
       <div ref={restRef} className="min-h-0 flex-[1_1_0px] overflow-hidden">
-        {rest.slice(0, fits).map((d) => (
-          <Day key={d.date} d={d} fixed onOpen={() => onOpenDay(d.date)} />
+        {rest.map((d, i) => (
+          <Day key={d.date} d={d} hidden={i >= fits} onOpen={() => onOpenDay(d.date)} />
         ))}
       </div>
-    </section>
+    </Section>
   );
 }

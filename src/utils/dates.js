@@ -111,6 +111,8 @@ export function formatTimeRange(ev) {
   if (!ev) return '';
   if (ev.allDay) return 'Ganztägig';
   if (ev.startTime && ev.endTime) return `${ev.startTime}–${ev.endTime}`;
+  if (ev.openEnd && ev.startTime) return `ab ${ev.startTime}`;
+  if (ev.continues && ev.endTime) return `bis ${ev.endTime}`;
   return ev.startTime || '';
 }
 
@@ -175,6 +177,47 @@ export function tasksOnDay(tasks, date) {
     })
     .filter(Boolean)
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
+}
+
+const PLANNED_DAYS = 7;
+
+/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes geht nach einer Woche still zurück in „Zu tun“. */
+function isPlannedOpen(task, today) {
+  if (task.status !== 'next' || !task.startDate || task.startDate > today) return false;
+  return Boolean(task.hasRecurrence) || task.startDate > addDays(today, -PLANNED_DAYS);
+}
+
+/**
+ * „Steht auch an“: [{ task, since }], Ältestes zuerst. Fällig bis heute oder auf heute gelegt;
+ * ohne das Wichtige, das hat seinen eigenen Abschnitt.
+ */
+export function openOnToday(tasks, today = toISODate()) {
+  return tasks
+    .filter(
+      (t) =>
+        t.status !== 'done' &&
+        !isDeferred(t, today) &&
+        !isActiveFocusToday(t, today) &&
+        !isUpcomingFocus(t, today) &&
+        !isStaleFocus(t, today)
+    )
+    .map((task) => {
+      if (task.dueDate && task.dueDate <= today) return { task, since: task.dueDate };
+      return isPlannedOpen(task, today) ? { task, since: task.startDate } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.since.localeCompare(b.since));
+}
+
+/** Verschieben: eine Frist bleibt eine Frist, bloß Geplantes bekommt keine */
+export function movePatch(task, date, today = toISODate()) {
+  const onlyPlanned = isPlannedOpen(task, today) && !(task.dueDate && task.dueDate <= today);
+  return {
+    ...(onlyPlanned ? { startDate: date } : { dueDate: date }),
+    // Eine Serie rückt nur dieses eine Mal
+    ...(task.hasRecurrence ? { series: seriesAfterMove(task, date) } : {}),
+    deferCount: (task.deferCount || 0) + 1
+  };
 }
 
 /** Tage, für die geplant wird: am Wochenende die kommende Woche, sonst der Rest der laufenden */
@@ -254,13 +297,20 @@ export function parseTimeMinutes(hhmm) {
   return h * 60 + m;
 }
 
+/** [Beginn, Ende] eines Tages in Minuten; Ende um 0:00 oder am nächsten Tag heißt hier: bis Mitternacht */
+function dayMinutes(ev) {
+  const start = parseTimeMinutes(ev.startTime) ?? (ev.continues ? 0 : null);
+  const end = parseTimeMinutes(ev.endTime);
+  return [start, ev.openEnd || (end === 0 && start > 0) ? 24 * 60 : end];
+}
+
 /** Zeitstatus eines Termins relativ zu „jetzt“: 'past' | 'now' | 'future' */
 export function eventTimeState(ev, today = toISODate(), nowMinutes = minutesNow()) {
   if (ev.date < today) return 'past';
   if (ev.date > today) return 'future';
   if (ev.allDay) return 'now';
-  const start = parseTimeMinutes(ev.startTime);
-  const end = parseTimeMinutes(ev.endTime) ?? (start != null ? start + 60 : null);
+  const [start, ends] = dayMinutes(ev);
+  const end = ends ?? (start != null ? start + 60 : null);
   if (start == null) return 'future';
   if (end != null && end <= nowMinutes) return 'past';
   if (start <= nowMinutes) return 'now';
@@ -275,8 +325,7 @@ export function calcBookedMinutes(eventsForDay) {
   const intervals = [];
   for (const ev of eventsForDay) {
     if (ev.allDay) continue;
-    const start = parseTimeMinutes(ev.startTime);
-    const end = parseTimeMinutes(ev.endTime);
+    const [start, end] = dayMinutes(ev);
     if (start == null || end == null || end <= start) continue;
     intervals.push([start, end]);
   }
@@ -341,4 +390,19 @@ export function toCalDavUtcStamp(date = new Date()) {
   const mm = String(date.getUTCMinutes()).padStart(2, '0');
   const ss = String(date.getUTCSeconds()).padStart(2, '0');
   return `${y}${m}${d}T${hh}${mm}${ss}Z`;
+}
+
+/**
+ * Eigentlicher Tag einer Serie. `series` = 'Serientag/Anzeigetag': einmal verschoben oder auf den Monatsletzten
+ * gekürzt, läuft die Serie trotzdem am alten Tag weiter. Hat jemand das Datum anderswo geändert, gilt das neue.
+ */
+export function seriesAnchor(task, shown) {
+  const [origin, shownThen] = (task.series || '').split('/');
+  return origin && shownThen === shown ? origin : shown;
+}
+
+/** Beim Verschieben einer Serie: der ursprüngliche Tag bleibt gemerkt. */
+function seriesAfterMove(task, newDate) {
+  const shown = task.dueDate || task.startDate;
+  return shown ? `${seriesAnchor(task, shown)}/${newDate}` : '';
 }

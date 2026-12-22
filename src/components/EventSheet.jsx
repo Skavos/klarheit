@@ -7,73 +7,86 @@ import DateField from './ui/DateField';
 import Checkbox from './ui/Checkbox';
 import LinkText from './ui/LinkText';
 import { useConfirm } from './ui/ConfirmDialog';
-import { toISODate, formatDate, formatTimeRange } from '../utils/dates';
+import { toISODate, addDays, daysBetween, formatDate, formatTimeRange, parseTimeMinutes } from '../utils/dates';
+import { withEndDate } from '../utils/events';
 import { getWritableCalendars, getDefaultWritableCalendar } from '../utils/caldav';
 
 function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-function nextFullHourStrings(targetDate) {
-  if (targetDate !== toISODate()) return ['10:00', '11:00'];
-  const nextH = Math.min(22, new Date().getHours() + 1);
-  return [`${pad(nextH)}:00`, `${pad(Math.min(23, nextH + 1))}:00`];
+const DAY = 24 * 60;
+
+function addMinutes(hhmm, minutes) {
+  const total = (((parseTimeMinutes(hhmm) ?? 10 * 60) + minutes) % DAY + DAY) % DAY;
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
 
-function addOneHour(hhmm) {
-  if (!hhmm || !hhmm.includes(':')) return '11:00';
-  const [h, m] = hhmm.split(':').map(Number);
-  return `${pad(Math.min(23, (h || 0) + 1))}:${pad(m || 0)}`;
+/** Vorschlag für einen neuen Termin: nächste volle Stunde; kurz vor Mitternacht morgen um 10 */
+function suggestedStart(date) {
+  const today = toISODate();
+  if (date && date !== today) return { date, startTime: '10:00' };
+  const next = new Date().getHours() + 1;
+  return next < 24 ? { date: today, startTime: `${pad(next)}:00` } : { date: date || addDays(today, 1), startTime: date ? '23:00' : '10:00' };
 }
 
 /** Gemeinsamer Termin-Entwurf für „Neuer Termin“ (Capture-Sheet) und „Termin bearbeiten“. */
-export function useEventDraft({ active, event = null, defaultDate = '', calendars = [] }) {
+export function useEventDraft({ active, event = null, restored = null, defaultDate = '', calendars = [] }) {
   const defaultCal = getDefaultWritableCalendar(calendars);
   const [draft, setDraft] = useState({});
 
   useEffect(() => {
     if (!active) return;
-    if (event) {
+    if (restored) setDraft(restored);
+    else if (event) {
       setDraft({
         title: event.title || '',
         description: event.description || '',
         date: event.date || toISODate(),
+        endDate: event.endDate || event.date || '',
         allDay: Boolean(event.allDay),
         startTime: event.startTime || '10:00',
-        endTime: event.endTime || addOneHour(event.startTime || '10:00'),
+        endTime: event.endTime || addMinutes(event.startTime || '10:00', 60),
         location: event.location || '',
         calendarHref: event.calendarHref || defaultCal?.href || ''
       });
     } else {
-      const d = defaultDate || toISODate();
-      const [s, e] = nextFullHourStrings(d);
+      const { date, startTime } = suggestedStart(defaultDate);
       setDraft({
         title: '',
         description: '',
-        date: d,
+        date,
+        endDate: date,
         allDay: false,
-        startTime: s,
-        endTime: e,
+        startTime,
+        endTime: addMinutes(startTime, 60),
         location: '',
         calendarHref: defaultCal?.href || ''
       });
     }
-  }, [active, event, defaultDate, defaultCal?.href]);
+  }, [active, event, restored, defaultDate, defaultCal?.href]);
 
   const set = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
+  // Beginn oder Tag verschieben: die Dauer bleibt
   const setStart = (val) =>
-    setDraft((prev) => ({
-      ...prev,
-      startTime: val,
-      endTime: val && (!prev.endTime || prev.endTime <= val) ? addOneHour(val) : prev.endTime
-    }));
+    setDraft((prev) => {
+      const before = parseTimeMinutes(prev.startTime);
+      const after = parseTimeMinutes(val);
+      if (before === null || after === null || !prev.endTime) return { ...prev, startTime: val };
+      return { ...prev, startTime: val, endTime: addMinutes(prev.endTime, after - before) };
+    });
+  const setDate = (date) =>
+    setDraft((prev) => ({ ...prev, date, endDate: date && prev.date ? addDays(date, Math.max(0, daysBetween(prev.date, prev.endDate || prev.date))) : date }));
 
-  const valid = Boolean(draft.title?.trim() && draft.date && (draft.allDay || (draft.startTime && draft.endTime)));
+  const valid = Boolean(draft.title?.trim() && draft.date && (draft.allDay || (draft.startTime && draft.endTime && draft.startTime !== draft.endTime)));
+  // Endet er an einem anderen Tag? Nur zur Anzeige; dieselbe Rechnung macht der Speicher
+  const endsOn = draft.allDay || !draft.date || !draft.startTime || !draft.endTime ? draft.date : withEndDate({ ...draft }, event).endDate;
 
   const payload = () => ({
     title: (draft.title || '').trim(),
     description: (draft.description || '').trim(),
     date: draft.date,
+    ...(draft.allDay ? { endDate: draft.endDate || draft.date } : {}),
     allDay: Boolean(draft.allDay),
     startTime: draft.allDay ? '' : draft.startTime,
     endTime: draft.allDay ? '' : draft.endTime,
@@ -81,12 +94,12 @@ export function useEventDraft({ active, event = null, defaultDate = '', calendar
     calendarHref: draft.calendarHref
   });
 
-  return { draft, set, setStart, valid, payload };
+  return { draft, set, setStart, setDate, endsOn, valid, payload };
 }
 
 /** Felder in realer Wichtigkeit: Titel → Datum & Ganztägig → Beginn/Ende → Ort → Notizen → Kalender. */
 export function EventFields({ eventDraft, calendars = [], nextcloudConnected, autoFocusTitle = false, calendarLocked = false, lockedCalendarName = '' }) {
-  const { draft, set, setStart } = eventDraft;
+  const { draft, set, setStart, setDate, endsOn } = eventDraft;
   const writable = getWritableCalendars(calendars);
   const currentCal = writable.find((c) => c.href === draft.calendarHref) || getDefaultWritableCalendar(calendars);
 
@@ -108,9 +121,20 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
       </Field>
 
       <div className="space-y-1">
-        <DateField label="Datum" value={draft.date || ''} onChange={(v) => set({ date: v })} clearable={false} />
-        <Checkbox checked={Boolean(draft.allDay)} onChange={(v) => set({ allDay: v })} label="Ganztägig" />
+        <DateField label="Datum" value={draft.date || ''} onChange={setDate} clearable={false} />
+        <Checkbox checked={Boolean(draft.allDay)} onChange={(v) => set({ allDay: v, endDate: draft.date })} label="Ganztägig" />
       </div>
+
+      {draft.allDay && (
+        <DateField
+          label="Letzter Tag"
+          value={draft.endDate || draft.date || ''}
+          onChange={(v) => set({ endDate: v && v > draft.date ? v : draft.date })}
+          clearable={false}
+          min={draft.date}
+          shortcuts={false}
+        />
+      )}
 
       {!draft.allDay && (
         <div className="grid grid-cols-2 gap-3">
@@ -126,7 +150,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
               />
             )}
           </Field>
-          <Field label="Ende">
+          <Field label={endsOn > draft.date ? `Ende, ${formatDate(endsOn, { weekday: true })}` : 'Ende'}>
             {(id) => (
               <input
                 id={id}
@@ -204,7 +228,8 @@ export default function EventSheet({ open, event, onClose, onUpdateEvent, onDele
         <div className="space-y-1 text-base tabular-nums text-primary">
           <p>
             {formatDate(event.date, { weekday: true, relative: true })}
-            <span className={`ml-3 `}>{formatTimeRange(event)}</span>
+            {event.endDate > event.date && ` bis ${formatDate(event.endDate, { weekday: true })}`}
+            <span className="ml-3">{formatTimeRange(event)}</span>
           </p>
           {event.location && <p>{event.location}</p>}
         </div>

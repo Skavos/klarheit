@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Trash2, Plus, Link2, ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Trash2, Plus, CheckCircle2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import DateField from './ui/DateField';
+import Section from './ui/Section';
+import Disclosure from './ui/Disclosure';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { findProjectSteps } from '../utils/caldav';
@@ -118,7 +120,7 @@ export default function ProjectSheet({
             Löschen
           </button>
           <button type="button" onClick={onClose} className="btn btn-primary min-w-[96px]">
-            Fertig
+            Schließen
           </button>
         </div>
       }
@@ -159,14 +161,12 @@ export default function ProjectSheet({
       <DateField label="Zieldatum" value={project.dueDate || ''} onChange={(v) => save({ dueDate: v })} />
 
       {/* Verknüpfte Aufgaben */}
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h3 className="section-title">Aufgaben im Projekt</h3>
-          <span className="text-sm tabular-nums text-secondary">
-            {openLinked.length} offen{doneLinked.length > 0 ? `, ${doneLinked.length} erledigt` : ''}
-          </span>
-        </div>
-
+      <Section
+        as="h3"
+        title="Aufgaben im Projekt"
+        aside={`${openLinked.length} offen${doneLinked.length > 0 ? `, ${doneLinked.length} erledigt` : ''}`}
+      >
+        <div className="space-y-3">
         <form onSubmit={addStep} className="flex items-center gap-2">
           <input
             type="text"
@@ -207,24 +207,13 @@ export default function ProjectSheet({
         })}
 
         {doneLinked.length > 0 && (
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowDone((v) => !v)}
-              aria-expanded={showDone}
-              className="btn btn-sm btn-ghost -ml-3"
-            >
-              {showDone ? 'Erledigte ausblenden' : `Erledigte anzeigen`}
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={1.8} />
-            </button>
-            {showDone && (
-              <div className="rack mt-1.5">
+          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
+              <div className="rack">
                 {doneLinked.map((t) => (
                   <TaskRow key={t.id} {...rowProps(t)} onToggleFocus={undefined} />
                 ))}
               </div>
-            )}
-          </div>
+          </Disclosure>
         )}
 
         {suggestions.length > 0 && (
@@ -237,9 +226,8 @@ export default function ProjectSheet({
                   <button
                     type="button"
                     onClick={() => onUpdate(t.id, { projectId: project.id })}
-                    className="btn btn-sm btn-ghost shrink-0"
+                    className="btn btn-sm btn-ghost -mr-3 shrink-0"
                   >
-                    <Link2 className="h-3.5 w-3.5" strokeWidth={1.8} />
                     Hinzufügen
                   </button>
                 </div>
@@ -247,7 +235,8 @@ export default function ProjectSheet({
             </div>
           </div>
         )}
-      </section>
+        </div>
+      </Section>
 
       <button type="button" onClick={() => onCompleteProject(project)} className="btn btn-secondary w-full">
         <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.8} />

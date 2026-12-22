@@ -36,6 +36,41 @@ Zu GTD als Ganzem fand auch eine erneute Suche keine kontrollierte Studie. Am Da
 - „Neue Aufgabe“ hat aufgeklappt dieselbe Reihenfolge wie eine bestehende Aufgabe, „Fällig“ zuerst. Die Auswahl „Heute“ bleibt dabei sichtbar.
 - Rückmeldungen verdecken bei kurzen Fenstern nicht mehr Titel und Schließen.
 
+### Übersicht nach SEEV (22. Dezember 2026)
+
+SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort), Erwartung (Expectancy), Wert (Value). Unübersichtlich war Klarheit, weil Auffälligkeit und Wert nicht zusammenpassten: Abschnitte und Zeilen hatten dieselbe feine Linie, der Hinweis sah aus wie eine Aufgabe, und dieselbe Aktion stand je nach Zustand an anderer Stelle.
+
+| Änderung | SEEV |
+|---|---|
+| **Ein Abschnitt sieht überall gleich aus:** kräftige Linie, Überschrift links, höchstens eine Aktion in Worten rechts. Feine Linien trennen nur noch Zeilen. | Auffällig ist jetzt die Gliederung. |
+| **Feste Reihenfolge auf „Heute“:** Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. „Aussuchen“ steht immer in der Überschrift. | Alles ist da, wo man es erwartet. |
+| **„Steht auch an“ statt „Fällig“:** Fälliges und alles, was auf heute gelegt wurde, höchstens drei Zeilen und „N weitere“. | Wertvoll und bisher unsichtbar: „Morgen“ oder „Datum“ legte eine Aufgabe auf einen Tag, an dem sie dann nirgends stand. |
+| **Hinweis als grünes Band** statt als Zeile zwischen den Aufgaben. | Anderes sieht anders aus. |
+| **„Zu tun“ in Gruppen:** Heute wichtig, Mit Frist, Ohne Frist. „Später“ lässt sich abhaken wie jede Liste. | Weniger Suchen, gleiche Handgriffe. |
+| **Bearbeiten wie Erfassen:** dieselben Felder in derselben Reihenfolge, Liste als Chips, Haken neben dem Titel. „Schließen“ statt „Fertig“, weil „Fertig“ nach „erledigt“ klang. | Gelernt wird nur einmal. |
+| **„Woche planen“** steht unter „Nächste Tage“, **„Listen aufräumen“** unten auf den Listen. | Dort, wo man gerade darüber nachdenkt. |
+
+### Verlässlichkeit: Abgleich, Termine, Serien (22. Dezember 2026)
+
+Der Abgleich ist neu geschrieben (`src/utils/sync.js`, Regeln stehen oben in der Datei). Am Datenformat ändert sich nichts, der Worker bleibt, wie er ist. Vorher und nachher wurden mit denselben Abläufen im Browser verglichen; *kursiv* sind Fehler, die nur im Code gefunden und in der neuen Fassung getestet wurden.
+
+| Vorher | Jetzt |
+|---|---|
+| Eine Änderung aus Tasks.org ging verloren, wenn die Aufgabe hier gleichzeitig geändert wurde | Beides wird zusammengeführt; bei derselben Angabe gilt das hier Getippte |
+| Schnell einsortiert: Aufgabe lag doppelt in Nextcloud | Geschickt wird immer der neueste Stand, eins nach dem anderen |
+| Eine abgelehnte Änderung hielt den ganzen Abgleich an | Der Rest geht weiter, die Einstellungen nennen sie und bieten „Verwerfen“ |
+| Erstes Verbinden löschte, was es nur auf dem Handy gab | Wird hochgeladen |
+| Geladene Sicherung wurde sofort überschrieben | Was in Nextcloud fehlt, wird wieder angelegt; Neueres dort bleibt |
+| Mehrtägige Termine schrumpften beim Bearbeiten auf einen Tag | Länge bleibt; „Letzter Tag“ und Ende nach Mitternacht gehen auch beim Anlegen |
+| Rückgängig bei einem Termin änderte nur Nextcloud, nicht die Anzeige | Beides |
+| Nach einer Nacht im Hintergrund stand noch gestern oben | Neuer Tag beim Zurückkommen |
+| Nach einem Ausfall gab es keinen neuen Versuch, solange die App offen blieb | Nach 30 Sekunden, dann seltener |
+| Beim Umschalten von Aufgabe auf Termin war der Titel weg | Zieht mit um |
+| *Uhrzeiten aus Tasks.org gingen beim Bearbeiten verloren* | Bleiben |
+| *Serien: „2. Montag“, der 31., „noch 3-mal“ und Verschieben wurden falsch gerechnet* | Richtig; einmal verschieben ändert nur dieses eine Mal |
+
+Dazu ein Zufallstest: drei Geräte, abreißende Verbindungen, alles durcheinander. Am Ende muss überall dasselbe stehen, nichts fehlen und nichts doppelt sein (`tests/syncChaos.test.js`).
+
 ## Kernaufgaben in Tipps
 
 | Aufgabe | vorher | jetzt |
@@ -92,7 +127,9 @@ Vorbild ist der **Abreißkalender**. Regeln stehen auch oben in `src/index.css`.
 - Schrift 200 %: kein seitliches Scrollen, Zeilen brechen um.
 - Lighthouse (Handy-Simulation): vorher 98 / 100 / 100, nachher 99 / 100 / 100 (Leistung, Barrierefreiheit, Best Practices); LCP 2,0 → 1,8 s, CLS 0.
 
-**Nicht geprüft:** echter Abgleich mit einer Nextcloud, Firefox, das Handy selbst, TalkBack.
+- Abgleich gegen SabreDAV 4.7, den CalDAV-Teil von Nextcloud, hinter dem echten Worker-Code: `tests/sync.test.js` und Klickwege im Browser. Mit `KLARHEIT_DAV=…` laufen die Tests gegen einen eigenen Testserver (siehe `tests/helpers/dav.js`).
+
+**Nicht geprüft:** eine vollständige Nextcloud mit Tasks.org, Firefox, das Handy selbst, TalkBack.
 
 ## Bewusst nicht geändert
 

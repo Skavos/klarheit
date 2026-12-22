@@ -5,7 +5,7 @@ import TaskRow from './TaskRow';
 import Chip, { ChipRow } from './ui/Chip';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { toISODate, isDeferred, isActiveFocusToday, taskAgeDays, formatDate, deadlineOf, byDeadline } from '../utils/dates';
+import { toISODate, plannedDay, isActiveFocusToday, taskAgeDays, formatDate, deadlineOf, byDeadline } from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 export const LIST_TABS = [
@@ -24,11 +24,12 @@ const EMPTY_TEXT = {
 
 // Filter lohnt sich erst, wenn die Liste länger als ein Bildschirm ist
 const FILTER_FROM = 8;
+const SHOWN_PLANNED = 3; // wie „Steht auch an“ auf „Heute“: die nächsten drei, der Rest auf Tippen
 
 export function matchesTab(t, tabId, today) {
   if (t.status === 'done') return false;
-  if (tabId === 'next') return t.status === 'next' && !isDeferred(t, today);
-  if (tabId === 'planned') return t.status === 'next' && isDeferred(t, today);
+  if (tabId === 'next') return t.status === 'next' && !plannedDay(t, today);
+  if (tabId === 'planned') return t.status === 'next' && Boolean(plannedDay(t, today));
   return t.status === tabId;
 }
 
@@ -40,7 +41,8 @@ export default function ListsView({
   onToggleFocus,
   onSelectTask,
   onSpawnNextAction,
-  onOpenReview
+  onOpenReview,
+  onPlanWeek
 }) {
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
@@ -72,10 +74,13 @@ export default function ListsView({
   const planned = useMemo(
     () =>
       tab === 'next'
-        ? tasks.filter((t) => matchesTab(t, 'planned', today)).sort((a, b) => a.startDate.localeCompare(b.startDate))
+        ? tasks.filter((t) => matchesTab(t, 'planned', today)).sort((a, b) => plannedDay(a, today).localeCompare(plannedDay(b, today)))
         : [],
     [tasks, tab, today]
   );
+
+  // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
+  const shownPlanned = showPlanned || planned.length <= SHOWN_PLANNED + 1 ? planned : planned.slice(0, SHOWN_PLANNED);
 
   const handleSelectTab = (nextTab) => {
     onTabChange(nextTab);
@@ -173,20 +178,18 @@ export default function ListsView({
       </div>
     );
 
-    // „Zu tun“ in höchstens drei Gruppen; eine Gruppe allein braucht keine Überschrift
+    // „Zu tun“ in Gruppen, immer mit Überschrift
     if (tab === 'next') {
       const groups = [
         ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today))],
         ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
         ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
       ].filter(([, list]) => list.length > 0);
-      if (groups.length > 1) {
-        return groups.map(([title, list]) => (
-          <Section key={title} title={title}>
-            {rows(list)}
-          </Section>
-        ));
-      }
+      return groups.map(([title, list]) => (
+        <Section key={title} title={title}>
+          {rows(list)}
+        </Section>
+      ));
     }
     return rows(filteredTasks);
   };
@@ -222,28 +225,21 @@ export default function ListsView({
 
       {renderContent()}
 
-      <div>
-        {planned.length > 0 && !contextFilter && (
-          <Disclosure
-            open={showPlanned}
-            onToggle={() => setShowPlanned((v) => !v)}
-            label={planned.length === 1 ? '1 Aufgabe für später geplant' : `${planned.length} Aufgaben für später geplant`}
-          >
-            <div className="rack">
-              {planned.map((task) => (
-                <button key={task.id} type="button" onClick={() => onSelectTask(task)} className="strip flex w-full items-stretch text-left hover:bg-elevated">
-                  <span className="flex w-[5.75rem] shrink-0 items-center text-sm tabular-nums text-secondary">
-                    {formatDate(task.startDate, { relative: true, weekday: true })}
-                  </span>
-                  <span className="flex min-h-[48px] min-w-0 flex-1 items-center break-words py-2 pl-3 text-base leading-snug text-primary">
-                    {task.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </Disclosure>
-        )}
+      {/* Schon für einen Tag entschieden: gehört nicht mehr zur Auswahl. Ohne Stern, der Tag steht in der Zeile. */}
+      {planned.length > 0 && !contextFilter && (
+        <Section title="Geplant">
+          <div className="rack">
+            {shownPlanned.map((task) => (
+              <TaskRow key={task.id} {...rowProps(task)} />
+            ))}
+          </div>
+          {shownPlanned.length < planned.length && (
+            <Disclosure open={false} onToggle={() => setShowPlanned(true)} label={`${planned.length - shownPlanned.length} weitere`} />
+          )}
+        </Section>
+      )}
 
+      <div>
         {doneTasks.length > 0 && (
           <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
             <div className="rack">
@@ -255,10 +251,15 @@ export default function ListsView({
         )}
       </div>
 
-      {/* Freiwillig, darum ganz unten und bei jeder Liste an derselben Stelle. „Woche planen“ steht unter „Nächste Tage“. */}
-      <button type="button" onClick={onOpenReview} className="btn btn-secondary mt-auto w-full">
-        Listen aufräumen
-      </button>
+      {/* Beides freiwillig, darum ganz unten und bei jeder Liste an derselben Stelle */}
+      <div className="mt-auto flex flex-wrap gap-2">
+        <button type="button" onClick={onPlanWeek} className="btn btn-secondary flex-1">
+          Woche planen
+        </button>
+        <button type="button" onClick={onOpenReview} className="btn btn-secondary flex-1">
+          Aufräumen
+        </button>
+      </div>
     </div>
   );
 }

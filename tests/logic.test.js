@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { openOnToday, movePatch, withGoalDates, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { openOnToday, movePatch, withGoalDates, plannedDay, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 
@@ -53,6 +53,14 @@ test('Projektziel gilt als Frist, solange ein Schritt keine eigene hat', () => {
   // Am Zieltag steht das Projekt auf „Heute“, nicht zusätzlich jeder Schritt
   assert.deepEqual(openOnToday(list(today), today).map((x) => x.task.id), ['p']);
   assert.doesNotMatch(serializeTaskToVtodoIcs(list('2027-02-15')[1]), /DUE/);
+});
+
+test('Geplant ist, was für einen kommenden Tag ausgesucht oder darauf gelegt ist', () => {
+  const later = '2099-01-05';
+  assert.equal(plannedDay(task({ isFocus: true, focusDate: later }), today), later);
+  assert.equal(plannedDay(task({ startDate: later }), today), later);
+  assert.equal(plannedDay(task({ isFocus: true, focusDate: today }), today), '');
+  assert.equal(plannedDay(task({ startDate: today, dueDate: later }), today), '');
 });
 
 // --- Serien ---

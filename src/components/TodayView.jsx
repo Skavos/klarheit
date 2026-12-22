@@ -172,7 +172,7 @@ export default function TodayView({
     </Section>
   );
 
-  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} />;
+  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {

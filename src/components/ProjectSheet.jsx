@@ -9,18 +9,18 @@ import Disclosure from './ui/Disclosure';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { findProjectSteps } from '../utils/caldav';
-import { toISODate, isDeferred } from '../utils/dates';
+import { toISODate, plannedDay } from '../utils/dates';
 
 const GROUPS = [
   { id: 'next', label: 'Zu tun' },
-  { id: 'planned', label: 'Kommt später' },
+  { id: 'planned', label: 'Geplant' },
   { id: 'waiting', label: 'Warten' },
   { id: 'inbox', label: 'Inbox' },
   { id: 'someday', label: 'Später' }
 ];
 
 function groupOf(task, today) {
-  if (task.status === 'next') return isDeferred(task, today) ? 'planned' : 'next';
+  if (task.status === 'next') return plannedDay(task, today) ? 'planned' : 'next';
   return task.status;
 }
 

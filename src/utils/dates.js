@@ -185,6 +185,13 @@ export function isUpcomingFocus(task, today = toISODate()) {
   return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate > today);
 }
 
+/** Für welchen kommenden Tag eine Aufgabe schon eingeplant ist: dafür ausgesucht oder darauf gelegt. Sonst ''. */
+export function plannedDay(task, today = toISODate()) {
+  if (isActiveFocusToday(task, today)) return '';
+  if (isUpcomingFocus(task, today)) return task.focusDate;
+  return isDeferred(task, today) ? task.startDate : '';
+}
+
 /**
  * Aufgaben eines kommenden Tages mit Grund: wichtig → fällig → taucht ab da auf.
  * Jede Aufgabe höchstens einmal.

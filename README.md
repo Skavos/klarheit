@@ -7,7 +7,7 @@ Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist. Wurde dieselbe Aufgabe auch woanders geändert, werden beide Änderungen zusammengeführt.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
 - **Wenig auf einmal:** höchstens drei Aufgaben unter „Heute wichtig“, höchstens ein Hinweis gleichzeitig, keine roten Zähler, keine Serien. Liegengebliebenes lässt sich mit zwei Tipps verschieben, fast alles mit einem Tipp rückgängig machen.
-- **Tag abschließen (ab 18 Uhr):** Erledigtes ansehen und festlegen, was morgen zählt. **Woche planen (Hinweis Sonntag bis Mittwoch):** höchstens drei Dinge aussuchen, Tag wählen, auf Wunsch Ort und Ausweichplan; jederzeit auch unter „Nächste Tage“. **Aufräumen** der Listen ist davon getrennt und freiwillig.
+- **Tag abschließen (ab 18 Uhr):** Erledigtes ansehen und festlegen, was morgen zählt. **Woche planen (Hinweis Sonntag bis Mittwoch):** höchstens drei Dinge aussuchen, Tag wählen, auf Wunsch Ort und Ausweichplan; jederzeit auch auf „Heute“ bei „Nächste Tage“ und unten auf den Listen. **Aufräumen** der Listen ist davon getrennt und freiwillig.
 - **Schnell erfassen:** Langes Drücken aufs App-Icon → „Erfassen“ oder „Inbox“. Aus anderen Apps über **Teilen → Klarheit** (Text oder Link landet vorausgefüllt im Erfassen-Fenster).
 
 Wie die App gegen UX- und Verhaltensforschung geprüft wurde und was noch mit echten Menschen getestet werden sollte: [`docs/UX-PRUEFUNG.md`](./docs/UX-PRUEFUNG.md).

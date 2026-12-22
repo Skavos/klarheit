@@ -666,6 +666,7 @@ function AppShell() {
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
               onOpenReview={() => setTidyOpen(true)}
+              onPlanWeek={() => setWeekPlanOpen(true)}
             />
           )}
           <div className="sheet-rest" aria-hidden="true" />
@@ -779,10 +780,6 @@ function AppShell() {
         nextcloud={data.settings.nextcloud}
         onSelectEvent={selectEvent}
         onSelectTask={selectItem}
-        onPlanWeek={() => {
-          setUpcomingDay('');
-          setWeekPlanOpen(true);
-        }}
       />
 
       <DayCloseSheet

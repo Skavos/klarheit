@@ -45,11 +45,13 @@ SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort)
 | **Ein Abschnitt sieht überall gleich aus:** kräftige Linie, Überschrift links, höchstens eine Aktion in Worten rechts. Feine Linien trennen nur noch Zeilen. | Auffällig ist jetzt die Gliederung. |
 | **Feste Reihenfolge auf „Heute“:** Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. „Aussuchen“ steht immer in der Überschrift. | Alles ist da, wo man es erwartet. |
 | **„Steht auch an“ statt „Fällig“:** Fälliges und alles, was auf heute gelegt wurde, höchstens drei Zeilen und „N weitere“. | Wertvoll und bisher unsichtbar: „Morgen“ oder „Datum“ legte eine Aufgabe auf einen Tag, an dem sie dann nirgends stand. |
-| **Schritte übernehmen das Projektziel als Frist,** solange sie keine eigene haben. Es steht als „Projektziel“ dabei, wird nicht gespeichert und zieht mit, wenn sich das Ziel verschiebt. Am Zieltag steht nur das Projekt auf „Heute“, nicht jeder Schritt. | Schritte mit Ziel stehen vor denen ohne. Echte und geerbte Fristen bleiben unterscheidbar. |
+| **Schritte übernehmen das Projektziel als Frist,** solange sie keine eigene haben. Es steht als „Ziel“ dabei, wird nicht gespeichert und zieht mit, wenn sich das Ziel verschiebt. Am Zieltag steht nur das Projekt auf „Heute“, nicht jeder Schritt. | Schritte mit Ziel stehen vor denen ohne. Echte und geerbte Fristen bleiben unterscheidbar. |
 | **Hinweis als grünes Band** statt als Zeile zwischen den Aufgaben. | Anderes sieht anders aus. |
-| **„Zu tun“ in Gruppen:** Heute wichtig, Mit Frist, Ohne Frist. „Später“ lässt sich abhaken wie jede Liste. | Weniger Suchen, gleiche Handgriffe. |
+| **„Zu tun“ in Gruppen:** Heute wichtig, Mit Frist, Ohne Frist, Geplant. „Später“ lässt sich abhaken wie jede Liste. | Weniger Suchen, gleiche Handgriffe. |
 | **Bearbeiten wie Erfassen:** dieselben Felder in derselben Reihenfolge, Liste als Chips, Haken neben dem Titel. „Schließen“ statt „Fertig“, weil „Fertig“ nach „erledigt“ klang. | Gelernt wird nur einmal. |
-| **„Woche planen“** steht unter „Nächste Tage“, **„Listen aufräumen“** unten auf den Listen. | Dort, wo man gerade darüber nachdenkt. |
+| **„Woche planen“** steht immer an zwei Stellen: auf „Heute“ in der Überschrift „Nächste Tage“ und unten auf den Listen neben „Aufräumen“. Im Fenster „Nächste Tage“ war es nicht zu finden. | Fester Platz, ein Tipp. Der grüne Hinweis zu Wochenbeginn kommt nur zusätzlich. |
+| **Höchstens eine Zusatzzeile je Aufgabe:** erst das Wann (dunkel), dann ein Stichwort (grau), am Ende gekürzt. Vorher waren es bis zu drei. Ist die Aufgabe für heute ausgesucht, fehlt eine Frist, die mehr als eine Woche weg ist. | Der Titel trägt die Zeile, mehr Aufgaben passen auf einen Bildschirm. |
+| **„Geplant“ als eigene Gruppe:** alles, was für einen kommenden Tag ausgesucht oder darauf gelegt ist, mit Tag und ohne Stern, die nächsten drei und „N weitere“. | Vorher stand „wichtig morgen“ neben einem leeren Stern. Voller Stern heißt jetzt nur noch: heute. |
 
 ### Verlässlichkeit: Abgleich, Termine, Serien (22. Dezember 2026)
 

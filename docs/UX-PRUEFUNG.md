@@ -21,9 +21,10 @@ Die weißen Kästen auf Blaugrau mit türkisem Akzent wirkten wie ein Baukasten.
 |---|---|
 | **Alles auf einem Blatt**, nur Linien statt Kästen; große Zahl, sonntags rot | Webseiten mit wenig Unruhe und vertrautem Aufbau gefielen in Sekundenbruchteilen am besten ([Tuch u. a. 2012](https://research.google/pubs/pub38315/)). Ein Abreißkalender ist vertraut und sagt ohne Erklärung: Es geht um heute. |
 | **„Tag abschließen“ reißt das Blatt ab** (0,75 s, einmal am Tag, nicht bei „Bewegung reduzieren“) | Wer abends plant, wann und wie Offenes weitergeht, schaltet besser ab ([Smit 2015](https://bps.org.uk/research-digest/heres-simple-way-improve-your-worklife-boundaries), 103 Beschäftigte). Gedanken auf Papier wirkten weniger nach, wenn man das Papier wegwarf ([Briñol u. a. 2012](https://www.psychologicalscience.org/news/releases/bothered-by-negative-unwanted-thoughts-just-throw-them-away.html)). Dass das auch für ein gezeichnetes Blatt gilt, ist nicht belegt. |
-| **„Nächste Tage“ in Worten** mit Uhrzeit, darüber „Ganze Woche“ | Ersetzt den gezeichneten Wochenstreifen vom selben Tag: Dort waren die Uhrzeiten nicht zu lesen. Der Grund für den Überblick bleibt: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 %; mit breiterer Ansicht wurden Pläne am Handy besser ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). |
+| **„Nächste Tage“ in Worten** mit Uhrzeit, ein Tipp öffnet die ganze Woche | Ersetzt den gezeichneten Wochenstreifen vom selben Tag: Dort waren die Uhrzeiten nicht zu lesen. Der Grund für den Überblick bleibt: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 %; mit breiterer Ansicht wurden Pläne am Handy besser ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). |
 | **Kein Stern unter „Heute wichtig“** | Dort ist alles wichtig. Abwählen geht in der Aufgabe selbst. |
 | **Navigation nur mit Wörtern** | Drei kurze Wörter brauchen keine Symbole. |
+| **„Heute“ ohne Scrollen** | Ein Kalenderblatt überblickt man auf einmal. Darum: Zahl und Wochentag nebeneinander, Termine in einer Zeile, Vergangenes zugeklappt, von den nächsten Tagen nur so viele, wie Platz haben (mindestens einer). Ein Tag mit drei Terminen und drei Aufgaben passt auf 412 × 830. Volle Tage und große Schrift scrollen weiterhin, statt etwas zu verstecken. |
 
 Zu GTD als Ganzem fand auch eine erneute Suche keine kontrollierte Studie. Am Datenformat und am Abgleich hat sich nichts geändert.
 
@@ -71,7 +72,7 @@ Vorbild ist der **Abreißkalender**. Regeln stehen auch oben in `src/index.css`.
 - Ein Blatt, keine Kästen darin. Linien trennen Zeilen, Abstand trennt Abschnitte.
 - Schwarz ist die Druckfarbe und die Hauptaktion. Grün ist der Karton und alles, was man antippen kann. Rot ist nur die Zahl am Sonntag, nie eine Aufgabe.
 - Besley (Clarendon, wie auf alten Kalendern) nur für Datum und Überschriften, sonst Commissioner. Beide lokal eingebunden. Humanistische Schriften sind auf einen Blick etwas besser lesbar ([Studie, kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)).
-- Links Kasten oder Uhrzeit, Mitte Text, rechts Aktion. Überall gleich. Der laufende Termin trägt „jetzt“.
+- Links Kasten oder Uhrzeit, Mitte Text, rechts Aktion oder Ende. Die Texte stehen alle an derselben Kante. Überall gleich. Der laufende Termin trägt „jetzt“.
 - Fenster von unten haben dieselbe Heftleiste.
 - Dunkel: dunkler Karton, dunkles Blatt, damit es beim Wechsel vom Launcher Calm nicht aufblitzt.
 - Früher verworfen: Streifen der Fluglotsen (das Vorbild war nicht zu erkennen), leere Balken als „freie Plätze“, gezeichneter Wochenstreifen.

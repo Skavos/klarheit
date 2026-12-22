@@ -121,6 +121,10 @@
   .sheet::after {
     right: 18%;
   }
+  /* Füllt den Bildschirm genau bis zur Navigation: „Heute“ soll ohne Scrollen auskommen */
+  .page-height {
+    min-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)) - 9px - 4.25rem - env(safe-area-inset-bottom));
+  }
   .sheet-torn {
     outline: 1px solid var(--border-strong);
   }
@@ -173,7 +177,7 @@
   /* Typografie */
   .day-number {
     /* vw begrenzt sehr große Schrifteinstellungen, damit die Zahl aufs Blatt passt */
-    font: 900 min(8.5rem, 42vw)/0.84 'Besley Variable', Georgia, serif;
+    font: 900 min(6.25rem, 42vw)/0.8 'Besley Variable', Georgia, serif;
     letter-spacing: -0.05em;
     font-variant-numeric: lining-nums;
   }

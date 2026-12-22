@@ -1,29 +1,53 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { daysInWords } from '../utils/dates';
 
-/** „Nächste Tage“: drei Tage in Worten, mit Uhrzeit. Ein Tipp schlägt den Tag auf, „Ganze Woche“ alle sieben. */
-export default function NextDays({ events, tasks, from, onOpenDay }) {
-  const days = useMemo(() => daysInWords(events, tasks, from), [events, tasks, from]);
+const ROW_REM = 3.0625; // Höhe einer Zeile, damit sich ausrechnen lässt, wie viele noch passen
+
+function Day({ d, fixed = false, onOpen }) {
   return (
-    <section className="space-y-1.5">
-      <div className="flex min-h-[32px] flex-wrap items-center justify-between gap-3">
-        <h2 className="section-title">Nächste Tage</h2>
-        <button type="button" onClick={() => onOpenDay(from)} className="btn btn-sm btn-ghost -mr-3">
-          Ganze Woche
-          <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="rack">
-        {days.map((d) => (
-          <button key={d.date} type="button" onClick={() => onOpenDay(d.date)} className="strip flex min-h-[48px] w-full flex-wrap py-[11px] text-left leading-snug hover:bg-elevated">
-            <span className="w-[4.25rem] shrink-0 text-[0.9375rem] font-bold tabular-nums">{d.day}</span>
-            <span className="min-w-0 flex-[1_1_8rem] pl-3">
-              {d.events && <span className="line-clamp-2 text-base">{d.events}</span>}
-              {d.tasks && <span className={`line-clamp-1 text-secondary ${d.events ? 'text-sm' : 'text-base'}`}>{d.tasks}</span>}
-              {!d.events && !d.tasks && <span className="text-base text-muted">frei</span>}
-            </span>
-          </button>
+    <button
+      type="button"
+      onClick={onOpen}
+      style={fixed ? { height: `${ROW_REM}rem` } : undefined}
+      className="strip flex min-h-[48px] w-full items-baseline py-3 text-left leading-snug hover:bg-elevated"
+    >
+      <span className="w-14 shrink-0 text-[0.9375rem] font-bold tabular-nums">{d.day}</span>
+      <span className={`min-w-0 flex-1 text-base ${fixed ? 'line-clamp-1' : 'line-clamp-2'}`}>
+        {d.events}
+        {d.events && d.tasks && ', '}
+        {d.tasks}
+        {!d.events && !d.tasks && <span className="text-muted">frei</span>}
+      </span>
+      <ChevronRight className="ml-2 h-4 w-4 shrink-0 self-start mt-[3px] text-muted" strokeWidth={2} aria-hidden="true" />
+    </button>
+  );
+}
+
+/**
+ * Kommende Tage in Worten, mit Uhrzeit. Der nächste Tag steht immer da, zwei weitere nur, wenn
+ * noch Platz auf dem Blatt ist: „Heute“ soll ohne Scrollen auskommen. Ein Tipp öffnet die ganze Woche.
+ */
+export default function NextDays({ events, tasks, from, onOpenDay }) {
+  const [first, ...rest] = useMemo(() => daysInWords(events, tasks, from), [events, tasks, from]);
+  const restRef = useRef(null);
+  const [fits, setFits] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = restRef.current;
+    const measure = () => setFits(Math.floor(el.clientHeight / (ROW_REM * parseFloat(getComputedStyle(document.documentElement).fontSize))));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section aria-label="Nächste Tage" className="flex flex-1 flex-col">
+      <Day d={first} onOpen={() => onOpenDay(first.date)} />
+      <div ref={restRef} className="min-h-0 flex-[1_1_0px] overflow-hidden">
+        {rest.slice(0, fits).map((d) => (
+          <Day key={d.date} d={d} fixed onOpen={() => onOpenDay(d.date)} />
         ))}
       </div>
     </section>

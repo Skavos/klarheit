@@ -35,7 +35,7 @@ export default function TaskCheck({ done = false, onToggle, label, className = '
       onClick={handleClick}
       aria-label={label || (done ? 'Als offen markieren' : 'Abhaken')}
       aria-pressed={shownDone}
-      className={`group relative z-10 flex min-h-[48px] w-[48px] shrink-0 items-center justify-start self-stretch ${className}`}
+      className={`group relative z-10 flex min-h-[48px] w-14 shrink-0 items-center justify-start self-stretch ${className}`}
     >
       <span
         className={`flex h-[22px] w-[22px] items-center justify-center border-2 transition-colors ${

@@ -3,7 +3,7 @@ import { formatDate, formatDurationHours, eventTimeState, toISODate, addDays, mi
 
 const PRIMARY_CAL = /^(personal|persönlich|privat)$/i;
 
-/** Terminzeile: links Beginn und Ende untereinander, daneben Titel und Ort. Laufendes trägt „jetzt“. */
+/** Terminzeile: links der Beginn, Mitte Titel und Ort, rechts das Ende. Laufendes trägt „jetzt“. */
 export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMinutes }) {
   const state = eventTimeState(ev, today, nowMinutes);
   const isNow = state === 'now' && !ev.allDay;
@@ -21,29 +21,20 @@ export function EventRow({ ev, onSelect, showCalendarName = false, today, nowMin
     >
       {(isNow || past) && <span className="sr-only">{isNow ? 'Läuft gerade:' : 'Vorbei:'}</span>}
       <span
-        className={`flex w-[4.25rem] shrink-0 flex-col py-[11px] text-[0.9375rem] leading-snug tabular-nums ${
-          past ? 'text-muted' : 'text-primary'
-        }`}
+        className={`w-14 shrink-0 py-3 text-[0.9375rem] font-bold leading-snug tabular-nums ${past ? 'text-muted' : 'text-primary'}`}
       >
-        {ev.allDay ? (
-          'Ganzer Tag'
-        ) : (
-          <>
-            <span className="font-bold">{ev.startTime}</span>
-            {ev.endTime && <span className="text-sm text-muted">bis {ev.endTime}</span>}
-          </>
-        )}
+        {!ev.allDay && ev.startTime}
       </span>
-      <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] flex-col py-2.5 pl-3">
+      <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] flex-col py-3">
         <span className={`block break-words text-base leading-snug ${past ? 'text-muted' : 'text-primary'}`}>{ev.title}</span>
-        {(isNow || sub.length > 0) && (
-          <span className="text-sm leading-snug text-secondary">
-            {isNow && <b className="font-bold text-accent">jetzt</b>}
-            {isNow && sub.length > 0 && ', '}
-            {sub.join(', ')}
-          </span>
-        )}
+        {sub.length > 0 && <span className="text-sm leading-snug text-secondary">{sub.join(', ')}</span>}
       </span>
+      {(ev.allDay || ev.endTime || isNow) && (
+        <span className="ml-auto shrink-0 py-[13px] pl-3 text-sm leading-snug tabular-nums text-muted">
+          {isNow && <b className="font-bold text-accent">jetzt </b>}
+          {ev.allDay ? 'ganztägig' : ev.endTime && `bis ${ev.endTime}`}
+        </span>
+      )}
     </Tag>
   );
 }
@@ -112,8 +103,8 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, sh
                     {...(onSelectTask ? { type: 'button', onClick: () => onSelectTask(task) } : {})}
                     className={`strip flex w-full flex-wrap items-stretch text-left ${onSelectTask ? 'hover:bg-elevated' : ''} ${reason === 'important' ? 'font-semibold' : ''}`}
                   >
-                    <span className="flex w-[4.25rem] shrink-0 items-center text-sm font-normal text-secondary">{REASON[reason]}</span>
-                    <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center break-words py-2 pl-3 text-base leading-snug text-primary">
+                    <span className="flex w-14 shrink-0 items-center text-sm font-normal text-secondary">{REASON[reason]}</span>
+                    <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center break-words py-2 text-base leading-snug text-primary">
                       {task.title}
                     </span>
                   </Tag>

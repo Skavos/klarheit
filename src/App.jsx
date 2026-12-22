@@ -520,23 +520,23 @@ function AppShell() {
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 px-3 pb-20 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 sm:pb-12 sm:pt-8">
+      <main className="min-w-0 flex-1 px-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 sm:pb-12 sm:pt-8">
         <div
           ref={pageRef}
-          className={`sheet mx-auto max-w-2xl px-4 pb-8 sm:min-h-[80vh] sm:px-8 ${
-            view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)]' : 'min-h-[calc(100dvh-6.5rem)]'
+          className={`sheet mx-auto flex max-w-2xl flex-col px-4 sm:min-h-[calc(100dvh-5.75rem)] sm:px-8 ${view === 'today' ? 'pb-2' : 'pb-8'} ${
+            view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)]' : 'page-height'
           }`}
         >
-          <header className={view === 'today' ? 'pb-5 pt-4' : 'pb-4 pt-3'}>
+          <header className={view === 'today' ? 'pb-4 pt-4' : 'pb-4 pt-3'}>
             {view === 'today' ? (
-              <h1 className="text-center">
-                <span className="day-name block">
-                  {shown.weekday}
-                </span>
-                <span className={`day-number block pb-3 pt-3 ${shown.weekday === 'Sonntag' ? 'text-sunday' : ''}`}>{shown.day}</span>
-                <span className="block text-[0.9375rem] text-secondary">
-                  {dayClosed ? 'Morgen, ' : ''}
-                  {shown.month}, Woche {shown.week}
+              <h1 className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                <span className={`day-number ${shown.weekday === 'Sonntag' ? 'text-sunday' : ''}`}>{shown.day}</span>
+                <span className="min-w-0">
+                  {dayClosed && <span className="block text-[0.9375rem] font-semibold text-secondary">Morgen</span>}
+                  <span className="day-name block">{shown.weekday}</span>
+                  <span className="block text-[0.9375rem] text-secondary">
+                    {shown.month}, Woche {shown.week}
+                  </span>
                 </span>
               </h1>
             ) : (
@@ -557,8 +557,8 @@ function AppShell() {
               )}
             </button>
             {view === 'today' && data.settings.dayClosedAt === today && (
-              <div className="mt-1 text-center">
-                <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost">
+              <div className="mt-1">
+                <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost -ml-3">
                   {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
                 </button>
               </div>

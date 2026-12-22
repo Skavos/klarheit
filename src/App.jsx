@@ -94,7 +94,7 @@ function AppShell() {
   const showToast = useCallback((message, { undoAction = null, undoLabel = 'Rückgängig', secondaryAction = null } = {}) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast({ message, undoAction, undoLabel, secondaryAction, key: Date.now() });
-    toastTimerRef.current = setTimeout(() => setToast(null), 5500);
+    toastTimerRef.current = setTimeout(() => setToast(null), 7000);
   }, []);
 
   useEffect(() => () => toastTimerRef.current && clearTimeout(toastTimerRef.current), []);

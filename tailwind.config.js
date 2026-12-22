@@ -6,6 +6,8 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      // Papier hat Kanten: eine kleine Rundung für alles, statt runder Kacheln
+      borderRadius: { lg: '3px', '2xl': '6px' },
       fontFamily: {
         sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },

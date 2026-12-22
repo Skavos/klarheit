@@ -202,7 +202,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
                         aria-pressed={active}
                         aria-label={`${weekday}, ${day}.`}
                         onClick={() => setPlan(t.id, { date: d })}
-                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-md text-sm leading-tight tabular-nums ${
+                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-lg text-sm leading-tight tabular-nums ${
                           active ? 'bg-focus font-semibold text-on-accent' : 'bg-elevated text-primary'
                         }`}
                       >

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Plus, X, ChevronDown, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import { EventList } from './ui/Calendar';
+import WeekStrip from './WeekStrip';
 import Chip, { ChipRow } from './ui/Chip';
 import {
   toISODate,
@@ -89,10 +90,11 @@ export default function TodayView({
   const showCalendarName = (nextcloud?.calendars || []).length > 1;
   const hiddenCalendars = nextcloud?.hiddenCalendars;
 
-  const dayEvents = useMemo(
-    () => events.filter((e) => e.date === day && !(hiddenCalendars || []).includes(e.calendarHref)).sort(sortEvents),
-    [events, hiddenCalendars, day]
+  const visibleEvents = useMemo(
+    () => events.filter((e) => !(hiddenCalendars || []).includes(e.calendarHref)),
+    [events, hiddenCalendars]
   );
+  const dayEvents = useMemo(() => visibleEvents.filter((e) => e.date === day).sort(sortEvents), [visibleEvents, day]);
   const heavyDay = calcBookedMinutes(dayEvents) >= HEAVY_DAY_MINUTES;
 
   const projectMap = useMemo(
@@ -178,14 +180,7 @@ export default function TodayView({
 
   const eventsSection = (
     <section className="space-y-1.5">
-      <SectionHead title="Termine">
-        {!dayClosed && (
-          <button type="button" onClick={onOpenUpcoming} className="btn btn-sm btn-ghost -mr-3">
-            Nächste Tage
-            <ChevronRight className="h-4 w-4" strokeWidth={2} />
-          </button>
-        )}
-      </SectionHead>
+      <SectionHead title="Termine" />
       <EventList events={dayEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />
       {!nextcloud?.enabled && (
         <button type="button" onClick={onOpenSyncSettings} className="btn btn-sm btn-ghost -ml-3">
@@ -195,10 +190,13 @@ export default function TodayView({
     </section>
   );
 
+  const weekStrip = <WeekStrip events={visibleEvents} tasks={tasks} from={day} onOpenDay={onOpenUpcoming} />;
+
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
       <div className="rack-in space-y-6">
+        {weekStrip}
         {eventsSection}
         <section className="space-y-1.5">
           <SectionHead title="Wichtig" />
@@ -230,6 +228,7 @@ export default function TodayView({
 
   return (
     <div className="space-y-6">
+      {weekStrip}
       {prompt === 'close' && (
         <Prompt
           action="Tag abschließen"

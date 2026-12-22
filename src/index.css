@@ -11,6 +11,8 @@
  *   - Zusammengehöriges ist EINE Fläche mit feinen Linien, keine Reihe einzelner Kacheln.
  *   - Tiefe in beiden Modi gleich: Hintergrund < Fläche < gewählt/gedrückt. Im Dunkeln heißt höher = heller.
  *   - Kästen nur um das, was man antippen oder abhaken kann.
+ *   - Papier hat Kanten: 3 px Rundung überall (tailwind.config.js), nur Fenster von unten 6 px.
+ *   - Der Wochenstreifen zeichnet echte Termine. Kein Ornament ohne Aussage.
  * Eine Schrift (Commissioner), keine Schatten, keine Verläufe.
  * Dunkel nimmt die Schiefertöne des Launchers „Calm“ auf: kein Helligkeitssprung beim Wischen.
  *
@@ -123,6 +125,14 @@
   .strip :focus-visible {
     outline-offset: -3px;
   }
+  /* Termin im Wochenstreifen; die Lücke trennt direkt aufeinanderfolgende */
+  .week-block {
+    background: var(--border-strong);
+    border-bottom: 1px solid var(--bg-surface);
+  }
+  .week-allday {
+    background: var(--bg-surface-elevated);
+  }
   /* Farbige Halterkante */
   .strip-held::before {
     content: '';
@@ -138,7 +148,7 @@
     background: var(--bg-track);
   }
   .thumb {
-    @apply rounded-[5px] font-semibold text-primary;
+    @apply rounded-[2px] font-semibold text-primary;
     background: var(--bg-thumb);
   }
   /* Fläche für einen Hinweis oder eine Auswahl */

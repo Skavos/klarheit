@@ -62,7 +62,7 @@ const REASON = { important: 'wichtig', due: 'fällig', start: 'startet' };
  * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochenplan.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
-export function DayList({ days, onSelectEvent, onSelectTask, showCalendarName }) {
+export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, showCalendarName }) {
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const now = minutesNow();
@@ -74,9 +74,9 @@ export function DayList({ days, onSelectEvent, onSelectTask, showCalendarName })
         const tasks = day.tasks || [];
         const empty = day.events.length === 0 && tasks.length === 0;
         return (
-          <section key={day.date} aria-label={label} className={empty ? 'flex items-baseline justify-between' : 'space-y-2'}>
+          <section key={day.date} id={`tag-${day.date}`} aria-label={label} className={empty ? 'flex items-baseline justify-between' : 'space-y-2'}>
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className={`text-[0.9375rem] tabular-nums text-primary ${empty ? '' : 'font-semibold'}`}>
+              <h3 className={`text-[0.9375rem] tabular-nums ${day.date === activeDate ? 'font-semibold text-accent' : `text-primary ${empty ? '' : 'font-semibold'}`}`}>
                 {name}
                 {label}
               </h3>

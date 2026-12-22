@@ -211,7 +211,7 @@ export default function ListsView({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => handleSelectTab(t.id)}
-            className={`min-h-[44px] grow basis-[22%] rounded-[5px] px-1 text-[0.9375rem] ${
+            className={`min-h-[44px] grow basis-[22%] rounded-[2px] px-1 text-[0.9375rem] ${
               tab === t.id ? 'thumb' : 'text-secondary hover:text-primary'
             }`}
           >

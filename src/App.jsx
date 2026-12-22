@@ -60,7 +60,7 @@ function AppShell() {
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [weekPlanOpen, setWeekPlanOpen] = useState(false);
   const [tidyOpen, setTidyOpen] = useState(false);
-  const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [upcomingDay, setUpcomingDay] = useState(''); // „Nächste Tage“, aufgeschlagen bei diesem Tag
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
@@ -125,7 +125,7 @@ function AppShell() {
       focusPickerOpen ||
       weekPlanOpen ||
       tidyOpen ||
-      upcomingOpen ||
+      upcomingDay ||
       dayCloseOpen ||
       settingsOpen ||
       focusNudgeTask
@@ -586,7 +586,7 @@ function AppShell() {
               focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
               onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
-              onOpenUpcoming={() => setUpcomingOpen(true)}
+              onOpenUpcoming={setUpcomingDay}
               onOpenDayClose={() => setDayCloseOpen(true)}
               onPlanWeek={() => setWeekPlanOpen(true)}
               onSnoozeWeekPlan={() => store.updateSettings({ reviewSnoozedAt: today })}
@@ -739,8 +739,9 @@ function AppShell() {
       />
 
       <UpcomingSheet
-        open={upcomingOpen}
-        onClose={() => setUpcomingOpen(false)}
+        open={Boolean(upcomingDay)}
+        day={upcomingDay}
+        onClose={() => setUpcomingDay('')}
         tasks={data.tasks}
         events={data.events}
         nextcloud={data.settings.nextcloud}

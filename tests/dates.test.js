@@ -16,7 +16,8 @@ import {
   pickPrompt,
   planWeekDays,
   isWeekPlanDue,
-  suggestDays
+  suggestDays,
+  weekGlance
 } from '../src/utils/dates.js';
 import { splitLinks } from '../src/utils/links.js';
 
@@ -155,4 +156,35 @@ test('suggestDays: verteilt, hält Fälligkeit und Startdatum ein, lässt Geplan
     T({ id: 'c', startDate: '2026-12-17' })
   ];
   assert.deepEqual(suggestDays(list, list, week, '2026-12-14'), { fest: '2026-12-16', a: '2026-12-14', b: '2026-12-15', c: '2026-12-17' });
+});
+
+test('weekGlance: Termine maßstäblich, Randzeiten im Fenster, Aufgaben mit Grund, Text für Screenreader', () => {
+  const ev = (id, date, startTime, endTime, extra = {}) => ({ id, date, startTime, endTime, allDay: false, ...extra });
+  const events = [
+    ev('a', '2026-12-20', '07:00', '14:30'),
+    ev('kurz', '2026-12-21', '10:00', '10:05'),
+    ev('frueh', '2026-12-21', '05:00', '06:00'),
+    ev('spaet', '2026-12-21', '21:45', '23:30'),
+    ev('ganz', '2026-12-22', '', '', { allDay: true }),
+    ev('ausserhalb', '2026-12-27', '10:00', '11:00')
+  ];
+  const tasks = [
+    { id: 't1', status: 'next', dueDate: '2026-12-22' },
+    { id: 't2', status: 'next', isFocus: true, focusDate: '2026-12-22' },
+    { id: 't3', status: 'done', dueDate: '2026-12-22' }
+  ];
+  const days = weekGlance(events, tasks, today);
+
+  assert.equal(days.length, 7);
+  assert.deepEqual(days[0].blocks, [{ id: 'a', top: 0, height: 0.5 }]);
+  assert.equal(days[0].label, 'Sonntag, 20. Dezember: 1 Termin');
+  for (const b of days[1].blocks) {
+    assert.ok(b.top >= 0 && b.top + b.height <= 1 + 1e-9, b.id);
+    assert.ok(b.height >= 0.05 - 1e-9, `${b.id} ist sichtbar`);
+  }
+  assert.equal(days[2].allDay, true);
+  assert.deepEqual(days[2].blocks, []);
+  assert.deepEqual(days[2].tasks, [{ id: 't2', important: true }, { id: 't1', important: false }]);
+  assert.equal(days[2].label, 'Dienstag, 22. Dezember: 1 Termin, 2 Aufgaben');
+  assert.equal(days[6].label, 'Samstag, 26. Dezember: frei');
 });

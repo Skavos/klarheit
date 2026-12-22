@@ -4,7 +4,7 @@ import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isStaleTask, isWeekPlanDue } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
@@ -115,6 +115,15 @@ function AppShell() {
   const weekPlanDue =
     data.tasks.filter((t) => t.status === 'next').length >= 3 &&
     isWeekPlanDue({ plannedAt: data.settings.lastReviewAt, snoozedAt: data.settings.reviewSnoozedAt }, today);
+  const backupDue = isBackupDue(
+    {
+      savedAt: data.settings.lastBackupAt,
+      snoozedAt: data.settings.backupSnoozedAt,
+      nextcloud: data.settings.nextcloud?.enabled,
+      taskCount: data.tasks.length
+    },
+    today
+  );
   const untidyCount = data.tasks.filter(
     (t) => t.status === 'inbox' || (['next', 'waiting', 'someday'].includes(t.status) && t.dueDate && t.dueDate < today) || isStaleTask(t, today)
   ).length;
@@ -607,6 +616,9 @@ function AppShell() {
               welcomeBack={awayDays >= 3}
               dayClosed={dayClosed}
               weekPlanDue={weekPlanDue}
+              backupDue={backupDue}
+              savedBefore={Boolean(data.settings.lastBackupAt)}
+              onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
             />
           )}
 

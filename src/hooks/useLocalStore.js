@@ -110,6 +110,7 @@ function loadState() {
         lastSeenDate: prevSettings.lastSeenDate || '',
         dayClosedAt: prevSettings.dayClosedAt || '',
         reviewSnoozedAt: prevSettings.reviewSnoozedAt || '',
+        backupSnoozedAt: prevSettings.backupSnoozedAt || '',
         focusDoneToday:
           prevSettings.focusDoneToday?.date === toISODate()
             ? prevSettings.focusDoneToday
@@ -246,6 +247,26 @@ export function useLocalStore() {
       console.error('Speichern fehlgeschlagen:', err);
     }
   }, [data]);
+
+  // Tresor trägt das Datum der Sicherung ein, während Klarheit im Hintergrund offen ist:
+  // übernehmen, sonst überschreibt der nächste Speichervorgang es wieder.
+  useEffect(() => {
+    const adopt = () => {
+      let saved = '';
+      try {
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY))?.settings?.lastBackupAt || '';
+      } catch {
+        return;
+      }
+      setData((prev) => (saved > (prev.settings.lastBackupAt || '') ? { ...prev, settings: { ...prev.settings, lastBackupAt: saved } } : prev));
+    };
+    window.addEventListener('storage', adopt);
+    document.addEventListener('visibilitychange', adopt);
+    return () => {
+      window.removeEventListener('storage', adopt);
+      document.removeEventListener('visibilitychange', adopt);
+    };
+  }, []);
 
   // Clear pending debounce timers on unmount
   useEffect(() => {

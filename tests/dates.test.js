@@ -14,6 +14,7 @@ import {
   isUpcomingFocus,
   tasksOnDay,
   pickPrompt,
+  isBackupDue,
   planWeekDays,
   isWeekPlanDue,
   suggestDays,
@@ -127,6 +128,19 @@ test('pickPrompt: höchstens ein Hinweis, der wichtigste zuerst', () => {
   assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0 }), 'welcome');
   assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, overdueCount: 1 }), 'week');
   assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, welcomeBack: false, weekPlanDue: false }), null);
+  assert.equal(pickPrompt({ backupDue: true, weekPlanDue: true }), 'week');
+  assert.equal(pickPrompt({ backupDue: true }), 'backup');
+});
+
+test('isBackupDue: nach 30 Tagen, nach dem Wegtippen 30 Tage Ruhe, mit Nextcloud nie', () => {
+  const today = '2026-12-22';
+  assert.equal(isBackupDue({ savedAt: '2026-11-21' }, today), true);
+  assert.equal(isBackupDue({ savedAt: '2026-11-22' }, today), false);
+  assert.equal(isBackupDue({ savedAt: '2026-10-01', snoozedAt: '2026-12-01' }, today), false);
+  assert.equal(isBackupDue({ savedAt: '2026-10-01', snoozedAt: '2026-11-22' }, today), true);
+  assert.equal(isBackupDue({ savedAt: '2026-10-01', nextcloud: true }, today), false);
+  assert.equal(isBackupDue({ taskCount: 14 }, today), false);
+  assert.equal(isBackupDue({ taskCount: 15 }, today), true);
 });
 
 test('planWeekDays: am Wochenende die nächste Woche, sonst der Rest der laufenden', () => {

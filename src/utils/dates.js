@@ -192,6 +192,17 @@ export function isWeekPlanDue({ plannedAt = '', snoozedAt = '' }, today = toISOD
   return (plannedAt || '').slice(0, 10) < saturday && (snoozedAt || '') < saturday;
 }
 
+/**
+ * Leise an die Sicherung erinnern: nach 30 Tagen, einmal weggetippt wieder 30 Tage Ruhe.
+ * Mit Nextcloud nie, dort liegen alle Aufgaben schon ein zweites Mal.
+ */
+export function isBackupDue({ savedAt = '', snoozedAt = '', nextcloud = false, taskCount = 0 }, today = toISODate()) {
+  if (nextcloud) return false;
+  const before = addDays(today, -30);
+  if (snoozedAt && snoozedAt > before) return false;
+  return savedAt ? savedAt < before : taskCount >= 15;
+}
+
 /** Tagesvorschlag je Aufgabe: schon Geplantes bleibt, dann Fälligkeit, sonst der leerste Tag der Woche */
 export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
   const load = Object.fromEntries(weekDates.map((d) => [d, 0]));
@@ -214,14 +225,15 @@ export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
 
 /**
  * Höchstens EIN Hinweis auf „Heute“, der wichtigste zuerst:
- * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Woche planen.
+ * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Woche planen → Sicherung.
  * Abends geht der Tagesabschluss vor, weil er auch die liegen gebliebene Auswahl abfragt.
  */
-export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, weekPlanDue }) {
+export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, weekPlanDue, backupDue }) {
   if (evening && !dayClosed && hasTasks) return 'close';
   if (staleCount > 0) return 'stale';
   if (welcomeBack && overdueCount >= 2) return 'welcome';
   if (weekPlanDue) return 'week';
+  if (backupDue) return 'backup';
   return null;
 }
 

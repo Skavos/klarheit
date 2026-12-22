@@ -67,6 +67,7 @@ export default function TodayView({
   onOpenDayClose,
   onPlanWeek,
   onSnoozeWeekPlan,
+  onSnoozeBackup,
   onSelectEvent,
   onToggleDone,
   onToggleFocus,
@@ -81,7 +82,9 @@ export default function TodayView({
   onUpdateTask,
   welcomeBack = false,
   dayClosed = false,
-  weekPlanDue = false
+  weekPlanDue = false,
+  backupDue = false,
+  savedBefore = false
 }) {
   const [showDone, setShowDone] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -148,7 +151,8 @@ export default function TodayView({
     staleCount: stale.length,
     overdueCount: overdue.length,
     welcomeBack,
-    weekPlanDue
+    weekPlanDue,
+    backupDue
   });
 
   const rowProps = (task) => ({
@@ -359,6 +363,17 @@ export default function TodayView({
       )}
 
       {nextDays}
+
+      {/* Eilt nie: steht deshalb unten und nicht vor den Aufgaben */}
+      {prompt === 'backup' && (
+        <Prompt
+          action="Alles sichern"
+          text={savedBefore ? 'Letzte Sicherung vor über einem Monat' : 'Deine Aufgaben liegen nur auf diesem Handy'}
+          onAction={() => window.open('/Tresor/', '_blank', 'noopener')}
+          onDismiss={onSnoozeBackup}
+          dismissLabel="Später sichern"
+        />
+      )}
 
       {done.length > 0 && (
         <section>

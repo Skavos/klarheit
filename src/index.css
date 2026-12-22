@@ -174,6 +174,12 @@
     @apply border-y border-subtle py-4;
   }
 
+  /* Kurze Fenster ohne Fußleiste: Die Rückmeldung steht oben, sonst verdeckt sie Titel und Schließen */
+  body:has([data-sheet='short']) .toast {
+    top: max(0.75rem, env(safe-area-inset-top));
+    bottom: auto !important;
+  }
+
   /* Typografie */
   .day-number {
     /* vw begrenzt sehr große Schrifteinstellungen, damit die Zahl aufs Blatt passt */

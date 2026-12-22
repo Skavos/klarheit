@@ -111,6 +111,8 @@ export default function TidySheet({
 
   if (!open) return null;
 
+  // Gezählt werden Schritte mit Inhalt; der aktuelle bleibt dabei, auch wenn er gerade leer wurde
+  const filled = [0, 1, 2, 3].filter((i) => i === step || !isEmptyStep(i));
   // Nächster bzw. vorheriger Schritt mit Inhalt, sonst -1
   const nextStep = [0, 1, 2, 3].find((i) => i > step && !isEmptyStep(i)) ?? -1;
   const prevStep = [3, 2, 1, 0].find((i) => i < step && !isEmptyStep(i)) ?? -1;
@@ -146,7 +148,7 @@ export default function TidySheet({
       onClose={onClose}
       fixedHeight
       size="lg"
-      eyebrow={<p className="text-sm text-secondary">Listen aufräumen</p>}
+      eyebrow={<p className="text-sm text-secondary">Listen aufräumen, Schritt {filled.indexOf(step) + 1} von {filled.length}</p>}
       title={STEPS[step]}
       bodyClassName="space-y-3"
       footer={
@@ -165,12 +167,6 @@ export default function TidySheet({
         </div>
       }
     >
-      <div className="grid grid-cols-4 gap-[3px]" aria-hidden="true">
-        {STEPS.map((label, idx) => (
-          <span key={label} className={`h-[6px] rounded-[1px] ${idx <= step ? 'bg-focus' : 'bg-elevated'}`} />
-        ))}
-      </div>
-
       {/* 1 · Inbox */}
       {step === 0 &&
         (inbox.length === 0 ? (
@@ -188,7 +184,7 @@ export default function TidySheet({
                     <button type="button" onClick={() => onMove(t, { status: 'someday' }, 'In „Später“')}>
                       Später
                     </button>
-                    <button type="button" onClick={() => onDeleteTask(t)}>
+                    <button type="button" onClick={() => onDeleteTask(t)} className="!text-danger">
                       Löschen
                     </button>
                   </>
@@ -238,7 +234,7 @@ export default function TidySheet({
                       <button type="button" onClick={() => onMove(t, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“')}>
                         Später
                       </button>
-                      <button type="button" onClick={() => onDeleteTask(t)}>
+                      <button type="button" onClick={() => onDeleteTask(t)} className="!text-danger">
                         Löschen
                       </button>
                     </>
@@ -293,7 +289,7 @@ export default function TidySheet({
                                 Schritt anlegen
                               </button>
                               <button type="button" onClick={() => onToggleDone(p)}>
-                                Ist fertig
+                                Abschließen
                               </button>
                             </>
                           )
@@ -413,7 +409,7 @@ export default function TidySheet({
                 aria-expanded={showSomeday}
                 className="flex min-h-[48px] w-full items-center justify-between gap-2 py-3 text-left hover:bg-elevated"
               >
-                <span className="text-[0.9375rem] text-primary">Kurz durch „Später“ schauen</span>
+                <span className="text-[0.9375rem] text-primary">„Später“ durchsehen</span>
                 <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showSomeday ? 'rotate-180' : ''}`} />
               </button>
               {showSomeday && (

@@ -112,7 +112,7 @@ export default function TaskRow({
                 <button type="button" onClick={() => onPark(task)} className="btn btn-sm btn-ghost -ml-3">
                   In „Später“ legen
                 </button>
-                <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-ghost">
+                <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-danger">
                   Löschen
                 </button>
               </div>

@@ -148,7 +148,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
             type="text"
             value={draft.location || ''}
             onChange={(e) => set({ location: e.target.value })}
-            placeholder="Optional"
+            placeholder="Freiwillig"
             enterKeyHint="done"
             className="input"
           />
@@ -161,7 +161,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
             id={id}
             value={draft.description || ''}
             onChange={(v) => set({ description: v })}
-            placeholder="Optional"
+            placeholder="Freiwillig"
             className="input"
           />
         )}

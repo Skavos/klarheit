@@ -152,7 +152,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
           </Field>
 
           {/* Häufigster Zusatz mit einem Tipp; ohne Auswahl landet alles in der Inbox */}
-          {!isProject && !showMore && ['inbox', 'next'].includes(status) && (
+          {!isProject && ['inbox', 'next'].includes(status) && (
             <ChipRow>
               <Chip
                 active={forToday}
@@ -161,22 +161,27 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                   setStartDate('');
                 }}
               >
-                Heute
+                {showMore ? 'Heute wichtig' : 'Heute'}
               </Chip>
-              <Chip
-                active={startDate === tomorrow}
-                onClick={() => {
-                  setForToday(false);
-                  setStartDate(startDate === tomorrow ? '' : tomorrow);
-                }}
-              >
-                Morgen
-              </Chip>
+              {/* Aufgeklappt steht „Morgen“ schon bei „Erst zeigen ab“ */}
+              {!showMore && (
+                <Chip
+                  active={startDate === tomorrow}
+                  onClick={() => {
+                    setForToday(false);
+                    setStartDate(startDate === tomorrow ? '' : tomorrow);
+                  }}
+                >
+                  Morgen
+                </Chip>
+              )}
             </ChipRow>
           )}
 
           {showMore && (
             <>
+              <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} />
+
               <div>
                 <span className="field-label">Liste</span>
                 <ChipRow>
@@ -204,6 +209,19 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 </Field>
               )}
 
+              {!isProject && (
+                <div>
+                  <span className="field-label">Passt zu</span>
+                  <ChipRow>
+                    {CONTEXT_TAGS.map((ctx) => (
+                      <Chip key={ctx.id} active={contexts.includes(ctx.id)} onClick={() => toggleCtx(ctx.id)}>
+                        {ctx.label}
+                      </Chip>
+                    ))}
+                  </ChipRow>
+                </div>
+              )}
+
               {!isProject && projects.length > 0 && (
                 <Field label="Projekt">
                   {(id) => (
@@ -219,21 +237,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 </Field>
               )}
 
-              {!isProject && (
-                <div>
-                  <span className="field-label">Passt zu</span>
-                  <ChipRow>
-                    {CONTEXT_TAGS.map((ctx) => (
-                      <Chip key={ctx.id} active={contexts.includes(ctx.id)} onClick={() => toggleCtx(ctx.id)}>
-                        {ctx.label}
-                      </Chip>
-                    ))}
-                  </ChipRow>
-                </div>
-              )}
-
               {!isProject && <DateField label="Erst zeigen ab" value={startDate} onChange={setStartDate} />}
-              <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} />
             </>
           )}
         </>

@@ -279,7 +279,7 @@ export default function SettingsSheet({
       <Disclosure
         open={showConnectionForm}
         onToggle={() => setShowConnectionForm((v) => !v)}
-        label="Verbindung und Listen"
+        label="Nextcloud-Zugang und Listen"
       >
         <p className="text-sm leading-relaxed text-secondary">
           Die Zugangsdaten bleiben auf diesem Gerät. Am besten ein eigenes App-Passwort in Nextcloud anlegen.
@@ -362,7 +362,7 @@ export default function SettingsSheet({
         {lastBackupAt && (
           <p className="text-sm tabular-nums text-secondary">Letzte Sicherung: {formatDateNumeric(lastBackupAt)} (ohne Passwort)</p>
         )}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <button
             type="button"
             onClick={() => {
@@ -372,11 +372,11 @@ export default function SettingsSheet({
             className="btn btn-secondary"
           >
             <Download className="h-4 w-4" strokeWidth={1.7} />
-            Speichern
+            Sicherung speichern
           </button>
           <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-secondary">
             <Upload className="h-4 w-4" strokeWidth={1.7} />
-            Laden
+            Sicherung laden
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json,text/plain,.txt" onChange={handleFile} className="hidden" />
         </div>

@@ -276,7 +276,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
                       {opt.label}
                     </option>
                   ))}
-                  {isCustomRrule && <option value={currentRrule}>Benutzerdefiniert (Tasks.org)</option>}
+                  {isCustomRrule && <option value={currentRrule}>Eigene Regel aus Tasks.org</option>}
                 </select>
               )}
             </Field>

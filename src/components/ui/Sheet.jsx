@@ -80,56 +80,58 @@ export default function Sheet({
 
   return (
     <div
+      data-sheet={footer ? 'tall' : 'short'}
       className="fixed inset-x-0 top-0 flex items-end justify-center bg-[var(--scrim)] sm:items-center"
       style={{ zIndex: z, bottom: inset }}
       onClick={onClose}
     >
-      <Tag
+      <div
         role={role}
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
-        {...(Tag === 'form' ? formProps : {})}
         className={`flex w-full flex-col bg-surface ${
           SIZES[size]
         } ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >
-        {/* Heftleiste wie am Kalenderblatt */}
-        <div className="flex h-[18px] shrink-0 items-center justify-center bg-[var(--sheet-edge)]" aria-hidden="true">
-          <span className="h-[3px] w-9 bg-[var(--sheet-staple)]" />
-        </div>
+        <Tag {...(Tag === 'form' ? formProps : {})} className="flex min-h-0 flex-1 flex-col">
+          {/* Heftleiste wie am Kalenderblatt */}
+          <div className="flex h-[18px] shrink-0 items-center justify-center bg-[var(--sheet-edge)]" aria-hidden="true">
+            <span className="h-[3px] w-9 bg-[var(--sheet-staple)]" />
+          </div>
 
-        {(title || showClose || headerAside) && (
-          <header className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
-            <div className="min-w-0 flex-1">
-              {eyebrow && <div className="mb-1">{eyebrow}</div>}
-              {title && (
-                <h2 id={titleId} className="sheet-title">
-                  {title}
-                </h2>
-              )}
-              {subtitle && <p className="mt-1 text-sm leading-relaxed text-secondary">{subtitle}</p>}
-            </div>
-            <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
-              {headerAside}
-              {showClose && (
-                <button type="button" onClick={onClose} aria-label="Schließen" className="icon-btn">
-                  <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
-                </button>
-              )}
-            </div>
-          </header>
-        )}
+          {(title || showClose || headerAside) && (
+            <header className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-3 sm:pt-5">
+              <div className="min-w-0 flex-1">
+                {eyebrow && <div className="mb-1">{eyebrow}</div>}
+                {title && (
+                  <h2 id={titleId} className="sheet-title">
+                    {title}
+                  </h2>
+                )}
+                {subtitle && <p className="mt-1 text-sm leading-relaxed text-secondary">{subtitle}</p>}
+              </div>
+              <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
+                {headerAside}
+                {showClose && (
+                  <button type="button" onClick={onClose} aria-label="Schließen" className="icon-btn">
+                    <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  </button>
+                )}
+              </div>
+            </header>
+          )}
 
-        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 ${bodyClassName}`}>
-          {children}
-        </div>
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 ${bodyClassName}`}>
+            {children}
+          </div>
 
-        {footer && (
-          <footer className="safe-bottom shrink-0 border-t border-subtle px-5 pt-3 sm:pb-4">{footer}</footer>
-        )}
-        {!footer && <div className="safe-bottom shrink-0" />}
-      </Tag>
+          {footer && (
+            <footer className="safe-bottom shrink-0 border-t border-subtle px-5 pt-3 sm:pb-4">{footer}</footer>
+          )}
+          {!footer && <div className="safe-bottom shrink-0" />}
+        </Tag>
+      </div>
     </div>
   );
 }

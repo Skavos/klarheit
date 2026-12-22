@@ -41,7 +41,7 @@ export default function DateField({
           /* Browser ohne showPicker → nativer Fokus genügt */
         }
       }}
-      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+      className={`absolute left-0 w-full cursor-pointer opacity-0 ${mode === 'pick' ? '-top-[5px] z-10 h-12' : 'top-0 h-full'}`}
     />
   );
 

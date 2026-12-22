@@ -29,6 +29,13 @@ Die weißen Kästen auf Blaugrau mit türkisem Akzent wirkten wie ein Baukasten.
 
 Zu GTD als Ganzem fand auch eine erneute Suche keine kontrollierte Studie. Am Datenformat und am Abgleich hat sich nichts geändert.
 
+### Nachprüfung: Gleiches heißt gleich (22. Dezember 2026)
+
+- „Löschen“ ist überall rot, „Projekt abschließen“ heißt auch beim Aufräumen „Abschließen“, „Sicherung speichern“ und „Sicherung laden“ wie in den anderen Apps.
+- „Woche planen“ und „Aufräumen“ zählen Schritte gleich („Schritt 1 von 4“), ohne Balken.
+- „Neue Aufgabe“ hat aufgeklappt dieselbe Reihenfolge wie eine bestehende Aufgabe, „Fällig“ zuerst. Die Auswahl „Heute“ bleibt dabei sichtbar.
+- Rückmeldungen verdecken bei kurzen Fenstern nicht mehr Titel und Schließen.
+
 ## Kernaufgaben in Tipps
 
 | Aufgabe | vorher | jetzt |

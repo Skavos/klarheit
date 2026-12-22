@@ -361,7 +361,7 @@ function AppShell() {
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
-    showToast('Schönen Abend.', {
+    showToast('Tag abgeschlossen. Schönen Abend.', {
       undoAction: () => {
         store.updateSettings({ dayClosedAt: '' });
         previous.forEach((t) => store.restoreTask(t));
@@ -655,7 +655,7 @@ function AppShell() {
       {/* Rückmeldung mit Rückweg */}
       {toast && (
         <div
-          className="pointer-events-none fixed inset-x-3 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
+          className="toast pointer-events-none fixed inset-x-3 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
           style={{
             bottom: hideBottomChrome
               ? keyboard.inset + 12

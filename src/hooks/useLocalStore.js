@@ -15,6 +15,7 @@ import {
   getDefaultWritableCalendar,
   describeSyncError
 } from '../utils/caldav';
+import { readBackupFile } from '../utils/backup';
 import { keepLocalEdits } from '../utils/merge';
 
 const STORAGE_KEY = 'klarheit_gtd_v2';
@@ -980,10 +981,7 @@ export function useLocalStore() {
   }, []);
 
   const importBackup = useCallback((jsonString) => {
-    const parsed = JSON.parse(jsonString);
-    if (!parsed || !Array.isArray(parsed.tasks)) {
-      throw new Error('Das ist keine Sicherung aus Klarheit.');
-    }
+    const parsed = readBackupFile(jsonString);
     const existingNc = dataRef.current.settings.nextcloud;
     setData({
       version: 2,

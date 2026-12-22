@@ -378,7 +378,7 @@ export default function SettingsSheet({
             <Upload className="h-4 w-4" strokeWidth={1.7} />
             Laden
           </button>
-          <input ref={fileRef} type="file" accept="application/json,.json" onChange={handleFile} className="hidden" />
+          <input ref={fileRef} type="file" accept="application/json,.json,text/plain,.txt" onChange={handleFile} className="hidden" />
         </div>
         <button type="button" onClick={handleResetSample} className="btn btn-ghost w-full">
           Beispieldaten laden

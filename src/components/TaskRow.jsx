@@ -1,27 +1,26 @@
 import React, { useState } from 'react';
-import { Star, Repeat, CalendarClock } from 'lucide-react';
+import { Repeat } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import AutoTextarea from './ui/AutoTextarea';
 import LinkText from './ui/LinkText';
 import TaskMeta from './TaskMeta';
-import { toISODate, isActiveFocusToday } from '../utils/dates';
+import { toISODate } from '../utils/dates';
 
 /**
- * Eine Zeile: links Kasten, Mitte Text, rechts Stern. Überall gleich; unter „Heute wichtig“ ohne Stern,
- * weil dort alles wichtig ist (dann ohne onToggleFocus).
+ * Eine Zeile, überall gleich: links Kasten, daneben Text. Alles Weitere steht mit Worten in der Aufgabe.
  * Stretched-Button-Muster: die Mitte öffnet den Editor, Links und Aktionen liegen darüber.
- * `reschedule`: unter „Steht auch an“ steht an derselben Stelle „Verschieben“ (nur auf „Heute“).
+ * `reschedule`: unter „Steht auch an“ steht rechts „Verschieben“ (nur auf „Heute“).
  */
 export default function TaskRow({
   task,
-  variant = 'task', // 'task' | 'waiting' | 'someday' (mit Notiz, ohne Stern)
+  variant = 'task', // 'task' | 'waiting' | 'someday' (mit Notiz)
   projectName = '',
   showContexts = false,
   reschedule = false,
+  plannedGroup = false, // steht unter der Überschrift „Geplant“: der Tag allein genügt
   forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
-  onToggleFocus,
   onSelect,
   onDeferTask,
   onPark,
@@ -33,7 +32,6 @@ export default function TaskRow({
 
   const today = toISODate();
   const isDone = task.status === 'done';
-  const isImportant = isActiveFocusToday(task, today) || Boolean(forDay && task.isFocus && task.focusDate === forDay);
   const canMove = reschedule && !isDone && onDeferTask;
   const isLate = Boolean((task.dueDate && task.dueDate < today) || (!task.dueDate && task.startDate && task.startDate < today));
   const oftenMoved = (task.deferCount || 0) >= 2;
@@ -66,7 +64,7 @@ export default function TaskRow({
               <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />
             )}
           </p>
-          <TaskMeta task={task} variant={variant} projectName={projectName} showContexts={showContexts} forDay={forDay} showPlanned={reschedule} />
+          <TaskMeta task={task} variant={variant} projectName={projectName} showContexts={showContexts} forDay={forDay} showPlanned={reschedule} plannedGroup={plannedGroup} />
           {variant === 'someday' && task.details && (
             <p className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-secondary">
               <LinkText text={task.details} />
@@ -80,21 +78,9 @@ export default function TaskRow({
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-label={`„${task.title}“ verschieben`}
-            className="edge-btn"
+            className="text-btn"
           >
-            <CalendarClock className="h-5 w-5" strokeWidth={1.8} />
-          </button>
-        )}
-
-        {!isDone && onToggleFocus && !canMove && (
-          <button
-            type="button"
-            onClick={() => onToggleFocus(task)}
-            aria-label={isImportant ? 'Heute doch nicht wichtig' : 'Heute wichtig'}
-            aria-pressed={isImportant}
-            className={`edge-btn ${isImportant ? '!text-accent' : ''}`}
-          >
-            <Star className="h-5 w-5" strokeWidth={1.8} fill={isImportant ? 'currentColor' : 'none'} />
+            Verschieben
           </button>
         )}
       </div>

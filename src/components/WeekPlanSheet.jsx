@@ -186,6 +186,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
 
       {step === 2 && (
         <div className="space-y-4">
+          <p className="text-sm text-secondary">Die Tage sind ein Vorschlag. Zum Ändern einen anderen antippen.</p>
           {picked.map((t) => {
             const plan = plans[t.id] || {};
             return (

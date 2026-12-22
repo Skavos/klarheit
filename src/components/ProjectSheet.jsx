@@ -9,9 +9,10 @@ import Disclosure from './ui/Disclosure';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { findProjectSteps } from '../utils/caldav';
-import { toISODate, plannedDay } from '../utils/dates';
+import { toISODate, plannedDay, isActiveFocusToday } from '../utils/dates';
 
 const GROUPS = [
+  { id: 'today', label: 'Heute wichtig' },
   { id: 'next', label: 'Zu tun' },
   { id: 'planned', label: 'Geplant' },
   { id: 'waiting', label: 'Warten' },
@@ -20,12 +21,13 @@ const GROUPS = [
 ];
 
 function groupOf(task, today) {
+  if (isActiveFocusToday(task, today)) return 'today';
   if (task.status === 'next') return plannedDay(task, today) ? 'planned' : 'next';
   return task.status;
 }
 
 /**
- * Projekt-Detailansicht: Titel, Notizen, Zieldatum (ohne Modus & Fokus-Stern),
+ * Projekt-Detailansicht: Titel, Notizen, Zieldatum (ohne Modus),
  * verknüpfte Aufgaben nach Status, Inline „Nächsten Schritt hinzufügen“, abgesichertes Löschen.
  */
 export default function ProjectSheet({
@@ -35,7 +37,6 @@ export default function ProjectSheet({
   onUpdate,
   onAddTask,
   onToggleDone,
-  onToggleFocus,
   onSelectTask,
   onDeleteProject,
   onCompleteProject
@@ -102,7 +103,6 @@ export default function ProjectSheet({
     task: t,
     variant: t.status === 'waiting' ? 'waiting' : 'task',
     onToggleDone,
-    onToggleFocus: t.status === 'waiting' ? undefined : onToggleFocus,
     onSelect: onSelectTask
   });
 
@@ -199,7 +199,7 @@ export default function ProjectSheet({
               <h4 className="text-sm font-medium text-secondary">{g.label}</h4>
               <div className="rack">
                 {items.map((t) => (
-                  <TaskRow key={t.id} {...rowProps(t)} />
+                  <TaskRow key={t.id} {...rowProps(t)} plannedGroup={g.id === 'planned'} />
                 ))}
               </div>
             </div>
@@ -210,7 +210,7 @@ export default function ProjectSheet({
           <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
               <div className="rack">
                 {doneLinked.map((t) => (
-                  <TaskRow key={t.id} {...rowProps(t)} onToggleFocus={undefined} />
+                  <TaskRow key={t.id} {...rowProps(t)} />
                 ))}
               </div>
           </Disclosure>

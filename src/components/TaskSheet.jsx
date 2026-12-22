@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trash2, Star } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
@@ -8,7 +8,7 @@ import Chip, { ChipRow } from './ui/Chip';
 import Disclosure from './ui/Disclosure';
 import TaskCheck from './ui/TaskCheck';
 import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus } from '../utils/dates';
+import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus, planValue } from '../utils/dates';
 
 export const LIST_OPTIONS = [
   { value: 'inbox', label: 'Inbox' },
@@ -19,7 +19,7 @@ export const LIST_OPTIONS = [
 ];
 
 /** „Aufgabe bearbeiten“ — speichert jede Änderung sofort („Schließen“ schließt nur; „Fertig“ klang wie erledigt). */
-export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onToggleFocus }) {
+export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onPlan }) {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
@@ -61,7 +61,6 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const moreSummary = [
     ...(task.contexts || []).map((c) => CONTEXT_TAGS.find((t) => t.id === c)?.label || c),
     projectTitle,
-    task.startDate ? `Ab ${formatDate(task.startDate)}` : '',
     task.hasRecurrence ? 'Wiederholt sich' : ''
   ]
     .filter(Boolean)
@@ -85,19 +84,6 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
       onClose={onClose}
       title="Aufgabe"
       showClose={false}
-      headerAside={
-        !isDone && (
-          <button
-            type="button"
-            onClick={() => onToggleFocus(task)}
-            aria-pressed={isImportant}
-            className={`chip mr-2 ${isImportant ? 'chip-active' : ''}`}
-          >
-            <Star className="h-3.5 w-3.5" strokeWidth={1.8} fill={isImportant ? 'currentColor' : 'none'} />
-            Heute wichtig
-          </button>
-        )
-      }
       footer={
         <div className="flex items-center justify-between gap-6">
           <button type="button" onClick={handleDelete} className="btn btn-danger">
@@ -129,6 +115,17 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
           </div>
         )}
       </Field>
+
+      {/* Ein Feld für „wann mache ich es?“, egal ob hier, beim Erfassen oder im Wochenplan gesetzt */}
+      {!isDone && (
+        <DateField
+          label="Geplant für"
+          value={planValue(task, today)}
+          min={today}
+          clearable={isImportant || !(task.hasRecurrence && !task.dueDate)}
+          onChange={(v) => onPlan(task, v)}
+        />
+      )}
 
       {/* Wenn-dann-Plan: nur für das Wichtige. Bei vielen Aufgaben zugleich hilft er nicht mehr (Dalton & Spiller 2012) */}
       {askWhen && (
@@ -166,7 +163,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      <DateField label="Fällig" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
+      <DateField label="Fällig am" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
 
       <div>
         <span className="field-label">Liste</span>
@@ -256,12 +253,6 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
                 )}
               </Field>
             )}
-
-            <DateField
-              label="Erst zeigen ab"
-              value={task.startDate || ''}
-              onChange={(v) => save({ startDate: v })}
-            />
 
             <Field label="Wiederholung">
               {(id) => (

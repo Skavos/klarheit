@@ -51,7 +51,10 @@ SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort)
 | **Bearbeiten wie Erfassen:** dieselben Felder in derselben Reihenfolge, Liste als Chips, Haken neben dem Titel. „Schließen“ statt „Fertig“, weil „Fertig“ nach „erledigt“ klang. | Gelernt wird nur einmal. |
 | **„Woche planen“** steht immer an zwei Stellen: auf „Heute“ in der Überschrift „Nächste Tage“ und unten auf den Listen neben „Aufräumen“. Im Fenster „Nächste Tage“ war es nicht zu finden. | Fester Platz, ein Tipp. Der grüne Hinweis zu Wochenbeginn kommt nur zusätzlich. |
 | **Höchstens eine Zusatzzeile je Aufgabe:** erst das Wann (dunkel), dann ein Stichwort (grau), am Ende gekürzt. Vorher waren es bis zu drei. Ist die Aufgabe für heute ausgesucht, fehlt eine Frist, die mehr als eine Woche weg ist. | Der Titel trägt die Zeile, mehr Aufgaben passen auf einen Bildschirm. |
-| **„Geplant“ als eigene Gruppe:** alles, was für einen kommenden Tag ausgesucht oder darauf gelegt ist, mit Tag und ohne Stern, die nächsten drei und „N weitere“. | Vorher stand „wichtig morgen“ neben einem leeren Stern. Voller Stern heißt jetzt nur noch: heute. |
+| **„Geplant“ als eigene Gruppe:** alles, was für einen kommenden Tag ausgesucht oder darauf gelegt ist, mit Tag, die nächsten drei und „N weitere“. | Was entschieden ist, steht nicht mehr zwischen dem, was noch offen ist. |
+| **Kein Stern mehr.** „Heute wichtig“ hat auf den Listen dieselbe Aktion wie auf „Heute“: „Aussuchen“. | Ein Stern heißt anderswo Favorit; was er hier tut, erfuhr man nur durch Ausprobieren. |
+| **Ein Feld „Geplant für“** in der Aufgabe und beim Anlegen. Es ersetzt den Stern-Knopf und „Erst zeigen ab“ und zeigt auch den Tag aus „Woche planen“ und „Tag abschließen“ (`planValue`, `planPatch`). Heute heißt „Heute wichtig“. „Fällig am“ bleibt getrennt: bis wann es fertig sein muss. | Vorher stand „wichtig Do.“ in der Zeile, in der Aufgabe selbst war der Tag nirgends zu sehen oder zu ändern. |
+| **Wörter statt Symbole:** „Verschieben“, „Weglegen“, „Mehr“. „geplant“ statt „wichtig“ bei kommenden Tagen. „Woche planen“ sagt dazu, dass die Tage ein Vorschlag sind. | Man sieht, was ein Knopf tut und woher ein Tag kommt. |
 
 ### Verlässlichkeit: Abgleich, Termine, Serien (22. Dezember 2026)
 

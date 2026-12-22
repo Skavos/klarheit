@@ -5,7 +5,7 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -103,6 +103,8 @@ function AppShell() {
 
   const inboxCount = useMemo(() => data.tasks.filter((t) => t.status === 'inbox').length, [data.tasks]);
   const activeFocusTasks = useMemo(() => data.tasks.filter((t) => isActiveFocusToday(t, today)), [data.tasks, today]);
+  const importantDone = importantDoneCount(tasks, data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : [], today);
+  const freeSlots = Math.max(0, MAX_IMPORTANT - activeFocusTasks.length - importantDone);
   const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
   const selectedTask = useMemo(() => tasks.find((t) => t.id === selectedTaskId) || null, [tasks, selectedTaskId]);
   const selectedProject = useMemo(
@@ -324,28 +326,27 @@ function AppShell() {
   const handlePark = (task) => handleMove(task, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“');
 
   const setFocus = (task) =>
-    store.updateTask(task.id, {
-      isFocus: true,
-      focusDate: today,
-      status: task.status === 'inbox' ? 'next' : task.status
-    });
+    store.updateTask(task.id, planPatch(task, today, today));
 
-  const handleToggleFocus = (task) => {
-    if (isActiveFocusToday(task, today)) {
-      store.updateTask(task.id, { isFocus: false });
-      return;
-    }
+  const handleMakeImportant = (task) => {
+    if (isActiveFocusToday(task, today)) return;
     if (activeFocusTasks.length >= MAX_IMPORTANT) {
       setFocusNudgeTask(task);
       return;
     }
     const res = setFocus(task);
-    if (res && task.status === 'inbox') showToast('Heute wichtig', { undoAction: () => store.restoreTask(res.previous) });
+    if (res) showToast('Steht bei „Heute wichtig“', { undoAction: () => store.restoreTask(res.previous) });
+  };
+
+  // „Geplant für“ in der Aufgabe: heute geht über die Obergrenze von drei
+  const handlePlan = (task, date) => {
+    if (date === today) handleMakeImportant(task);
+    else store.updateTask(task.id, planPatch(task, date, today));
   };
 
   const handleApplyFocus = (ids) => {
     setFocusPickerOpen(false);
-    for (const id of ids) store.updateTask(id, { isFocus: true, focusDate: today });
+    for (const t of data.tasks) if (ids.includes(t.id)) setFocus(t);
   };
 
   // Tagesabschluss: Ausgesuchtes gilt morgen als wichtig, der Rest von heute geht zurück in „Zu tun“
@@ -358,13 +359,7 @@ function AppShell() {
       const wasPicked = t.isFocus && (t.focusDate || today) <= tomorrow;
       let res = null;
       if (picked.has(t.id)) {
-        // Startdatum nach morgen würde die Aufgabe morgen noch verstecken
-        res = store.updateTask(t.id, {
-          isFocus: true,
-          focusDate: tomorrow,
-          status: t.status === 'inbox' ? 'next' : t.status,
-          ...(t.startDate > tomorrow ? { startDate: '' } : {})
-        });
+        res = store.updateTask(t.id, planPatch(t, tomorrow, today, true));
       } else if (wasPicked) {
         res = store.updateTask(t.id, { isFocus: false, focusDate: '' });
       }
@@ -432,11 +427,9 @@ function AppShell() {
     for (const { id, date, whenWhere = '', planB = '' } of plans) {
       const task = data.tasks.find((t) => t.id === id);
       patch(id, {
-        isFocus: true,
-        focusDate: date,
+        ...planPatch(task || {}, date, today, true),
         whenWhere: whenWhere.trim(),
-        planB: planB.trim(),
-        ...(task?.startDate > date ? { startDate: '' } : {})
+        planB: planB.trim()
       });
     }
     store.updateSettings({ lastReviewAt: today });
@@ -494,9 +487,9 @@ function AppShell() {
     const created = store.addTask(partial);
     let where = 'In der Inbox';
     if (created.status === 'projects') where = 'Projekt angelegt';
-    else if (created.isFocus) where = 'Heute wichtig';
+    else if (created.isFocus) where = 'Steht bei „Heute wichtig“';
     else if (created.status === 'next' && created.startDate > today)
-      where = `Kommt ${formatDate(created.startDate, { relative: true, weekday: true }).replace('Morgen', 'morgen')}`;
+      where = `Geplant für ${formatDate(created.startDate, { relative: true, weekday: true }).replace('Morgen', 'morgen')}`;
     else if (created.status === 'next') where = 'In „Zu tun“';
     else if (created.status === 'waiting') where = 'In „Warten“';
     else if (created.status === 'someday') where = 'In „Später“';
@@ -615,7 +608,8 @@ function AppShell() {
               tasks={tasks}
               events={events}
               nextcloud={data.settings.nextcloud}
-              focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
+              importantDone={importantDone}
+              freeSlots={freeSlots}
               onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={setUpcomingDay}
@@ -624,7 +618,6 @@ function AppShell() {
               onSnoozeWeekPlan={() => store.updateSettings({ reviewSnoozedAt: today })}
               onSelectEvent={selectEvent}
               onToggleDone={handleToggleDone}
-              onToggleFocus={handleToggleFocus}
               onConfirmStaleFocus={handleConfirmStaleFocus}
               onReleaseStaleFocus={handleReleaseStaleFocus}
               onReleaseAllStaleFocus={handleReleaseAllStaleFocus}
@@ -649,7 +642,7 @@ function AppShell() {
               inputRef={inboxInputRef}
               onAddTask={store.addTask}
               onMove={handleMove}
-              onMakeImportant={handleToggleFocus}
+              onMakeImportant={handleMakeImportant}
               onToggleDone={handleToggleDone}
               onSelectTask={selectItem}
               onDeleteTask={handleDeleteTask}
@@ -662,7 +655,8 @@ function AppShell() {
               tab={listsTab}
               onTabChange={setListsTab}
               onToggleDone={handleToggleDone}
-              onToggleFocus={handleToggleFocus}
+              freeSlots={dayClosed ? 0 : freeSlots}
+              onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
               onOpenReview={() => setTidyOpen(true)}
@@ -817,7 +811,7 @@ function AppShell() {
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
         onMove={handleMove}
-        onMakeImportant={handleToggleFocus}
+        onMakeImportant={handleMakeImportant}
         onToggleDone={handleToggleDone}
         onDeleteTask={handleDeleteTask}
         onSelectTask={selectItem}
@@ -832,7 +826,6 @@ function AppShell() {
           onUpdate={store.updateTask}
           onAddTask={store.addTask}
           onToggleDone={handleToggleDone}
-          onToggleFocus={handleToggleFocus}
           onSelectTask={selectItem}
           onDeleteProject={handleDeleteProject}
           onCompleteProject={handleCompleteProject}
@@ -851,7 +844,7 @@ function AppShell() {
             setSelectedTaskId(null);
             handleToggleDone(t);
           }}
-          onToggleFocus={handleToggleFocus}
+          onPlan={handlePlan}
         />
       )}
 

@@ -38,7 +38,8 @@ export default function ListsView({
   tab,
   onTabChange,
   onToggleDone,
-  onToggleFocus,
+  freeSlots = 0,
+  onOpenFocusPicker,
   onSelectTask,
   onSpawnNextAction,
   onOpenReview,
@@ -172,7 +173,6 @@ export default function ListsView({
             key={task.id}
             {...rowProps(task)}
             variant={tab === 'next' ? 'task' : tab}
-            onToggleFocus={tab === 'next' ? onToggleFocus : undefined}
           />
         ))}
       </div>
@@ -180,14 +180,16 @@ export default function ListsView({
 
     // „Zu tun“ in Gruppen, immer mit Überschrift
     if (tab === 'next') {
+      const canPick = freeSlots > 0 && !contextFilter;
       const groups = [
-        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today))],
+        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today)), canPick],
         ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
         ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
-      ].filter(([, list]) => list.length > 0);
-      return groups.map(([title, list]) => (
-        <Section key={title} title={title}>
-          {rows(list)}
+      ].filter(([, list, pick]) => list.length > 0 || pick);
+      return groups.map(([title, list, pick]) => (
+        // „Aussuchen“ wie auf „Heute“: dieselbe Überschrift, dieselbe Aktion
+        <Section key={title} title={title} action={pick && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
+          {list.length > 0 ? rows(list) : <p className="row-text">Noch nichts ausgesucht, höchstens drei.</p>}
         </Section>
       ));
     }
@@ -225,12 +227,12 @@ export default function ListsView({
 
       {renderContent()}
 
-      {/* Schon für einen Tag entschieden: gehört nicht mehr zur Auswahl. Ohne Stern, der Tag steht in der Zeile. */}
+      {/* Schon für einen Tag entschieden: gehört nicht mehr zur Auswahl. Der Tag steht in der Zeile. */}
       {planned.length > 0 && !contextFilter && (
         <Section title="Geplant">
           <div className="rack">
             {shownPlanned.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} />
+              <TaskRow key={task.id} {...rowProps(task)} plannedGroup />
             ))}
           </div>
           {shownPlanned.length < planned.length && (

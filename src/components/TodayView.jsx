@@ -20,7 +20,8 @@ import {
   minutesNow,
   openOnToday,
   tasksOnDay,
-  pickPrompt
+  pickPrompt,
+  byDeadline
 } from '../utils/dates';
 
 export const MAX_IMPORTANT = 3;
@@ -52,7 +53,8 @@ export default function TodayView({
   tasks,
   events,
   nextcloud,
-  focusDoneTodayIds = [],
+  importantDone = 0,
+  freeSlots = 0,
   onOpenSyncSettings,
   onOpenFocusPicker,
   onOpenUpcoming,
@@ -62,7 +64,6 @@ export default function TodayView({
   onSnoozeBackup,
   onSelectEvent,
   onToggleDone,
-  onToggleFocus,
   onConfirmStaleFocus,
   onReleaseStaleFocus,
   onReleaseAllStaleFocus,
@@ -98,16 +99,10 @@ export default function TodayView({
   );
 
   const important = useMemo(
-    () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))),
+    () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))).sort(byDeadline),
     [tasks, dayClosed, day, today]
   );
   const stale = useMemo(() => tasks.filter((t) => isStaleFocus(t, today)), [tasks, today]);
-
-  const importantDone = useMemo(() => {
-    const ids = new Set(focusDoneTodayIds);
-    for (const t of tasks) if (t.status === 'done' && t.completedAt === today && t.focusDate === today) ids.add(t.id);
-    return ids.size;
-  }, [tasks, today, focusDoneTodayIds]);
 
   // Steht auch an: Fälliges und auf heute Gelegtes, Ältestes zuerst
   const open = useMemo(() => openOnToday(tasks, today), [tasks, today]);
@@ -137,7 +132,6 @@ export default function TodayView({
     task,
     projectName: task.projectId ? projectMap[task.projectId] : '',
     onToggleDone,
-    onToggleFocus,
     onSelect: onSelectTask,
     onDeferTask,
     onPark,
@@ -185,7 +179,7 @@ export default function TodayView({
           ) : (
             <div className="rack">
               {important.map((task) => (
-                <TaskRow key={task.id} {...rowProps(task)} forDay={day} onToggleFocus={undefined} />
+                <TaskRow key={task.id} {...rowProps(task)} forDay={day} />
               ))}
             </div>
           )}
@@ -194,7 +188,7 @@ export default function TodayView({
           <Section title="Steht auch an">
             <div className="rack">
               {alsoTomorrow.map(({ task }) => (
-                <TaskRow key={task.id} {...rowProps(task)} forDay={day} onToggleFocus={undefined} />
+                <TaskRow key={task.id} {...rowProps(task)} forDay={day} />
               ))}
             </div>
           </Section>
@@ -204,7 +198,6 @@ export default function TodayView({
     );
   }
 
-  const freeSlots = Math.max(0, MAX_IMPORTANT - important.length - importantDone);
   const canBulk = late.length >= 2 && prompt !== 'welcome';
   // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
   const shownOpen = showAllOpen || open.length <= SHOWN_OPEN + 1 ? open : open.slice(0, SHOWN_OPEN);
@@ -257,23 +250,25 @@ export default function TodayView({
                     {t.planB && <span className="block text-sm text-secondary">Falls etwas dazwischenkommt: {t.planB}</span>}
                   </span>
                 </span>
-                <button type="button" onClick={() => onConfirmStaleFocus(t)} className="ml-auto min-h-[48px] px-3 text-sm font-semibold text-accent hover:bg-elevated">
-                  Heute
-                </button>
-                <button type="button" onClick={() => onReleaseStaleFocus(t)} aria-label={`„${t.title}“ zurück zu „Zu tun“`} className="edge-btn !ml-0">
-                  <X className="h-[18px] w-[18px]" strokeWidth={2} />
-                </button>
+                <span className="-mr-3 ml-auto flex max-w-full flex-wrap justify-end">
+                  <button type="button" onClick={() => onConfirmStaleFocus(t)} className="text-btn !m-0">
+                    Heute
+                  </button>
+                  <button type="button" onClick={() => onReleaseStaleFocus(t)} aria-label={`„${t.title}“ weglegen, zurück zu „Zu tun“`} className="text-btn !m-0">
+                    Weglegen
+                  </button>
+                </span>
               </div>
             ))}
           </div>
         </Section>
       )}
 
-      <Section title="Heute wichtig" action={freeSlots > 0 && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe aussuchen' }}>
+      <Section title="Heute wichtig" action={freeSlots > 0 && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
         {important.length > 0 && (
           <div className="rack">
             {important.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} onToggleFocus={undefined} />
+              <TaskRow key={task.id} {...rowProps(task)} />
             ))}
           </div>
         )}
@@ -308,7 +303,7 @@ export default function TodayView({
                   <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
                 </button>
               ) : (
-                <TaskRow key={task.id} {...rowProps(task)} onToggleFocus={undefined} reschedule />
+                <TaskRow key={task.id} {...rowProps(task)} reschedule />
               )
             )}
           </div>

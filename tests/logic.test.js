@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { openOnToday, movePatch, withGoalDates, plannedDay, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { openOnToday, movePatch, withGoalDates, plannedDay, planValue, planPatch, isActiveFocusToday, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 
@@ -61,6 +61,41 @@ test('Geplant ist, was für einen kommenden Tag ausgesucht oder darauf gelegt is
   assert.equal(plannedDay(task({ startDate: later }), today), later);
   assert.equal(plannedDay(task({ isFocus: true, focusDate: today }), today), '');
   assert.equal(plannedDay(task({ startDate: today, dueDate: later }), today), '');
+});
+
+test('„Geplant für“: setzen, verlegen und leeren stimmt immer mit der Anzeige überein', () => {
+  const later = '2099-01-05';
+  const later2 = '2099-02-05';
+  const starts = {
+    neu: {},
+    inbox: { status: 'inbox' },
+    später: { status: 'someday' },
+    wartet: { status: 'waiting' },
+    heute: { isFocus: true, focusDate: today },
+    wochenplan: { isFocus: true, focusDate: later },
+    gelegt: { startDate: later },
+    liegengeblieben: { startDate: '2020-01-01' },
+    mitFrist: { dueDate: later2, startDate: later },
+    serie: { startDate: '2026-01-31', hasRecurrence: true, rrule: 'FREQ=MONTHLY' },
+    serieMitFrist: { dueDate: later, hasRecurrence: true, rrule: 'FREQ=WEEKLY' }
+  };
+  for (const [name, start] of Object.entries(starts)) {
+    let t = task(start);
+    for (const date of [later, today, later2, later]) {
+      t = { ...t, ...planPatch(t, date, today) };
+      assert.equal(planValue(t, today), date, `${name} auf ${date}`);
+      assert.equal(isActiveFocusToday(t, today), date === today, `${name}: heute heißt „Heute wichtig“`);
+      assert.equal(t.dueDate, start.dueDate || '', `${name}: die Frist bleibt`);
+      assert.ok(['next', 'waiting'].includes(t.status), `${name} steht in einer Liste, in der man es findet`);
+    }
+    t = { ...t, ...planPatch(t, '', today) };
+    // Eine Serie ohne Frist braucht ihren Tag, sonst liefe sie nicht weiter
+    assert.equal(planValue(t, today), name === 'serie' ? later : '', `${name} geleert`);
+  }
+  const serie = task(starts.serie);
+  assert.equal(planPatch(serie, later, today).series, `2026-01-31/${later}`, 'einmal verlegt, die Serie bleibt am alten Tag');
+  assert.equal(planPatch(task(starts.wochenplan), later2, today).isFocus, true, 'Ausgesuchtes bleibt beim Verlegen ausgesucht');
+  assert.equal(planPatch(task({}), later, today).isFocus, false);
 });
 
 // --- Serien ---

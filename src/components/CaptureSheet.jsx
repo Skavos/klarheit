@@ -55,7 +55,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
   }, [open, preset]);
 
   const today = toISODate();
-  const isFutureStart = Boolean(startDate && startDate > today);
+  const canPlan = ['inbox', 'next'].includes(status);
+  const isFutureStart = Boolean(canPlan && startDate && startDate > today);
   const effectiveStatus = (isFutureStart || forToday) && status === 'inbox' ? 'next' : status;
   const tomorrow = addDays(today, 1);
   const destKey = effectiveStatus === 'next' && isFutureStart ? 'planned' : effectiveStatus;
@@ -65,10 +66,10 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
   const taskCta = isProject
     ? 'Projekt anlegen'
-    : forToday && ['inbox', 'next'].includes(status)
+    : forToday && canPlan
       ? 'Für heute speichern'
-      : startDate === tomorrow
-        ? 'Für morgen speichern'
+      : isFutureStart
+        ? `Für ${startDate === tomorrow ? 'morgen' : formatDate(startDate, { weekday: true })} speichern`
         : `In ${destKey === 'inbox' ? 'die ' : ''}${LIST_NAME[destKey] || 'Inbox'}`;
   const heading =
     preset?.heading || (mode === 'event' ? 'Neuer Termin' : isProject ? 'Neues Projekt' : 'Neue Aufgabe');
@@ -79,9 +80,10 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     else setTitle(eventDraft.draft.title || '');
     setMode(next);
   };
-  const pickStart = (date) => {
-    setStartDate(date);
-    if (date > today) setForToday(false);
+  // „Geplant für“ wie in der Aufgabe: heute heißt ausgesucht, ein späterer Tag legt sie dorthin
+  const pickDay = (date) => {
+    setForToday(date === today);
+    setStartDate(date === today ? '' : date);
   };
 
   const toggleCtx = (id) => setContexts((prev) => (prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]));
@@ -99,9 +101,9 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       title,
       status: effectiveStatus,
       projectId: isProject ? '' : projectId,
-      isFocus: forToday && ['inbox', 'next'].includes(status),
+      isFocus: forToday && canPlan,
       contexts: isProject ? [] : contexts,
-      startDate,
+      startDate: canPlan ? startDate : '',
       dueDate,
       waitingFor: effectiveStatus === 'waiting' ? waitingFor.trim() : ''
     });
@@ -166,36 +168,22 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
             )}
           </Field>
 
-          {/* Häufigster Zusatz mit einem Tipp; ohne Auswahl landet alles in der Inbox */}
-          {!isProject && ['inbox', 'next'].includes(status) && (
+          {/* Häufigster Zusatz mit einem Tipp; aufgeklappt dasselbe als Feld mit jedem Datum */}
+          {canPlan && showMore && <DateField label="Geplant für" value={forToday ? today : startDate} min={today} onChange={pickDay} />}
+          {canPlan && !showMore && (
             <ChipRow>
-              <Chip
-                active={forToday}
-                onClick={() => {
-                  setForToday((v) => !v);
-                  setStartDate('');
-                }}
-              >
-                {showMore ? 'Heute wichtig' : 'Heute'}
+              <Chip active={forToday} onClick={() => pickDay(forToday ? '' : today)}>
+                Heute
               </Chip>
-              {/* Aufgeklappt steht „Morgen“ schon bei „Erst zeigen ab“ */}
-              {!showMore && (
-                <Chip
-                  active={startDate === tomorrow}
-                  onClick={() => {
-                    setForToday(false);
-                    setStartDate(startDate === tomorrow ? '' : tomorrow);
-                  }}
-                >
-                  Morgen
-                </Chip>
-              )}
+              <Chip active={startDate === tomorrow} onClick={() => pickDay(startDate === tomorrow ? '' : tomorrow)}>
+                Morgen
+              </Chip>
             </ChipRow>
           )}
 
           {showMore && (
             <>
-              <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} placeholder={goalDate ? `${formatDate(goalDate)} (Projektziel)` : undefined} />
+              <DateField label={isProject ? 'Zieldatum' : 'Fällig am'} value={dueDate} onChange={setDueDate} placeholder={goalDate ? `${formatDate(goalDate)} (Projektziel)` : undefined} />
 
               <div>
                 <span className="field-label">Liste</span>
@@ -252,7 +240,6 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 </Field>
               )}
 
-              {!isProject && <DateField label="Erst zeigen ab" value={startDate} onChange={pickStart} />}
             </>
           )}
         </>

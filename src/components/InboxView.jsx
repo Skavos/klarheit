@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowUp, MoreHorizontal } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
@@ -73,18 +73,16 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                   </button>
                   <button
                     type="button"
-                    aria-label="Mehr"
                     aria-expanded={panel === 'more'}
                     onClick={() => setPanel(panel === 'more' ? '' : 'more')}
-                    className="flex min-w-[48px] items-center justify-center text-secondary"
                   >
-                    <MoreHorizontal className="h-5 w-5" strokeWidth={2} />
+                    Mehr
                   </button>
                 </div>
 
                 {panel === 'date' && (
                   <div className="space-y-2 border-t border-subtle py-3.5">
-                    <p className="text-sm text-secondary">Taucht erst an diesem Tag auf:</p>
+                    <p className="text-sm text-secondary">Geplant für</p>
                     <DateField
                       mode="pick"
                       skipToday
@@ -93,7 +91,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                           decide(
                             task,
                             { status: 'next', startDate: d > today ? d : '' },
-                            d > today ? `Kommt ${formatDate(d, { relative: true, weekday: true }).replace('Morgen', 'morgen')}` : 'In „Zu tun“'
+                            d > today ? `Geplant für ${formatDate(d, { relative: true, weekday: true }).replace('Morgen', 'morgen')}` : 'In „Zu tun“'
                           );
                       }}
                     />

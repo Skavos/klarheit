@@ -251,6 +251,40 @@ export function movePatch(task, date, today = toISODate()) {
   };
 }
 
+/** „Geplant für“: der eine Tag, der in der Aufgabe steht. Heute ausgesucht, für später eingeplant oder darauf gelegt. */
+export function planValue(task, today = toISODate()) {
+  return isActiveFocusToday(task, today) ? today : plannedDay(task, today) || task.startDate || '';
+}
+
+/**
+ * „Geplant für“ setzen oder leeren. `important` = steht an dem Tag unter „Heute wichtig“ (sonst „Steht auch an“):
+ * immer bei heute, und wenn die Aufgabe schon ausgesucht war. Wartendes taucht nur so an seinem Tag auf,
+ * und eine Serie mit Frist behält so ihre Daten.
+ */
+export function planPatch(task, date, today = toISODate(), important) {
+  const datesSeries = Boolean(task.hasRecurrence && !task.dueDate); // das Startdatum IST der Serientag
+  if (!date) return { isFocus: false, focusDate: '', ...(datesSeries ? {} : { startDate: '' }) };
+  const movedSeries = { startDate: date, series: seriesAfterMove(task, date) };
+
+  const status = ['inbox', 'someday'].includes(task.status) ? { status: 'next' } : {};
+  const chosen = isActiveFocusToday(task, today) || isUpcomingFocus(task, today);
+  const asImportant =
+    important ?? (date === today || task.status === 'waiting' || (!datesSeries && (chosen || Boolean(task.hasRecurrence))));
+  if (asImportant) {
+    // Es gilt immer nur ein Tag. Der einer Serie bleibt, außer er läge später und würde die Aufgabe verstecken
+    const start = !datesSeries ? { startDate: '' } : task.startDate > date ? movedSeries : {};
+    return { ...status, isFocus: true, focusDate: date, ...start };
+  }
+  return { ...status, isFocus: false, focusDate: '', ...(datesSeries ? movedSeries : { startDate: date }) };
+}
+
+/** Wie viel Wichtiges heute schon erledigt ist */
+export function importantDoneCount(tasks, doneIds = [], today = toISODate()) {
+  const ids = new Set(doneIds);
+  for (const t of tasks) if (t.status === 'done' && t.completedAt === today && t.focusDate === today) ids.add(t.id);
+  return ids.size;
+}
+
 /** Tage, für die geplant wird: am Wochenende die kommende Woche, sonst der Rest der laufenden */
 export function planWeekDays(today = toISODate()) {
   const dow = parseISO(today).getDay();

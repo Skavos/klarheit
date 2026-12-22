@@ -9,7 +9,7 @@ const CONTEXT_LABEL = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]
  * Zusatz unter dem Titel, überall gleich: EINE Zeile, erst das Wann (dunkel), dann ein Stichwort dazu (grau).
  * Gezeigt wird nur, was hier beim Entscheiden hilft; alles Übrige steht einen Tipp weiter in der Aufgabe.
  */
-export default function TaskMeta({ task, variant = 'task', projectName = '', showContexts = false, showPlanned = false, forDay = '', className = '' }) {
+export default function TaskMeta({ task, variant = 'task', projectName = '', showContexts = false, showPlanned = false, plannedGroup = false, forDay = '', className = '' }) {
   const today = toISODate();
   const isDone = task.status === 'done';
   const waiting = variant === 'waiting';
@@ -26,13 +26,13 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
     const decided = isActiveFocusToday(task, today) || Boolean(forDay && task.isFocus && task.focusDate === forDay);
     const matters = (date) => date && date !== forDay && (!decided || date <= soon);
 
-    if (planned && planned !== forDay) when.push(inWords(planned).replace(/^morgen$/, 'Morgen'));
+    if (planned && planned !== forDay) when.push(plannedGroup ? inWords(planned).replace(/^morgen$/, 'Morgen') : `geplant für ${inWords(planned)}`);
     if (matters(task.dueDate)) {
       // Neben einem geplanten Tag zählt die Frist nur, wenn sie vorher abläuft
       if (!planned || task.dueDate < planned) when.push(`fällig ${task.dueDate < today ? 'seit ' : ''}${inWords(task.dueDate)}`);
     } else if (!planned && matters(task.goalDate)) when.push(`Ziel ${inWords(task.goalDate)}`);
-    // Auf einen Tag gelegt und liegen geblieben: sagen, warum es noch dasteht
-    if (showPlanned && !task.dueDate && task.startDate && task.startDate < today && !task.hasRecurrence)
+    // Auf heute oder früher gelegt: sagen, warum es dasteht
+    if (showPlanned && !task.dueDate && task.startDate && (task.startDate === today || (task.startDate < today && !task.hasRecurrence)))
       when.push(`geplant für ${inWords(task.startDate)}`);
   }
 

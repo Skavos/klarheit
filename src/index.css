@@ -252,6 +252,10 @@
   }
 
   /* Symbol am rechten Rand einer Zeile: Trefferfläche 48 px, das Symbol selbst steht bündig */
+  /* Aktion in Worten am Ende einer Zeile */
+  .text-btn {
+    @apply relative z-10 -mr-3 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated;
+  }
   .edge-btn {
     @apply relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-end text-muted hover:bg-elevated;
   }

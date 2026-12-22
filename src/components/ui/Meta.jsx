@@ -4,7 +4,7 @@ import React from 'react';
 export function MetaRow({ children, className = '' }) {
   const items = React.Children.toArray(children).filter(Boolean);
   if (items.length === 0) return null;
-  return <span className={`mt-0.5 block truncate text-sm leading-snug tabular-nums text-secondary ${className}`}>{items}</span>;
+  return <span className={`mt-0.5 block truncate text-sm font-normal leading-snug tabular-nums text-secondary ${className}`}>{items}</span>;
 }
 
 export function MetaItem({ strong = false, children, className = '' }) {

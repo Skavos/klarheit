@@ -8,7 +8,8 @@
  * - Speichert und loggt keinerlei Zugangsdaten.
  */
 
-const DEFAULT_NEXTCLOUD_ORIGIN = 'https://fie.nl.tabdigital.cloud';
+// Hier die Adresse deiner Nextcloud eintragen oder im Worker als Variable NEXTCLOUD_ORIGIN setzen.
+const DEFAULT_NEXTCLOUD_ORIGIN = 'https://deine-nextcloud.example';
 
 const ALLOWED_ORIGINS = new Set([
   'https://skavos.github.io',

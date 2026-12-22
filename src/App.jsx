@@ -574,8 +574,8 @@ function AppShell() {
           {!syncStatus.offline && syncStatus.error && (
             <div className="strip mb-5 flex items-stretch text-sm">
               <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
-              <button type="button" onClick={() => store.syncNow()} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
-                Noch einmal
+              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen(true) : store.syncNow())} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
+                {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
               </button>
             </div>
           )}

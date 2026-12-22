@@ -12,7 +12,8 @@ import {
   deleteTaskFromNextcloud,
   putEventToNextcloud,
   deleteEventFromNextcloud,
-  getDefaultWritableCalendar
+  getDefaultWritableCalendar,
+  describeSyncError
 } from '../utils/caldav';
 import { keepLocalEdits } from '../utils/merge';
 
@@ -365,7 +366,7 @@ export function useLocalStore() {
           if (typeof navigator === 'undefined' || navigator.onLine) {
             setSyncStatus((s) => ({
               ...s,
-              error: err?.message || 'Synchronisation fehlgeschlagen.'
+              ...describeSyncError(err)
             }));
           }
         }
@@ -472,7 +473,7 @@ export function useLocalStore() {
         } else {
           setSyncStatus({
             syncing: false,
-            error: err?.message || 'Synchronisation fehlgeschlagen.'
+            ...describeSyncError(err)
           });
         }
         return false;
@@ -971,7 +972,7 @@ export function useLocalStore() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `klarheit-backup-${today}.json`;
+    a.download = `klarheit-sicherung-${today}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -981,7 +982,7 @@ export function useLocalStore() {
   const importBackup = useCallback((jsonString) => {
     const parsed = JSON.parse(jsonString);
     if (!parsed || !Array.isArray(parsed.tasks)) {
-      throw new Error('Ungültige Backup-Datei');
+      throw new Error('Das ist keine Sicherung aus Klarheit.');
     }
     const existingNc = dataRef.current.settings.nextcloud;
     setData({

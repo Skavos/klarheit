@@ -3,7 +3,7 @@ import { toISODate, addDays } from '../utils/dates';
 export const DEFAULT_NEXTCLOUD_SETTINGS = {
   enabled: false,
   proxyUrl: '',
-  calendarHomeUrl: 'https://fie.nl.tabdigital.cloud/remote.php/dav/calendars/',
+  calendarHomeUrl: '',
   username: '',
   password: '',
   calendars: [],
@@ -237,7 +237,7 @@ export function createInitialData() {
       },
       {
         id: 'demo-e2',
-        title: 'No-Gi & Gi Training',
+        title: 'Training (Beispiel)',
         date: today,
         startTime: '17:00',
         endTime: '18:30',
@@ -249,7 +249,7 @@ export function createInitialData() {
       },
       {
         id: 'demo-e3',
-        title: 'Weekly Review',
+        title: 'Woche planen (Beispiel)',
         date: tomorrow,
         startTime: '16:00',
         endTime: '16:30',

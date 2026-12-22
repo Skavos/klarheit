@@ -5,7 +5,7 @@ import Field from './ui/Field';
 import Segmented from './ui/Segmented';
 import Chip, { ChipRow } from './ui/Chip';
 import { useConfirm } from './ui/ConfirmDialog';
-import { discoverCollections, autoMapTaskLists } from '../utils/caldav';
+import { discoverCollections, autoMapTaskLists, describeSyncError } from '../utils/caldav';
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
 const GTD_LIST_SLOTS = [
@@ -67,7 +67,7 @@ export default function SettingsSheet({
   useEffect(() => {
     if (!open) return;
     setProxyUrl(nextcloud?.proxyUrl || '');
-    setCalendarHomeUrl(nextcloud?.calendarHomeUrl || 'https://fie.nl.tabdigital.cloud/remote.php/dav/calendars/');
+    setCalendarHomeUrl(nextcloud?.calendarHomeUrl || '');
     setUsername(nextcloud?.username || '');
     setPassword(nextcloud?.password || '');
     setCalendars(nextcloud?.calendars || []);
@@ -124,7 +124,8 @@ export default function SettingsSheet({
         });
       }
     } catch (err) {
-      setFeedback({ type: 'error', text: err?.message || 'Verbindung fehlgeschlagen.' });
+      const { error, errorDetail } = describeSyncError(err);
+      setFeedback({ type: 'error', text: error, detail: errorDetail });
     } finally {
       setTesting(false);
     }
@@ -223,17 +224,18 @@ export default function SettingsSheet({
         : 'Verbunden';
 
   const errorText = feedback.type === 'error' ? feedback.text : syncStatus.error;
+  const errorDetail = feedback.type === 'error' ? feedback.detail : syncStatus.errorDetail;
 
   return (
     <Sheet open={open} onClose={onClose} title="Einstellungen" size="lg">
       <div>
-        <span className="field-label">Aussehen</span>
+        <span className="field-label">Darstellung</span>
         <Segmented
-          label="Aussehen"
+          label="Darstellung"
           value={theme}
           onChange={onChangeTheme}
           options={[
-            { value: 'auto', label: 'Wie Handy' },
+            { value: 'auto', label: 'Automatisch' },
             { value: 'light', label: 'Hell' },
             { value: 'dark', label: 'Dunkel' }
           ]}
@@ -352,6 +354,7 @@ export default function SettingsSheet({
       {(feedback.text || syncStatus.error) && (
         <p role="status" className={`text-sm leading-relaxed ${errorText ? 'text-danger' : 'text-primary'}`}>
           {errorText || feedback.text}
+          {errorText && errorDetail && <span className="mt-1 block break-words text-secondary">{errorDetail}</span>}
         </p>
       )}
 
@@ -369,7 +372,7 @@ export default function SettingsSheet({
             className="btn btn-secondary"
           >
             <Download className="h-4 w-4" strokeWidth={1.7} />
-            Sichern
+            Speichern
           </button>
           <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-secondary">
             <Upload className="h-4 w-4" strokeWidth={1.7} />

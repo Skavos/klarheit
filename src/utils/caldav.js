@@ -55,13 +55,65 @@ export function extractDavPath(fullOrPath) {
 }
 
 /**
+ * Fehler beim Abgleich: `message` steht auf der Seite, `detail` nur in den Einstellungen.
+ * `setup`: Noch einmal versuchen hilft nicht, die Zugangsdaten müssen geändert werden.
+ */
+export class SyncError extends Error {
+  constructor(message, { detail = '', status = 0, setup = false } = {}) {
+    super(message);
+    this.name = 'SyncError';
+    this.detail = detail;
+    this.status = status;
+    this.setup = setup;
+  }
+}
+
+const UNREACHABLE = 'Nextcloud ist gerade nicht erreichbar. Deine Änderungen sind gespeichert.';
+const UNEXPECTED = 'Der Abgleich hat nicht geklappt. Deine Änderungen sind gespeichert.';
+
+/** Was die Oberfläche zeigt. Unerwartete Fehler (z. B. aus dem Browser) behalten ihren Text nur als Detail. */
+export function describeSyncError(err) {
+  if (err instanceof SyncError) return { error: err.message, errorDetail: err.detail, errorSetup: err.setup };
+  return { error: UNEXPECTED, errorDetail: err?.message || '', errorSetup: false };
+}
+
+/** Antwort ohne Erfolg → verständlicher Fehler. Der Text des Servers kommt nie auf die Seite. */
+export function httpSyncError(status, path = '') {
+  if (status === 401) {
+    return new SyncError('Nextcloud nimmt die Anmeldung nicht an.', {
+      detail: 'Prüfe Benutzername und App-Passwort (Fehler 401).',
+      status,
+      setup: true
+    });
+  }
+  if (status === 403) {
+    return new SyncError('Der Zugriff auf Nextcloud ist gesperrt.', {
+      detail: 'Prüfe im Cloudflare Worker die Adresse der App und deiner Nextcloud (Fehler 403).',
+      status,
+      setup: true
+    });
+  }
+  if (status === 404) {
+    return new SyncError('Nextcloud findet einen Kalender oder eine Liste nicht mehr.', {
+      detail: `Verbinde neu, dann werden Kalender und Listen neu gelesen (Fehler 404: ${path}).`,
+      status,
+      setup: true
+    });
+  }
+  return new SyncError(status >= 500 ? UNREACHABLE : UNEXPECTED, { detail: `Nextcloud meldet Fehler ${status}.`, status });
+}
+
+/**
  * Sends a WebDAV/CalDAV request through the Cloudflare Worker proxy.
  * Uses POST + X-HTTP-Method-Override so Cloudflare Free Tier never drops PROPFIND/REPORT.
  */
 export async function davRequest(config, path, { method = 'GET', depth, contentType, body } = {}) {
   const proxyBase = normalizeBaseUrl(config.proxyUrl);
   if (!proxyBase) {
-    throw new Error('Proxy-URL fehlt. Bitte zuerst den Cloudflare Worker hinterlegen.');
+    throw new SyncError('Die Verbindung zu Nextcloud ist nicht fertig eingerichtet.', {
+      detail: 'Die Adresse des Cloudflare Workers fehlt.',
+      setup: true
+    });
   }
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
   const url = `${proxyBase}${cleanPath}`;
@@ -86,28 +138,16 @@ export async function davRequest(config, path, { method = 'GET', depth, contentT
     });
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new Error('Zeitüberschreitung beim Sync (15 s). Verbindung wird beim nächsten Mal erneut versucht.');
+      throw new SyncError(UNREACHABLE, { detail: 'Keine Antwort nach 15 Sekunden.' });
     }
-    throw new Error(
-      'Proxy nicht erreichbar (Offline, falsche Worker-URL oder CORS-Origin im Worker prüfen).'
-    );
+    throw new SyncError(UNREACHABLE, {
+      detail: 'Der Cloudflare Worker antwortet nicht. Bleibt das so, prüfe seine Adresse und ob er diese App zulässt.'
+    });
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
   }
 
-  if (res.status === 401) {
-    throw new Error('Anmeldung fehlgeschlagen (401). Bitte Benutzername und Nextcloud-App-Passwort prüfen.');
-  }
-  if (res.status === 403) {
-    throw new Error('Zugriff blockiert (403). Prüfe erlaubte Origin & CalDAV-Pfad im Cloudflare Worker.');
-  }
-  if (res.status === 404) {
-    throw new Error(`Pfad auf Nextcloud nicht gefunden (404): ${cleanPath}`);
-  }
-  if (!res.ok && res.status !== 207) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Nextcloud-Fehler (${res.status}): ${text.slice(0, 140) || res.statusText}`);
-  }
+  if (!res.ok && res.status !== 207) throw httpSyncError(res.status, cleanPath);
 
   return res;
 }
@@ -132,7 +172,7 @@ function parseXml(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   const err = doc.getElementsByTagName('parsererror');
   if (err.length > 0) {
-    throw new Error('Antwort von Nextcloud konnte nicht als XML gelesen werden.');
+    throw new SyncError(UNEXPECTED, { detail: 'Die Antwort von Nextcloud ist unlesbar.' });
   }
   return doc;
 }
@@ -142,7 +182,7 @@ function parseXml(text) {
 export async function discoverCollections(config) {
   const homePath = extractDavPath(config.calendarHomeUrl);
   if (!homePath) {
-    throw new Error('CalDAV-Home-URL fehlt (z. B. https://.../remote.php/dav/calendars/dein-user/).');
+    throw new SyncError('Die Verbindung zu Nextcloud ist nicht fertig eingerichtet.', { detail: 'Die CalDAV-Adresse fehlt.', setup: true });
   }
 
   const xmlBody = `<?xml version="1.0" encoding="utf-8" ?>
@@ -915,7 +955,7 @@ export async function deleteTaskFromNextcloud(config, href) {
     await davRequest(config, href, { method: 'DELETE' });
   } catch (err) {
     // Already deleted on another device -> ignore 404
-    if (String(err.message).includes('(404)')) return;
+    if (err.status === 404) return;
     throw err;
   }
 }
@@ -1085,7 +1125,7 @@ export async function deleteEventFromNextcloud(config, href) {
   try {
     await davRequest(config, href, { method: 'DELETE' });
   } catch (err) {
-    if (String(err.message).includes('(404)')) return;
+    if (err.status === 404) return;
     throw err;
   }
 }

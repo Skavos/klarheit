@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Plus, X, ChevronDown, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
+import TaskCheck from './ui/TaskCheck';
 import { EventList } from './ui/Calendar';
 import NextDays from './NextDays';
 import Chip, { ChipRow } from './ui/Chip';
@@ -264,6 +265,8 @@ export default function TodayView({
           <div className="rack">
             {stale.map((t) => (
               <div key={t.id} className="strip flex flex-wrap items-stretch">
+                {/* Gestern erledigt und nur nicht abgehakt: ein Tipp genügt */}
+                <TaskCheck onToggle={() => onToggleDone(t)} label={`„${t.title}“ abhaken`} />
                 <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words py-2.5 pr-2 text-base leading-snug text-primary">
                   <span className="min-w-0">
                     {t.title}

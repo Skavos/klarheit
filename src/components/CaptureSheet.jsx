@@ -15,6 +15,9 @@ const MODES = [
   { value: 'event', label: 'Termin' }
 ];
 
+/** Wird es ein Projekt, sagt das auch der Umschalter. */
+const PROJECT_MODES = [{ ...MODES[0], label: 'Projekt' }, MODES[1]];
+
 const LIST_NAME = { inbox: 'Inbox', next: '„Zu tun“', planned: '„Zu tun“', waiting: '„Warten“', someday: '„Später“' };
 
 /**
@@ -120,7 +123,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
         </div>
       }
     >
-      {!lockedToTask && <Segmented options={MODES} value={mode} onChange={setMode} label="Art" />}
+      {!lockedToTask && <Segmented options={isProject ? PROJECT_MODES : MODES} value={mode} onChange={setMode} label="Art" />}
 
       {mode === 'event' ? (
         <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} autoFocusTitle />

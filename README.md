@@ -15,7 +15,7 @@ Wie die App gegen UX- und Verhaltensforschung geprüft wurde und was noch mit ec
 ## Einrichtung (Cloudflare Worker + Nextcloud)
 
 1. Erstelle in Nextcloud unter **Einstellungen → Sicherheit → Geräte & Sitzungen** ein neues **App-Passwort** (z. B. `Klarheit PWA`).
-2. Lege bei [dash.cloudflare.com](https://dash.cloudflare.com) (kostenloser Free-Plan) unter **Workers & Pages → Create Worker** einen neuen Worker an und kopiere den Inhalt von [`cloudflare-worker/worker.js`](./cloudflare-worker/worker.js) hinein → **Deploy**.
+2. Lege bei [dash.cloudflare.com](https://dash.cloudflare.com) (kostenloser Free-Plan) unter **Workers & Pages → Create Worker** einen neuen Worker an und kopiere den Inhalt von [`cloudflare-worker/worker.js`](./cloudflare-worker/worker.js) hinein. Ersetze oben `https://deine-nextcloud.example` durch die Adresse deiner Nextcloud (oder setze die Variable `NEXTCLOUD_ORIGIN`) → **Deploy**.
 3. Öffne deine PWA unter `https://skavos.github.io/klarheit/`, tippe oben rechts auf das **Zahnrad (Einstellungen)**, trage deine Worker-URL, CalDAV-Home-URL, Benutzernamen und das App-Passwort ein und klicke auf **„Verbinden“**.
 
 ## Lokal entwickeln

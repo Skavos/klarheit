@@ -287,7 +287,7 @@ export default function TodayView({
                   <span className="min-w-0">
                     {t.title}
                     {/* Ausweichplan genau dann zeigen, wenn er gebraucht wird */}
-                    {t.planB && <span className="block text-sm text-secondary">Dein Ausweichplan: {t.planB}</span>}
+                    {t.planB && <span className="block text-sm text-secondary">Falls etwas dazwischenkommt: {t.planB}</span>}
                   </span>
                 </span>
                 <button type="button" onClick={() => onConfirmStaleFocus(t)} className="ml-auto min-h-[48px] px-3.5 text-sm font-semibold text-accent hover:bg-elevated">

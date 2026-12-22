@@ -10,10 +10,10 @@ import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
 const GTD_LIST_SLOTS = [
   { key: 'inbox', label: 'Inbox' },
-  { key: 'next', label: 'Zu tun (Next Actions)' },
+  { key: 'next', label: 'Zu tun' },
   { key: 'projects', label: 'Projekte' },
-  { key: 'waiting', label: 'Warten (Waiting for)' },
-  { key: 'someday', label: 'Später (Someday/Maybe)' }
+  { key: 'waiting', label: 'Warten' },
+  { key: 'someday', label: 'Später' }
 ];
 
 function Disclosure({ open, onToggle, label, children }) {
@@ -367,7 +367,7 @@ export default function SettingsSheet({
             type="button"
             onClick={() => {
               onExport();
-              setFeedback({ type: 'ok', text: 'Sicherung heruntergeladen.' });
+              setFeedback({ type: 'ok', text: 'Sicherung gespeichert.' });
             }}
             className="btn btn-secondary"
           >

@@ -16,6 +16,8 @@ import {
   isUpcomingFocus,
   calcBookedMinutes,
   sortEvents,
+  eventTimeState,
+  minutesNow,
   tasksOnDay,
   pickPrompt
 } from '../utils/dates';
@@ -99,6 +101,10 @@ export default function TodayView({
     [events, hiddenCalendars]
   );
   const dayEvents = useMemo(() => visibleEvents.filter((e) => e.date === day).sort(sortEvents), [visibleEvents, day]);
+  // Vorbei ist vorbei: Vergangene Termine wandern zu den erledigten Aufgaben
+  const now = minutesNow();
+  const pastEvents = dayEvents.filter((e) => eventTimeState(e, today, now) === 'past');
+  const openEvents = dayEvents.filter((e) => !pastEvents.includes(e));
   const heavyDay = calcBookedMinutes(dayEvents) >= HEAVY_DAY_MINUTES;
 
   const projectMap = useMemo(
@@ -184,9 +190,13 @@ export default function TodayView({
   );
 
   const eventsSection = (
-    <section className="space-y-1.5">
-      {dayEvents.length === 0 && <SectionHead title="Termine" />}
-      <EventList events={dayEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />
+    <section className="space-y-0.5">
+      <EventList
+        events={openEvents}
+        onSelectEvent={onSelectEvent}
+        showCalendarName={showCalendarName}
+        emptyText={pastEvents.length > 0 ? 'Keine Termine mehr.' : 'Keine Termine.'}
+      />
       {!nextcloud?.enabled && (
         <button type="button" onClick={onOpenSyncSettings} className="btn btn-sm btn-ghost -ml-3">
           Nextcloud verbinden
@@ -200,9 +210,9 @@ export default function TodayView({
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
-      <div className="space-y-7">
+      <div className="flex flex-1 flex-col gap-4">
         {eventsSection}
-        <section className="space-y-1.5">
+        <section className="space-y-0.5">
           <SectionHead title="Wichtig" />
           {important.length === 0 ? (
             <p className="text-[0.9375rem] text-secondary">Noch nichts ausgesucht. Das geht auch morgen früh.</p>
@@ -215,7 +225,7 @@ export default function TodayView({
           )}
         </section>
         {alsoTomorrow.length > 0 && (
-          <section className="space-y-1.5">
+          <section className="space-y-0.5">
             <SectionHead title="Steht auch an" />
             <div className="rack">
               {alsoTomorrow.map(({ task }) => (
@@ -229,10 +239,12 @@ export default function TodayView({
     );
   }
 
+  // Platz sparen: Der Knopf wandert in die Überschrift, sobald darüber oder darunter schon etwas steht
+  const pickInHead = important.length > 0 || prompt === 'stale';
   const freeSlots = Math.max(0, MAX_IMPORTANT - important.length - importantDone);
 
   return (
-    <div className="space-y-7">
+    <div className="flex flex-1 flex-col gap-4">
       {prompt === 'close' && (
         <Prompt
           action="Tag abschließen"
@@ -258,7 +270,7 @@ export default function TodayView({
         </section>
       )}
       {prompt === 'stale' && (
-        <section className="space-y-1.5">
+        <section className="space-y-0.5">
           <SectionHead title={stale.every((t) => t.focusDate === addDays(today, -1)) ? 'Von gestern übrig' : 'Vom letzten Mal übrig'}>
             {stale.length > 1 && (
               <button type="button" onClick={() => onReleaseAllStaleFocus(stale)} className="btn btn-sm btn-ghost -mr-3">
@@ -297,19 +309,25 @@ export default function TodayView({
 
       {eventsSection}
 
-      <section className="space-y-1.5">
+      <section className="space-y-0.5">
         <SectionHead title="Heute wichtig">
-          {freeSlots > 0 && (heavyDay || freeSlots === MAX_IMPORTANT) && (
-            <span className="text-sm text-secondary">{heavyDay ? 'Heute hast du viele Termine' : 'höchstens drei'}</span>
+          {freeSlots > 0 && !pickInHead && (
+            <span className="text-sm text-secondary">{heavyDay ? 'Heute hast du viele Termine' : freeSlots === MAX_IMPORTANT && 'höchstens drei'}</span>
+          )}
+          {freeSlots > 0 && pickInHead && (
+            <button type="button" onClick={onOpenFocusPicker} aria-label="Aufgabe aussuchen" className="btn btn-sm btn-ghost -mr-3">
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              Aussuchen
+            </button>
           )}
         </SectionHead>
         <div className="rack">
           {important.map((task) => (
             <TaskRow key={task.id} {...rowProps(task)} onToggleFocus={undefined} />
           ))}
-          {freeSlots > 0 && (
+          {freeSlots > 0 && !pickInHead && (
             <button type="button" onClick={onOpenFocusPicker} className="strip flex min-h-[52px] w-full items-center text-left text-base font-semibold text-accent hover:bg-elevated">
-              <span className="flex w-[48px] shrink-0 items-center">
+              <span className="flex w-14 shrink-0 items-center">
                 <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </span>
               Aufgabe aussuchen
@@ -325,7 +343,7 @@ export default function TodayView({
       </section>
 
       {due.length > 0 && (
-        <section className="space-y-1.5">
+        <section className="space-y-0.5">
           <SectionHead title="Fällig">
             {overdue.length >= 2 && prompt !== 'welcome' && (
               <button type="button" onClick={() => setBulkOpen((v) => !v)} aria-expanded={bulkOpen} className="btn btn-sm btn-ghost -mr-3">
@@ -375,17 +393,23 @@ export default function TodayView({
         />
       )}
 
-      {done.length > 0 && (
+      {(done.length > 0 || pastEvents.length > 0) && (
         <section>
           <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="btn btn-sm btn-ghost -ml-3">
-            {done.length} erledigt
+            {[
+              done.length > 0 && `${done.length} erledigt`,
+              pastEvents.length > 0 && (pastEvents.length === 1 ? '1 Termin vorbei' : `${pastEvents.length} Termine vorbei`)
+            ]
+              .filter(Boolean)
+              .join(', ')}
             <ChevronDown className={`h-4 w-4 transition-transform ${showDone ? 'rotate-180' : ''}`} strokeWidth={2} />
           </button>
           {showDone && (
-            <div className="rack mt-2">
+            <div className="rack">
               {done.map((task) => (
                 <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
               ))}
+              {pastEvents.length > 0 && <EventList events={pastEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />}
             </div>
           )}
         </section>

@@ -142,6 +142,30 @@ export function quickDates(today = toISODate()) {
   ];
 }
 
+/**
+ * Schritte eines Projekts erben dessen Zieldatum als `goalDate`, solange sie keine eigene Frist haben.
+ * Nur für die Anzeige, nie gespeichert: Verschiebt sich das Ziel, ziehen alle mit, und in Tasks.org
+ * entstehen keine erfundenen Fristen. Serien laufen weiter, „Später“ ist bewusst ohne Termin.
+ */
+export function withGoalDates(tasks) {
+  const goals = new Map(tasks.filter((t) => t.status === 'projects' && t.dueDate).map((p) => [p.id, p.dueDate]));
+  if (goals.size === 0) return tasks;
+  return tasks.map((t) => {
+    const goalDate = !t.dueDate && !t.hasRecurrence && ['inbox', 'next', 'waiting'].includes(t.status) && goals.get(t.projectId);
+    return goalDate ? { ...t, goalDate } : t;
+  });
+}
+
+/** Bis wann: die eigene Frist, sonst das Ziel des Projekts */
+export function deadlineOf(task) {
+  return task.dueDate || task.goalDate || '';
+}
+
+/** Nach Frist sortieren, ohne Frist ans Ende */
+export function byDeadline(a, b) {
+  return (deadlineOf(a) || '9999').localeCompare(deadlineOf(b) || '9999');
+}
+
 export function isDeferred(task, today = toISODate()) {
   return Boolean(task.startDate && task.startDate > today && task.status !== 'done');
 }
@@ -256,7 +280,7 @@ export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
     const earliest = t.startDate || '';
     let day = weekDates.includes(important(t)) ? important(t) : '';
     if (!day) {
-      const free = weekDates.filter((d) => d >= earliest && (!t.dueDate || d <= t.dueDate));
+      const free = weekDates.filter((d) => d >= earliest && (!deadlineOf(t) || d <= deadlineOf(t)));
       const pool = free.length > 0 ? free : weekDates;
       day = pool.reduce((best, d) => (load[d] < load[best] ? d : best), pool[0]);
       load[day] += 1;

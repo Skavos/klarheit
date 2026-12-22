@@ -21,8 +21,12 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
     }
   }
 
+  // Geerbt vom Projekt: anders benannt als eine eigene Frist
+  if (!due && !isDone && task.goalDate && task.goalDate !== forDay)
+    due = `Projektziel ${formatDate(task.goalDate, { relative: true, weekday: true })}`.replace(/(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
+
   // Auf einen Tag gelegt und liegen geblieben: sagen, warum es noch dasteht
-  if (!due && showPlanned && task.startDate && task.startDate < today && !task.hasRecurrence)
+  if (showPlanned && !task.dueDate && task.startDate && task.startDate < today && !task.hasRecurrence)
     due = `geplant für ${formatDate(task.startDate, { relative: true, weekday: true })}`.replace('Gestern', 'gestern');
 
   return (

@@ -45,6 +45,7 @@ SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort)
 | **Ein Abschnitt sieht überall gleich aus:** kräftige Linie, Überschrift links, höchstens eine Aktion in Worten rechts. Feine Linien trennen nur noch Zeilen. | Auffällig ist jetzt die Gliederung. |
 | **Feste Reihenfolge auf „Heute“:** Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. „Aussuchen“ steht immer in der Überschrift. | Alles ist da, wo man es erwartet. |
 | **„Steht auch an“ statt „Fällig“:** Fälliges und alles, was auf heute gelegt wurde, höchstens drei Zeilen und „N weitere“. | Wertvoll und bisher unsichtbar: „Morgen“ oder „Datum“ legte eine Aufgabe auf einen Tag, an dem sie dann nirgends stand. |
+| **Schritte übernehmen das Projektziel als Frist,** solange sie keine eigene haben. Es steht als „Projektziel“ dabei, wird nicht gespeichert und zieht mit, wenn sich das Ziel verschiebt. Am Zieltag steht nur das Projekt auf „Heute“, nicht jeder Schritt. | Schritte mit Ziel stehen vor denen ohne. Echte und geerbte Fristen bleiben unterscheidbar. |
 | **Hinweis als grünes Band** statt als Zeile zwischen den Aufgaben. | Anderes sieht anders aus. |
 | **„Zu tun“ in Gruppen:** Heute wichtig, Mit Frist, Ohne Frist. „Später“ lässt sich abhaken wie jede Liste. | Weniger Suchen, gleiche Handgriffe. |
 | **Bearbeiten wie Erfassen:** dieselben Felder in derselben Reihenfolge, Liste als Chips, Haken neben dem Titel. „Schließen“ statt „Fertig“, weil „Fertig“ nach „erledigt“ klang. | Gelernt wird nur einmal. |

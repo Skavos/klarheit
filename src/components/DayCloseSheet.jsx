@@ -5,7 +5,7 @@ import PickRow from './ui/PickRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import { MAX_IMPORTANT } from './TodayView';
-import { toISODate, addDays, isActiveFocusToday, isStaleFocus, isDeferred, isUpcomingFocus, sortEvents } from '../utils/dates';
+import { toISODate, addDays, isActiveFocusToday, isStaleFocus, isDeferred, isUpcomingFocus, sortEvents, deadlineOf } from '../utils/dates';
 
 /**
  * Tagesabschluss: sehen, was geschafft ist, und festlegen, was morgen zählt.
@@ -50,7 +50,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
         isStaleFocus(t, today) ||
         (t.isFocus && t.focusDate === tomorrow) ||
         t.startDate === tomorrow ||
-        (t.dueDate && t.dueDate <= tomorrow && !isDeferred(t, today));
+        (deadlineOf(t) && deadlineOf(t) <= tomorrow && !isDeferred(t, today));
       if (near) firstList.push(t);
       else if (t.status === 'next' && !isDeferred(t, tomorrow)) restList.push(t);
     }

@@ -5,7 +5,7 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -81,6 +81,8 @@ function AppShell() {
     () => eventsByDay(data.events.filter((e) => !hiddenCalendars.includes(e.calendarHref))),
     [data.events, data.settings.nextcloud?.hiddenCalendars]
   );
+  // Schritte ohne eigene Frist zeigen das Zieldatum ihres Projekts
+  const tasks = useMemo(() => withGoalDates(data.tasks), [data.tasks]);
   const selectEvent = useCallback((ev) => setSelectedEvent(ev.source || ev), []);
 
   // Wiedereinstieg: wie lange war die App zu? (einmal beim Start gemessen, danach auf heute gesetzt)
@@ -102,7 +104,7 @@ function AppShell() {
   const inboxCount = useMemo(() => data.tasks.filter((t) => t.status === 'inbox').length, [data.tasks]);
   const activeFocusTasks = useMemo(() => data.tasks.filter((t) => isActiveFocusToday(t, today)), [data.tasks, today]);
   const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
-  const selectedTask = useMemo(() => data.tasks.find((t) => t.id === selectedTaskId) || null, [data.tasks, selectedTaskId]);
+  const selectedTask = useMemo(() => tasks.find((t) => t.id === selectedTaskId) || null, [tasks, selectedTaskId]);
   const selectedProject = useMemo(
     () => data.tasks.find((t) => t.id === selectedProjectId && t.status === 'projects') || null,
     [data.tasks, selectedProjectId]
@@ -610,7 +612,7 @@ function AppShell() {
 
           {view === 'today' && (
             <TodayView
-              tasks={data.tasks}
+              tasks={tasks}
               events={events}
               nextcloud={data.settings.nextcloud}
               focusDoneTodayIds={data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : []}
@@ -643,7 +645,7 @@ function AppShell() {
 
           {view === 'inbox' && (
             <InboxView
-              tasks={data.tasks}
+              tasks={tasks}
               inputRef={inboxInputRef}
               onAddTask={store.addTask}
               onMove={handleMove}
@@ -656,7 +658,7 @@ function AppShell() {
 
           {view === 'lists' && (
             <ListsView
-              tasks={data.tasks}
+              tasks={tasks}
               tab={listsTab}
               onTabChange={setListsTab}
               onToggleDone={handleToggleDone}
@@ -761,7 +763,7 @@ function AppShell() {
       <FocusPickerSheet
         open={focusPickerOpen}
         onClose={() => setFocusPickerOpen(false)}
-        tasks={data.tasks}
+        tasks={tasks}
         projects={openProjects}
         takenSlots={activeFocusTasks.length}
         onApply={handleApplyFocus}
@@ -772,7 +774,7 @@ function AppShell() {
         open={Boolean(upcomingDay)}
         day={upcomingDay}
         onClose={() => setUpcomingDay('')}
-        tasks={data.tasks}
+        tasks={tasks}
         events={events}
         nextcloud={data.settings.nextcloud}
         onSelectEvent={selectEvent}
@@ -786,7 +788,7 @@ function AppShell() {
       <DayCloseSheet
         open={dayCloseOpen}
         onClose={() => setDayCloseOpen(false)}
-        tasks={data.tasks}
+        tasks={tasks}
         events={events}
         onAddTask={store.addTask}
         onCloseDay={handleCloseDay}
@@ -805,7 +807,7 @@ function AppShell() {
       <WeekPlanSheet
         open={weekPlanOpen}
         onClose={() => setWeekPlanOpen(false)}
-        tasks={data.tasks}
+        tasks={tasks}
         events={events}
         onAddTask={store.addTask}
         onApply={handleApplyWeek}
@@ -814,7 +816,7 @@ function AppShell() {
       <TidySheet
         open={tidyOpen}
         onClose={() => setTidyOpen(false)}
-        tasks={data.tasks}
+        tasks={tasks}
         onAddTask={store.addTask}
         onUpdateTask={store.updateTask}
         onMove={handleMove}

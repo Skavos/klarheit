@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { openOnToday, movePatch, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { openOnToday, movePatch, withGoalDates, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 
@@ -33,6 +33,26 @@ test('Heute: auf heute Gelegtes, Serien ohne Frist und Fälliges erscheinen, jed
 test('Verschieben: eine Frist bleibt Frist, Geplantes wird keine', () => {
   assert.deepEqual(movePatch(task({ startDate: today }), '2026-12-28', today), { startDate: '2026-12-28', deferCount: 1 });
   assert.deepEqual(movePatch(task({ dueDate: '2026-12-20', startDate: '2026-12-01' }), '2026-12-28', today), { dueDate: '2026-12-28', deferCount: 1 });
+});
+
+test('Projektziel gilt als Frist, solange ein Schritt keine eigene hat', () => {
+  const list = (goal) => withGoalDates([
+    task({ id: 'p', status: 'projects', dueDate: goal }),
+    task({ id: 'erbt', projectId: 'p' }),
+    task({ id: 'eigene', projectId: 'p', dueDate: '2027-01-05' }),
+    task({ id: 'serie', projectId: 'p', hasRecurrence: true, rrule: 'FREQ=WEEKLY' }),
+    task({ id: 'später', projectId: 'p', status: 'someday' }),
+    task({ id: 'fertig', projectId: 'p', status: 'done' }),
+    task({ id: 'ohne' })
+  ]);
+  const deadlines = (goal) => Object.fromEntries(list(goal).slice(1).map((t) => [t.id, deadlineOf(t)]));
+  assert.deepEqual(deadlines('2027-02-15'), { erbt: '2027-02-15', eigene: '2027-01-05', serie: '', später: '', fertig: '', ohne: '' });
+  assert.equal(deadlines('2027-03-01').erbt, '2027-03-01', 'zieht mit, wenn sich das Ziel verschiebt');
+  assert.equal(deadlines('').erbt, '');
+  assert.deepEqual(list('2027-02-15').sort(byDeadline).slice(0, 1).map((t) => t.id), ['eigene']);
+  // Am Zieltag steht das Projekt auf „Heute“, nicht zusätzlich jeder Schritt
+  assert.deepEqual(openOnToday(list(today), today).map((x) => x.task.id), ['p']);
+  assert.doesNotMatch(serializeTaskToVtodoIcs(list('2027-02-15')[1]), /DUE/);
 });
 
 // --- Serien ---

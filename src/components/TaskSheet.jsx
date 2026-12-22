@@ -166,7 +166,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      <DateField label="Fällig" value={task.dueDate || ''} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
+      <DateField label="Fällig" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
 
       <div>
         <span className="field-label">Liste</span>

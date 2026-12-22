@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import PickRow from './ui/PickRow';
 import { MAX_IMPORTANT } from './TodayView';
-import { toISODate, isDeferred, isActiveFocusToday, isUpcomingFocus } from '../utils/dates';
+import { toISODate, isDeferred, isActiveFocusToday, isUpcomingFocus, byDeadline } from '../utils/dates';
 
 /** „Was zählt heute?“ — mehrere auf einmal aussuchen, bis die freien Plätze voll sind. */
 export default function FocusPickerSheet({ open, onClose, tasks, projects = [], takenSlots = 0, onApply, onCreateNew }) {
@@ -19,7 +19,7 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
     () =>
       tasks
         .filter((t) => t.status === 'next' && !isDeferred(t, today) && !isActiveFocusToday(t, today) && !isUpcomingFocus(t, today))
-        .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999')),
+        .sort(byDeadline),
     [tasks, today]
   );
   const projectMap = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p.title])), [projects]);

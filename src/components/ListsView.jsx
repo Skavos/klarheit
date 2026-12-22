@@ -5,7 +5,7 @@ import TaskRow from './TaskRow';
 import Chip, { ChipRow } from './ui/Chip';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { toISODate, isDeferred, isActiveFocusToday, taskAgeDays, formatDate } from '../utils/dates';
+import { toISODate, isDeferred, isActiveFocusToday, taskAgeDays, formatDate, deadlineOf, byDeadline } from '../utils/dates';
 import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
 
 export const LIST_TABS = [
@@ -56,7 +56,7 @@ export default function ListsView({
           const fa = isActiveFocusToday(a, today);
           const fb = isActiveFocusToday(b, today);
           if (fa !== fb) return fa ? -1 : 1;
-          return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+          return byDeadline(a, b);
         }),
     [tasks, tab, today]
   );
@@ -177,8 +177,8 @@ export default function ListsView({
     if (tab === 'next') {
       const groups = [
         ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today))],
-        ['Mit Frist', filteredTasks.filter((t) => t.dueDate && !isActiveFocusToday(t, today))],
-        ['Ohne Frist', filteredTasks.filter((t) => !t.dueDate && !isActiveFocusToday(t, today))]
+        ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
+        ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
       ].filter(([, list]) => list.length > 0);
       if (groups.length > 1) {
         return groups.map(([title, list]) => (

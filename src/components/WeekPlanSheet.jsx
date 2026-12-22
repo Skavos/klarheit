@@ -16,7 +16,9 @@ import {
   isUpcomingFocus,
   planWeekDays,
   suggestDays,
-  tasksOnDay
+  tasksOnDay,
+  deadlineOf,
+  byDeadline
 } from '../utils/dates';
 
 const TITLES = ['Das steht schon fest', 'Was soll fertig werden?', 'Wann passt es?'];
@@ -80,11 +82,11 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
     const rank = (t) => {
       if (initial.includes(t.id) || added.includes(t.id)) return 0;
       if (isStaleFocus(t, today)) return 1;
-      return t.dueDate && t.dueDate <= lastDay ? 2 : 3;
+      return deadlineOf(t) && deadlineOf(t) <= lastDay ? 2 : 3;
     };
     return tasks
       .filter((t) => t.status === 'next' && !(t.startDate > lastDay))
-      .sort((a, b) => rank(a) - rank(b) || (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+      .sort((a, b) => rank(a) - rank(b) || byDeadline(a, b));
   }, [tasks, initial, added, today, lastDay]);
 
   if (!open) return null;

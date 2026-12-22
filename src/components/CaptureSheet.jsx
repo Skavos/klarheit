@@ -7,7 +7,7 @@ import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
 import { EventFields, useEventDraft } from './EventSheet';
 import { LIST_OPTIONS } from './TaskSheet';
-import { toISODate, addDays } from '../utils/dates';
+import { toISODate, addDays, formatDate } from '../utils/dates';
 import { CONTEXT_TAGS } from '../utils/caldav';
 
 const MODES = [
@@ -60,6 +60,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
   const tomorrow = addDays(today, 1);
   const destKey = effectiveStatus === 'next' && isFutureStart ? 'planned' : effectiveStatus;
   const isProject = status === 'projects';
+  const goalDate = (!isProject && status !== 'someday' && projects.find((p) => p.id === projectId)?.dueDate) || '';
   const lockedToTask = Boolean(preset?.heading);
 
   const taskCta = isProject
@@ -194,7 +195,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
           {showMore && (
             <>
-              <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} />
+              <DateField label={isProject ? 'Zieldatum' : 'Fällig'} value={dueDate} onChange={setDueDate} placeholder={goalDate ? `${formatDate(goalDate)} (Projektziel)` : undefined} />
 
               <div>
                 <span className="field-label">Liste</span>

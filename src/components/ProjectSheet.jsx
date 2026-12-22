@@ -232,7 +232,7 @@ export default function ProjectSheet({
             <h4 className="text-sm font-medium text-secondary">Gehört das dazu?</h4>
             <div className="rack">
               {suggestions.map((t) => (
-                <div key={t.id} className="strip flex items-center justify-between gap-2 py-1 pl-3.5 pr-1">
+                <div key={t.id} className="strip flex items-center justify-between gap-2 py-1">
                   <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
                   <button
                     type="button"

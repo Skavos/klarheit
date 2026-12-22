@@ -6,8 +6,8 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
-      // Papier hat Kanten: eine kleine Rundung für alles, statt runder Kacheln
-      borderRadius: { lg: '3px', '2xl': '6px' },
+      // Papier hat Kanten: keine Rundungen
+      borderRadius: { lg: '0', '2xl': '0' },
       fontFamily: {
         sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },
@@ -21,6 +21,8 @@ export default {
         secondary: 'var(--text-secondary)',
         muted: 'var(--text-muted)',
         accent: 'var(--accent-text)',
+        'on-canvas': 'var(--text-on-canvas)',
+        sunday: 'var(--sunday)',
         focus: {
           DEFAULT: 'rgb(var(--accent-fill-rgb) / <alpha-value>)',
           soft: 'var(--accent-soft)'

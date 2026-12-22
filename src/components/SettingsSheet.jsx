@@ -241,7 +241,7 @@ export default function SettingsSheet({
       </div>
 
       {nextcloud?.enabled && (
-        <div className="flex items-center justify-between gap-3 strip p-3.5">
+        <div className="flex items-center justify-between gap-3 strip py-3.5">
           <div className="min-w-0">
             <p className="text-base font-semibold text-primary">Nextcloud</p>
             <p className="mt-0.5 text-sm tabular-nums text-secondary">{syncLine}</p>

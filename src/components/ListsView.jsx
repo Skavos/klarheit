@@ -126,7 +126,7 @@ export default function ListsView({
                 <button
                   type="button"
                   onClick={() => onSelectTask(project)}
-                  className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center px-3.5 py-2.5 text-left hover:bg-elevated"
+                  className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-3 text-left hover:bg-elevated"
                 >
                   <span className="block w-full break-words text-base font-semibold leading-snug text-primary">{project.title}</span>
                   <span className="block w-full break-words text-sm leading-snug text-secondary">
@@ -164,7 +164,7 @@ export default function ListsView({
       return (
         <div className="rack">
           {filteredTasks.map((task) => (
-            <div key={task.id} className="strip min-h-[48px] px-3.5 py-3">
+            <div key={task.id} className="strip min-h-[48px] py-3">
               <button
                 type="button"
                 onClick={() => onSelectTask(task)}
@@ -203,7 +203,7 @@ export default function ListsView({
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Listen" className="track flex flex-wrap gap-1">
+      <div role="tablist" aria-label="Listen" className="track flex flex-wrap">
         {LIST_TABS.map((t) => (
           <button
             key={t.id}
@@ -211,7 +211,7 @@ export default function ListsView({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => handleSelectTab(t.id)}
-            className={`min-h-[44px] grow basis-[22%] rounded-[2px] px-1 text-[0.9375rem] ${
+            className={`min-h-[44px] grow basis-[22%] px-1 text-[0.9375rem] ${
               tab === t.id ? 'thumb' : 'text-secondary hover:text-primary'
             }`}
           >
@@ -235,7 +235,7 @@ export default function ListsView({
       {planned.length > 0 && !contextFilter && (
         <div>
           <button type="button" onClick={() => setShowPlanned((v) => !v)} aria-expanded={showPlanned} className="btn btn-sm btn-ghost -ml-3">
-            {planned.length === 1 ? '1 Aufgabe kommt später dran' : `${planned.length} Aufgaben kommen später dran`}
+            {planned.length === 1 ? '1 Aufgabe für später geplant' : `${planned.length} Aufgaben für später geplant`}
             <ChevronDown className={`h-4 w-4 transition-transform ${showPlanned ? 'rotate-180' : ''}`} strokeWidth={2} />
           </button>
           {showPlanned && (
@@ -247,10 +247,10 @@ export default function ListsView({
                   onClick={() => onSelectTask(task)}
                   className="strip flex w-full items-stretch text-left hover:bg-elevated"
                 >
-                  <span className="flex w-[5.75rem] shrink-0 items-center pl-3.5 text-sm tabular-nums text-secondary">
+                  <span className="flex w-[5.75rem] shrink-0 items-center text-sm tabular-nums text-secondary">
                     {formatDate(task.startDate, { relative: true, weekday: true })}
                   </span>
-                  <span className="strip-cell flex min-h-[48px] min-w-0 flex-1 items-center break-words px-3 py-2 text-base leading-snug text-primary">
+                  <span className="flex min-h-[48px] min-w-0 flex-1 items-center break-words py-2 pl-3 text-base leading-snug text-primary">
                     {task.title}
                   </span>
                 </button>

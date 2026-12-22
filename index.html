@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#0E1012" />
+    <meta name="theme-color" content="#46B583" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -17,7 +17,10 @@
           theme = s.theme || (s.darkMode === true ? 'dark' : s.darkMode === false ? 'light' : 'auto');
         } catch (e) {}
         if (theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches))
+          {
           document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').content = '#0B2318';
+          }
       })();
     </script>
     <meta name="description" content="Tagesplan, Aufgaben und Termine, mit der eigenen Nextcloud abgeglichen." />

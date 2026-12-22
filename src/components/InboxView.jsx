@@ -40,12 +40,12 @@ export default function InboxView({ tasks, inputRef, onAddTask, onMove, onMakeIm
     onMove(task, patch, message);
   };
 
-  const moreItem = 'flex min-h-[48px] w-full items-center px-3.5 text-left text-[0.9375rem] hover:bg-elevated';
+  const moreItem = 'flex min-h-[48px] w-full items-center text-left text-[0.9375rem] hover:bg-elevated';
 
   return (
     <div className="space-y-6 pb-20 sm:pb-4">
       {inboxTasks.length === 0 ? (
-        <p className="text-[0.9375rem] text-secondary">Leer. Was dir einfällt, unten eintippen und später sortieren.</p>
+        <p className="text-[0.9375rem] text-secondary">Hier ist nichts. Schreib unten auf, was dir einfällt.</p>
       ) : (
         <div className="rack">
           {inboxTasks.map((task) => {
@@ -100,7 +100,7 @@ export default function InboxView({ tasks, inputRef, onAddTask, onMove, onMakeIm
                     </div>
 
                     {panel === 'date' && (
-                      <div className="space-y-2 border-t border-subtle p-3.5">
+                      <div className="space-y-2 border-t border-subtle py-3.5">
                         <p className="text-sm text-secondary">Taucht erst an diesem Tag auf:</p>
                         <DateField
                           mode="pick"
@@ -137,7 +137,7 @@ export default function InboxView({ tasks, inputRef, onAddTask, onMove, onMakeIm
                           e.preventDefault();
                           decide(task, { status: 'waiting', waitingFor: waitingFor.trim() }, 'In „Warten“');
                         }}
-                        className="flex items-center gap-2 border-t border-subtle p-3.5"
+                        className="flex items-center gap-2 border-t border-subtle py-3.5"
                       >
                         <input
                           type="text"
@@ -165,7 +165,7 @@ export default function InboxView({ tasks, inputRef, onAddTask, onMove, onMakeIm
       {/* Eingabe in der Daumenzone; mehrere Gedanken nacheinander, ohne dass etwas zugeht */}
       {!hideCapture && (
         <div
-          className="fixed inset-x-0 z-20 bg-canvas px-4 pb-3 pt-2 sm:static sm:px-0"
+          className="fixed inset-x-0 z-20 bg-canvas px-3 pb-3 pt-3 sm:static sm:bg-transparent sm:px-0"
           style={{ bottom: captureFocused ? keyboard.inset : 'calc(4rem + env(safe-area-inset-bottom))' }}
         >
           <form onSubmit={submit} className="flex items-center gap-2">

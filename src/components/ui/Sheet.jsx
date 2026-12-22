@@ -90,13 +90,13 @@ export default function Sheet({
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
         {...(Tag === 'form' ? formProps : {})}
-        className={`flex w-full flex-col border-t border-subtle bg-canvas sm:rounded-lg ${
+        className={`flex w-full flex-col bg-surface ${
           SIZES[size]
-        } rounded-t-2xl ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
+        } ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >
-        {/* Griff als ruhiger Hinweis auf Bottom-Sheet */}
-        <div className="flex justify-center pt-2 sm:hidden" aria-hidden="true">
-          <span className="h-1 w-9 rounded-full bg-strong/60" />
+        {/* Heftleiste wie am Kalenderblatt */}
+        <div className="flex h-[18px] shrink-0 items-center justify-center bg-[var(--sheet-edge)]" aria-hidden="true">
+          <span className="h-[3px] w-9 bg-[var(--sheet-staple)]" />
         </div>
 
         {(title || showClose || headerAside) && (

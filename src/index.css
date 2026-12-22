@@ -3,44 +3,40 @@
 @tailwind utilities;
 
 /*
- * Design-Tokens — Single Source of Truth.
+ * Design-Tokens, einzige Quelle.
  *
- * Motiv: die Streifenleiste der Fluglotsen. Jede Aufgabe und jeder Termin ist ein Papierstreifen mit
- * festen Feldern (links Kasten oder Uhrzeit, Mitte Text, rechts Aktion) auf einer Metallleiste.
- *   - Farbige Halterkante links = heute wichtig oder läuft gerade. Sonst keine Farbe.
- *   - Zusammengehöriges ist EINE Fläche mit feinen Linien, keine Reihe einzelner Kacheln.
- *   - Tiefe in beiden Modi gleich: Hintergrund < Fläche < gewählt/gedrückt. Im Dunkeln heißt höher = heller.
- *   - Kästen nur um das, was man antippen oder abhaken kann.
- *   - Papier hat Kanten: 3 px Rundung überall (tailwind.config.js), nur Fenster von unten 6 px.
- *   - Der Wochenstreifen zeichnet echte Termine. Kein Ornament ohne Aussage.
- * Eine Schrift (Commissioner), keine Schatten, keine Verläufe.
- * Dunkel nimmt die Schiefertöne des Launchers „Calm“ auf: kein Helligkeitssprung beim Wischen.
+ * Vorbild: der Abreißkalender. Ein weißes Blatt, oben geheftet, auf farbigem Karton.
+ *   - Alles steht auf EINEM Blatt. Keine Kästen darin, nur feine Linien und Abstand.
+ *   - Druckfarbe Schwarz. Grün ist der Karton und die Schrift dessen, was man antippen kann.
+ *   - Rot trägt nur die Zahl am Sonntag, wie auf jedem Kalender. Nie für Aufgaben.
+ *   - Besley (Clarendon) nur für Datum und Überschriften, Commissioner für alles, was man liest.
+ *   - „Tag abschließen“ reißt das Blatt ab. Sonst bewegt sich nichts von selbst.
+ *   - Keine Schatten, keine Verläufe, keine Rundungen.
  *
- * Kontraste (geprüft gegen canvas / surface / elevated, siehe tests/contrast.test.js):
- *   Text primary/secondary                               ≥ 7:1 (AAA, auch draußen gut lesbar)
- *   Text muted/accent/warning/danger                      ≥ 4,5:1
- *   border-strong (Eingaben, Abhak-Kästen)                ≥ 3:1
- *   on-accent auf accent-fill und danger-fill            ≥ 4,5:1
+ * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse ≥ 3:1.
  */
 :root {
   color-scheme: light;
-  --bg-canvas: #D5DEE2; /* Leiste */
-  --bg-surface: #FFFFFF; /* Streifen */
-  --bg-surface-elevated: #C3CED3; /* gedrückt, gesperrt */
-  --bg-track: #C3CED3;
-  --bg-thumb: #FFFFFF;
-  --bg-toast: #0D1E26;
+  --bg-canvas: #46B583; /* Karton */
+  --bg-surface: #FFFFFF; /* Blatt */
+  --bg-surface-elevated: #ECEAE5; /* gedrückt, gesperrt */
+  --sheet-edge: #17150F; /* Heftleiste */
+  --sheet-staple: #B9B6AE;
+  --sheet-under: #F3F1EC; /* Blätter darunter */
+  --bg-toast: #17150F;
   --text-toast: #FFFFFF;
-  --border-subtle: rgba(13, 30, 38, 0.2);
-  --border-strong: #56666E;
-  --border-strong-rgb: 86 102 110;
-  --text-primary: #0D1E26;
-  --text-secondary: #26383F;
-  --text-muted: #3D4E56;
-  --accent-fill: #005C69;
-  --accent-fill-rgb: 0 92 105;
-  --accent-text: #00515D;
-  --accent-soft: rgba(0, 92, 105, 0.12);
+  --border-subtle: rgba(23, 21, 15, 0.18);
+  --border-strong: #5F5C54;
+  --border-strong-rgb: 95 92 84;
+  --text-primary: #17150F;
+  --text-secondary: #45423A;
+  --text-muted: #5F5C54;
+  --text-on-canvas: #0F0E0A;
+  --accent-fill: #17150F;
+  --accent-fill-rgb: 23 21 15;
+  --accent-text: #0A5A38;
+  --accent-soft: rgba(10, 90, 56, 0.12);
+  --sunday: #C1271B;
   --warning: #5E3C00;
   --warning-soft: rgba(94, 60, 0, 0.1);
   --danger: #8E1F1A;
@@ -48,35 +44,38 @@
   --danger-fill: #8E1F1A;
   --danger-soft: rgba(142, 31, 26, 0.08);
   --text-on-accent: #FFFFFF;
-  --scrim: rgba(8, 20, 26, 0.55);
+  --scrim: rgba(10, 20, 14, 0.6);
 }
 
 .dark {
   color-scheme: dark;
-  --bg-canvas: #0E1012;
-  --bg-surface: #1E2328;
-  --bg-surface-elevated: #2C333A;
-  --bg-track: #1E2328;
-  --bg-thumb: #3B444C;
-  --bg-toast: #3B444C; /* angehoben statt grellweiß */
-  --text-toast: #F2F4F6;
-  --border-subtle: rgba(232, 234, 237, 0.12);
-  --border-strong: #858E97;
-  --border-strong-rgb: 133 142 151;
-  --text-primary: #E8EAED;
-  --text-secondary: #C3C8CE;
-  --text-muted: #A5ACB4;
-  --accent-fill: #5CC4D0;
-  --accent-fill-rgb: 92 196 208;
-  --accent-text: #74CFDA;
-  --accent-soft: rgba(116, 207, 218, 0.14);
+  --bg-canvas: #0B2318;
+  --bg-surface: #1D2022;
+  --bg-surface-elevated: #2D3134;
+  --sheet-edge: #050607;
+  --sheet-staple: #6E7276;
+  --sheet-under: #17191B;
+  --bg-toast: #3B4043;
+  --text-toast: #F4F3F0;
+  --border-subtle: rgba(236, 234, 228, 0.16);
+  --border-strong: #8F9296;
+  --border-strong-rgb: 143 146 150;
+  --text-primary: #ECEAE4;
+  --text-secondary: #C9C8C3;
+  --text-muted: #A9A9A5;
+  --text-on-canvas: #ECEAE4;
+  --accent-fill: #ECEAE4;
+  --accent-fill-rgb: 236 234 228;
+  --accent-text: #7ED3A9;
+  --accent-soft: rgba(126, 211, 169, 0.14);
+  --sunday: #FF8A7C;
   --warning: #E3B563;
   --warning-soft: rgba(227, 181, 99, 0.12);
   --danger: #F2A096;
   --danger-rgb: 242 160 150;
   --danger-fill: #F2A096;
   --danger-soft: rgba(242, 160, 150, 0.1);
-  --text-on-accent: #0B1518;
+  --text-on-accent: #17150F;
   --scrim: rgba(0, 0, 0, 0.66);
 }
 
@@ -101,70 +100,96 @@
 }
 
 @layer components {
-  /* Leiste: zusammenhängende Fläche, Streifen nur durch eine feine Linie getrennt */
+  /* Das Blatt: oben geheftet, unten schauen die nächsten Blätter hervor */
+  .sheet {
+    @apply relative bg-surface;
+    border-top: 22px solid var(--sheet-edge);
+    margin-bottom: 9px;
+  }
+  .sheet::before,
+  .sheet::after {
+    content: '';
+    position: absolute;
+    top: -12px;
+    width: 26px;
+    height: 3px;
+    background: var(--sheet-staple);
+  }
+  .sheet::before {
+    left: 18%;
+  }
+  .sheet::after {
+    right: 18%;
+  }
+  .sheet-torn {
+    outline: 1px solid var(--border-strong);
+  }
+  /* Abgerissen: ohne Klammern und ohne die Blätter darunter */
+  .sheet-torn::before,
+  .sheet-torn::after,
+  .sheet-torn > .sheet-rest {
+    display: none;
+  }
+  .sheet-rest {
+    position: absolute;
+    inset: auto 0 -9px;
+    height: 9px;
+    background: repeating-linear-gradient(to bottom, var(--sheet-edge) 0 1px, var(--sheet-under) 1px 3px);
+  }
+
+  /* Zeilen auf dem Blatt: nur Linien, keine Kästen */
   .rack {
-    @apply flex flex-col gap-px;
+    @apply flex flex-col;
   }
   .strip {
-    @apply relative overflow-hidden rounded-lg bg-surface;
+    @apply relative border-t border-subtle;
     /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
     hyphens: auto;
     hyphenate-limit-chars: 12 5 4;
-  }
-  .rack > .strip {
-    border-radius: 0;
-  }
-  .rack > .strip:first-child,
-  .rack > p + .strip {
-    @apply rounded-t-lg;
-  }
-  .rack > .strip:last-child {
-    @apply rounded-b-lg;
   }
   .strip:focus-visible,
   .strip :focus-visible {
     outline-offset: -3px;
   }
-  /* Termin im Wochenstreifen; die Lücke trennt direkt aufeinanderfolgende */
-  .week-block {
-    background: var(--border-strong);
-    border-bottom: 1px solid var(--bg-surface);
-  }
-  .week-allday {
-    background: var(--bg-surface-elevated);
-  }
-  /* Farbige Halterkante */
-  .strip-held::before {
-    content: '';
-    @apply absolute inset-y-0 left-0 z-10 w-1 bg-focus;
-  }
-  /* Feldtrennung, nur zwischen Uhrzeit und Text und zwischen zwei Aktionen */
   .strip-cell {
     @apply border-l border-subtle;
   }
-  /* Umschalter: vertiefte Schiene, gewähltes Feld liegt obenauf (in Hell und Dunkel) */
+  /* Umschalter: wie Registertitel, Gewähltes fett und unterstrichen */
   .track {
-    @apply rounded-lg p-1;
-    background: var(--bg-track);
+    @apply border-b border-subtle;
   }
   .thumb {
-    @apply rounded-[2px] font-semibold text-primary;
-    background: var(--bg-thumb);
+    @apply font-bold text-primary;
+    box-shadow: inset 0 -4px 0 var(--accent-fill);
   }
-  /* Fläche für einen Hinweis oder eine Auswahl */
+  .track + .rack > .strip:first-child {
+    border-top: 0;
+  }
+  /* Hinweis oder Auswahl */
   .panel {
-    @apply rounded-lg bg-surface p-4;
+    @apply border-y border-subtle py-4;
   }
 
   /* Typografie */
+  .day-number {
+    /* vw begrenzt sehr große Schrifteinstellungen, damit die Zahl aufs Blatt passt */
+    font: 900 min(8.5rem, 42vw)/0.84 'Besley Variable', Georgia, serif;
+    letter-spacing: -0.05em;
+    font-variant-numeric: lining-nums;
+  }
+  .day-name {
+    font: 800 min(1.625rem, 9vw)/1.1 'Besley Variable', Georgia, serif;
+  }
   .page-title {
-    @apply text-[28px] font-bold leading-tight tracking-[-0.02em] text-primary;
+    @apply text-primary;
+    font: 800 1.875rem/1.15 'Besley Variable', Georgia, serif;
   }
   .sheet-title {
-    @apply text-[21px] font-bold leading-tight tracking-[-0.015em] text-primary;
+    @apply text-primary;
+    font: 800 1.375rem/1.2 'Besley Variable', Georgia, serif;
   }
   .section-title {
-    @apply text-[1.0625rem] font-semibold leading-snug tracking-[-0.005em] text-primary;
+    @apply text-[1.0625rem] font-bold leading-snug text-primary;
   }
   .field-label {
     @apply mb-1.5 block text-sm font-medium text-secondary;
@@ -190,7 +215,7 @@
     @apply border border-strong text-primary hover:bg-elevated;
   }
   .btn-ghost {
-    @apply font-medium text-secondary hover:bg-elevated hover:text-primary;
+    @apply font-semibold text-accent hover:bg-elevated;
   }
   .btn-danger {
     @apply font-medium text-danger hover:bg-danger/10;
@@ -211,11 +236,6 @@
   }
   .chip-active {
     @apply border-focus bg-focus font-semibold text-on-accent hover:bg-focus;
-  }
-
-  /* Neue Leiste rückt nach, wenn der Tag abgeschlossen ist */
-  .rack-in {
-    animation: rack-in 260ms ease-out;
   }
 }
 
@@ -259,15 +279,7 @@
   }
 }
 
-@keyframes rack-in {
-  from {
-    transform: translateY(18px);
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .rack-in,
   .check-pop {
     animation: none;
   }

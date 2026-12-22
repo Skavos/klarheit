@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Plus, X, ChevronDown, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import { EventList } from './ui/Calendar';
-import WeekStrip from './WeekStrip';
+import NextDays from './NextDays';
 import Chip, { ChipRow } from './ui/Chip';
 import {
   toISODate,
@@ -25,14 +25,14 @@ const HEAVY_DAY_MINUTES = 300;
 /** Ein ruhiger Hinweis: Text links, eine Aktion rechts. */
 function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
   return (
-    <section className="strip flex items-stretch">
+    <section className="flex items-stretch border-t border-subtle">
       <button
         type="button"
         onClick={onAction}
-        className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 px-3.5 py-2 text-left hover:bg-elevated"
+        className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 py-2.5 text-left hover:bg-elevated"
       >
         <span className="min-w-0">
-          <span className="block text-base font-semibold text-primary">{action}</span>
+          <span className="block text-base font-semibold text-accent">{action}</span>
           {text && <span className="block text-sm leading-snug text-secondary">{text}</span>}
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-accent" strokeWidth={2} />
@@ -180,7 +180,7 @@ export default function TodayView({
 
   const eventsSection = (
     <section className="space-y-1.5">
-      <SectionHead title="Termine" />
+      {dayEvents.length === 0 && <SectionHead title="Termine" />}
       <EventList events={dayEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />
       {!nextcloud?.enabled && (
         <button type="button" onClick={onOpenSyncSettings} className="btn btn-sm btn-ghost -ml-3">
@@ -190,13 +190,12 @@ export default function TodayView({
     </section>
   );
 
-  const weekStrip = <WeekStrip events={visibleEvents} tasks={tasks} from={day} onOpenDay={onOpenUpcoming} />;
+  const nextDays = <NextDays events={visibleEvents} tasks={tasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} />;
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
-      <div className="rack-in space-y-6">
-        {weekStrip}
+      <div className="space-y-7">
         {eventsSection}
         <section className="space-y-1.5">
           <SectionHead title="Wichtig" />
@@ -220,6 +219,7 @@ export default function TodayView({
             </div>
           </section>
         )}
+        {nextDays}
       </div>
     );
   }
@@ -227,8 +227,7 @@ export default function TodayView({
   const freeSlots = Math.max(0, MAX_IMPORTANT - important.length - importantDone);
 
   return (
-    <div className="space-y-6">
-      {weekStrip}
+    <div className="space-y-7">
       {prompt === 'close' && (
         <Prompt
           action="Tag abschließen"
@@ -265,7 +264,7 @@ export default function TodayView({
           <div className="rack">
             {stale.map((t) => (
               <div key={t.id} className="strip flex flex-wrap items-stretch">
-                <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words px-3.5 py-2.5 text-base leading-snug text-primary">
+                <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words py-2.5 pr-2 text-base leading-snug text-primary">
                   <span className="min-w-0">
                     {t.title}
                     {/* Ausweichplan genau dann zeigen, wenn er gebraucht wird */}
@@ -293,22 +292,20 @@ export default function TodayView({
 
       <section className="space-y-1.5">
         <SectionHead title="Heute wichtig">
-          {freeSlots > 0 && (
-            <span className="text-sm tabular-nums text-secondary">
-              {heavyDay ? 'Viele Termine, lieber wenig' : freeSlots === MAX_IMPORTANT ? 'höchstens drei' : `noch Platz für ${freeSlots === 1 ? 'eine' : 'zwei'}`}
-            </span>
+          {freeSlots > 0 && (heavyDay || freeSlots === MAX_IMPORTANT) && (
+            <span className="text-sm text-secondary">{heavyDay ? 'Heute hast du viele Termine' : 'höchstens drei'}</span>
           )}
         </SectionHead>
         <div className="rack">
           {important.map((task) => (
-            <TaskRow key={task.id} {...rowProps(task)} />
+            <TaskRow key={task.id} {...rowProps(task)} onToggleFocus={undefined} />
           ))}
           {freeSlots > 0 && (
-            <button type="button" onClick={onOpenFocusPicker} className="strip flex min-h-[52px] w-full items-center text-left text-base font-medium text-accent hover:bg-elevated">
-              <span className="flex w-[48px] shrink-0 items-center justify-center">
+            <button type="button" onClick={onOpenFocusPicker} className="strip flex min-h-[52px] w-full items-center text-left text-base font-semibold text-accent hover:bg-elevated">
+              <span className="flex w-[48px] shrink-0 items-center">
                 <Plus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </span>
-              Aussuchen
+              Aufgabe aussuchen
             </button>
           )}
         </div>
@@ -342,7 +339,7 @@ export default function TodayView({
                   key={task.id}
                   type="button"
                   onClick={() => onSelectTask(task)}
-                  className="strip flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-elevated"
+                  className="strip flex min-h-[48px] w-full items-center justify-between gap-3 py-2.5 text-left hover:bg-elevated"
                 >
                   <span className="min-w-0 break-words">
                     <span className="block text-base leading-snug text-primary">{task.title}</span>
@@ -357,6 +354,8 @@ export default function TodayView({
           </div>
         </section>
       )}
+
+      {nextDays}
 
       {done.length > 0 && (
         <section>

@@ -8,7 +8,8 @@ import TaskMeta from './TaskMeta';
 import { toISODate, isActiveFocusToday } from '../utils/dates';
 
 /**
- * Ein Streifen: links Kasten, Mitte Text, rechts Stern — überall gleich (Heute, Listen, Projekt, Erledigt).
+ * Eine Zeile: links Kasten, Mitte Text, rechts Stern. Überall gleich; unter „Heute wichtig“ ohne Stern,
+ * weil dort alles wichtig ist (dann ohne onToggleFocus).
  * Stretched-Button-Muster: die Mitte öffnet den Editor, Links und Aktionen liegen darüber.
  * `reschedule`: Liegengebliebenes trägt statt des Sterns „Verschieben“ (nur auf „Heute“).
  */
@@ -47,7 +48,7 @@ export default function TaskRow({
   };
 
   return (
-    <div className={`strip ${isImportant ? 'strip-held' : ''}`}>
+    <div className="strip">
       <div className="relative flex flex-wrap items-stretch">
         <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} label={isDone ? undefined : `„${task.title}“ abhaken`} />
 

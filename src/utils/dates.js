@@ -302,42 +302,21 @@ export function buildDays(events, fromIso, count) {
   return days;
 }
 
-/** Zeitfenster des Wochenstreifens: 7 bis 22 Uhr. Früheres und Späteres liegt am Rand. */
-const GLANCE_START = 7 * 60;
-const GLANCE_END = 22 * 60;
-const GLANCE_MIN = 45; // kürzere Termine wären als Block nicht mehr zu sehen
-
 /**
- * Wochenstreifen: je Tag die Termine als maßstäbliche Blöcke (Anteile 0 bis 1 des Zeitfensters)
- * und die Aufgaben mit Datum. `label` nennt dasselbe in Worten für Screenreader.
+ * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }]
  */
-export function weekGlance(events, tasks, fromIso, count = 7) {
-  const span = GLANCE_END - GLANCE_START;
+export function daysInWords(events, tasks, fromIso, count = 3) {
   return buildDays(events, fromIso, count).map(({ date, events: dayEvents }) => {
-    const blocks = [];
-    for (const ev of dayEvents) {
-      const start = ev.allDay ? null : parseTimeMinutes(ev.startTime);
-      if (start == null) continue;
-      const end = parseTimeMinutes(ev.endTime);
-      const length = Math.max(GLANCE_MIN, end != null && end > start ? end - start : 60);
-      const top = Math.min(Math.max(start, GLANCE_START), GLANCE_END - GLANCE_MIN);
-      const bottom = Math.min(Math.max(start + length, top + GLANCE_MIN), GLANCE_END);
-      blocks.push({ id: ev.id, top: (top - GLANCE_START) / span, height: (bottom - top) / span });
-    }
-    const dayTasks = tasksOnDay(tasks, date);
-    const { day, weekday, month } = dayParts(date);
-    const counts = [
-      dayEvents.length > 0 && (dayEvents.length === 1 ? '1 Termin' : `${dayEvents.length} Termine`),
-      dayTasks.length > 0 && (dayTasks.length === 1 ? '1 Aufgabe' : `${dayTasks.length} Aufgaben`)
-    ].filter(Boolean);
+    const { day, weekday } = dayParts(date);
     return {
       date,
-      day,
-      weekday: weekday.slice(0, 2),
-      allDay: dayEvents.some((ev) => ev.allDay),
-      blocks,
-      tasks: dayTasks.map(({ task, reason }) => ({ id: task.id, important: reason === 'important' })),
-      label: `${weekday}, ${day}. ${month}: ${counts.join(', ') || 'frei'}`
+      day: `${weekday.slice(0, 2)} ${day}`,
+      events: dayEvents
+        .map((ev) => (ev.allDay || !ev.startTime ? ev.title : `${ev.startTime.replace(/^0/, '')}\u00a0${ev.title}`))
+        .join(', '),
+      tasks: tasksOnDay(tasks, date)
+        .map(({ task }) => task.title)
+        .join(', ')
     };
   });
 }

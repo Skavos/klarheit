@@ -31,7 +31,7 @@ function ReviewItem({ children, actions }) {
   );
 }
 
-const itemButton = 'block min-h-[48px] w-full break-words px-3.5 py-2.5 text-left text-base leading-snug text-primary';
+const itemButton = 'block min-h-[48px] w-full break-words py-2.5 text-left text-base leading-snug text-primary';
 
 /** Listen aufräumen: Inbox, Liegengebliebenes, Projekte, Warten. Freiwillig, leere Schritte entfallen. */
 export default function TidySheet({
@@ -363,7 +363,7 @@ export default function TidySheet({
                     type="button"
                     onClick={() => setShowHealthy((v) => !v)}
                     aria-expanded={showHealthy}
-                    className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3.5 py-3 text-left hover:bg-elevated"
+                    className="flex min-h-[48px] w-full items-center justify-between gap-2 py-3 text-left hover:bg-elevated"
                   >
                     <span className="text-[0.9375rem] text-primary">
                       {projectAnalysis.missing.length === 0
@@ -411,7 +411,7 @@ export default function TidySheet({
                 type="button"
                 onClick={() => setShowSomeday((v) => !v)}
                 aria-expanded={showSomeday}
-                className="flex min-h-[48px] w-full items-center justify-between gap-2 px-3.5 py-3 text-left hover:bg-elevated"
+                className="flex min-h-[48px] w-full items-center justify-between gap-2 py-3 text-left hover:bg-elevated"
               >
                 <span className="text-[0.9375rem] text-primary">Kurz durch „Später“ schauen</span>
                 <ChevronDown className={`h-4 w-4 shrink-0 text-secondary transition-transform ${showSomeday ? 'rotate-180' : ''}`} />

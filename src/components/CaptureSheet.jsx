@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { CheckSquare, CalendarDays } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Segmented from './ui/Segmented';
 import Field from './ui/Field';
@@ -12,8 +11,8 @@ import { toISODate, addDays } from '../utils/dates';
 import { CONTEXT_TAGS } from '../utils/caldav';
 
 const MODES = [
-  { value: 'task', label: 'Aufgabe', icon: CheckSquare },
-  { value: 'event', label: 'Termin', icon: CalendarDays }
+  { value: 'task', label: 'Aufgabe' },
+  { value: 'event', label: 'Termin' }
 ];
 
 const LIST_NAME = { inbox: 'Inbox', next: '„Zu tun“', planned: '„Zu tun“', waiting: '„Warten“', someday: '„Später“' };

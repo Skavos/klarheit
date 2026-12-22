@@ -3,6 +3,7 @@ import { Inbox, ListTodo, CalendarDays, Plus, RefreshCw, Settings } from 'lucide
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
+import { tearOff } from './utils/tearOff';
 import { formatDate, dayParts, toISODate, addDays, daysBetween, isActiveFocusToday, isStaleTask, isWeekPlanDue } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -64,6 +65,7 @@ function AppShell() {
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
+  const pageRef = useRef(null); // das Kalenderblatt
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusNudgeTask, setFocusNudgeTask] = useState(null);
   const [toast, setToast] = useState(null);
@@ -345,10 +347,11 @@ function AppShell() {
       }
       if (res) previous.push(res.previous);
     }
+    window.scrollTo(0, 0);
+    if (view === 'today') tearOff(pageRef.current);
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
-    window.scrollTo(0, 0);
     showToast('Schönen Abend.', {
       undoAction: () => {
         store.updateSettings({ dayClosedAt: '' });
@@ -487,9 +490,9 @@ function AppShell() {
       {/* Desktop: Seitenleiste */}
       <aside className="hidden shrink-0 p-5 sm:flex sm:w-60 sm:flex-col sm:justify-between">
         <div className="space-y-6">
-          <p className="flex items-center justify-between px-3 text-lg font-bold tracking-[-0.01em]">
+          <p className="flex items-center justify-between page-title px-3 !text-on-canvas">
             Klarheit
-            {syncStatus.syncing && <RefreshCw className="h-4 w-4 animate-spin text-accent" strokeWidth={2} aria-label="Gleicht ab" />}
+            {syncStatus.syncing && <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-label="Gleicht ab" />}
           </p>
           <nav className="space-y-[3px]">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
@@ -498,7 +501,7 @@ function AppShell() {
                 type="button"
                 onClick={() => setView(id)}
                 aria-current={view === id ? 'page' : undefined}
-                className={`${navItem} ${view === id ? 'bg-surface font-semibold text-primary' : 'text-secondary hover:bg-elevated hover:text-primary'}`}
+                className={`${navItem} ${view === id ? 'bg-surface font-semibold text-primary' : 'text-on-canvas hover:underline'}`}
               >
                 <Icon className="h-5 w-5" strokeWidth={1.8} />
                 {label}
@@ -511,55 +514,54 @@ function AppShell() {
             Neu
           </button>
         </div>
-        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-secondary hover:bg-elevated hover:text-primary`}>
+        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-on-canvas hover:underline`}>
           <Settings className="h-5 w-5" strokeWidth={1.8} />
           Einstellungen
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 pb-24 sm:pb-12">
-        <div className="mx-auto max-w-2xl px-4 pt-4 sm:px-10 sm:pt-8">
-          <header className="pb-5">
-            <div className="flex items-center gap-2">
-              {view === 'today' ? (
-                /* Kein Kasten: hier gibt es nichts anzutippen */
-                <h1 key={shown.day} className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-3 ${dayClosed ? 'rack-in' : ''}`}>
-                  <span className="text-[3.25rem] font-extrabold leading-none tracking-[-0.045em]" aria-hidden="true">
-                    {shown.day}
-                  </span>
-                  <span className="min-w-0 leading-tight">
-                    <span className="block text-xl font-bold tracking-[-0.01em]">
-                      {dayClosed ? 'Morgen, ' : ''}
-                      {shown.weekday}
-                    </span>
-                    <span className="block text-[0.9375rem] text-secondary">
-                      <span className="sr-only">{shown.day}. </span>
-                      {shown.month}, KW {shown.week}
-                    </span>
-                  </span>
-                </h1>
+      <main className="min-w-0 flex-1 px-3 pb-20 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 sm:pb-12 sm:pt-8">
+        <div
+          ref={pageRef}
+          className={`sheet mx-auto max-w-2xl px-4 pb-8 sm:min-h-[80vh] sm:px-8 ${
+            view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)]' : 'min-h-[calc(100dvh-6.5rem)]'
+          }`}
+        >
+          <header className={view === 'today' ? 'pb-5 pt-4' : 'pb-4 pt-3'}>
+            {view === 'today' ? (
+              <h1 className="text-center">
+                <span className="day-name block">
+                  {shown.weekday}
+                </span>
+                <span className={`day-number block pb-3 pt-3 ${shown.weekday === 'Sonntag' ? 'text-sunday' : ''}`}>{shown.day}</span>
+                <span className="block text-[0.9375rem] text-secondary">
+                  {dayClosed ? 'Morgen, ' : ''}
+                  {shown.month}, Woche {shown.week}
+                </span>
+              </h1>
+            ) : (
+              <h1 className="page-title flex min-h-[48px] items-center pr-12">{PAGE_TITLE[view]}</h1>
+            )}
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
+              className={`absolute right-1 top-1 flex h-[48px] w-[48px] items-center justify-center hover:bg-elevated sm:hidden ${
+                syncStatus.syncing ? 'text-accent' : 'text-secondary'
+              }`}
+            >
+              {syncStatus.syncing ? (
+                <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} />
               ) : (
-                <h1 className="page-title flex min-h-[48px] flex-1 items-center">{PAGE_TITLE[view]}</h1>
+                <Settings className="h-5 w-5" strokeWidth={1.8} />
               )}
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
-                className={`-mr-3 flex h-[48px] w-[48px] shrink-0 rounded-lg items-center justify-center hover:bg-elevated sm:hidden ${
-                  syncStatus.syncing ? 'text-accent' : 'text-secondary'
-                }`}
-              >
-                {syncStatus.syncing ? (
-                  <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} />
-                ) : (
-                  <Settings className="h-5 w-5" strokeWidth={1.8} />
-                )}
-              </button>
-            </div>
+            </button>
             {view === 'today' && data.settings.dayClosedAt === today && (
-              <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost -ml-3 mt-1">
-                {dayClosed ? 'Noch einmal heute ansehen' : 'Zu morgen'}
-              </button>
+              <div className="mt-1 text-center">
+                <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost">
+                  {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
+                </button>
+              </div>
             )}
           </header>
 
@@ -571,7 +573,7 @@ function AppShell() {
 
           {!syncStatus.offline && syncStatus.error && (
             <div className="strip mb-5 flex items-stretch text-sm">
-              <span className="flex min-w-0 flex-1 items-center break-words px-3.5 py-2.5 text-danger">{syncStatus.error}</span>
+              <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
               <button type="button" onClick={() => store.syncNow()} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
                 Noch einmal
               </button>
@@ -634,6 +636,7 @@ function AppShell() {
               onPlanWeek={() => setWeekPlanOpen(true)}
             />
           )}
+          <div className="sheet-rest" aria-hidden="true" />
         </div>
       </main>
 
@@ -675,9 +678,9 @@ function AppShell() {
 
       {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Streifen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-surface sm:hidden">
-          <div className="grid h-16 grid-cols-4">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-canvas text-on-canvas sm:hidden">
+          <div className="grid h-16 grid-cols-[1fr_1fr_1fr_84px]">
+            {NAV_ITEMS.map(({ id, label }) => {
               const active = view === id;
               return (
                 <button
@@ -688,10 +691,9 @@ function AppShell() {
                     window.scrollTo(0, 0);
                   }}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[0.8125rem] ${active ? 'font-semibold text-accent' : 'text-secondary'}`}
+                  className="flex items-center justify-center text-[min(1rem,4.6vw)]"
                 >
-                  <Icon className="h-5 w-5" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" />
-                  <span className="tabular-nums">
+                  <span className={`border-b-[3px] pb-0.5 pt-[5px] tabular-nums ${active ? 'border-current font-bold' : 'border-transparent'}`}>
                     {label}
                     {id === 'inbox' && inboxCount > 0 && ` ${inboxCount}`}
                   </span>
@@ -702,11 +704,9 @@ function AppShell() {
               type="button"
               onClick={openContextCapture}
               aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu'}
-              className="flex items-center justify-center active:opacity-80"
+              className="flex items-center justify-center bg-focus text-on-accent active:opacity-80"
             >
-              <span className="flex h-11 w-16 items-center justify-center rounded-lg bg-focus text-on-accent">
-                <Plus className="h-6 w-6" strokeWidth={2.2} />
-              </span>
+              <Plus className="h-7 w-7" strokeWidth={2} />
             </button>
           </div>
         </nav>
@@ -853,7 +853,7 @@ function AppShell() {
               setFocus(focusNudgeTask);
               setFocusNudgeTask(null);
             }}
-            className="strip flex min-h-[48px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left text-base leading-snug hover:bg-elevated"
+            className="strip flex min-h-[48px] w-full items-center justify-between gap-3 py-2 text-left text-base leading-snug hover:bg-elevated"
           >
             <span className="min-w-0 break-words text-primary">{ft.title}</span>
             <span className="shrink-0 text-sm font-semibold text-accent">Tauschen</span>

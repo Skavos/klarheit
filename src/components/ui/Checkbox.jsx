@@ -13,7 +13,7 @@ export default function Checkbox({ checked, onChange, label, className = '' }) {
       />
       <span
         aria-hidden="true"
-        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border-2 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent-text)] ${
+        className={`flex h-5 w-5 shrink-0 items-center justify-center border-2 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent-text)] ${
           checked ? 'border-focus bg-focus text-on-accent' : 'border-strong bg-surface'
         }`}
       >

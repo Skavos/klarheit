@@ -2,7 +2,7 @@
 
 Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 
-- **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien. Der **Wochenstreifen** auf „Heute“ zeigt sieben Tage auf einen Blick, ein Tipp auf einen Tag öffnet Termine und Aufgaben zusammen. Schnelle Einzeltermine lassen sich direkt über **+ → Termin** anlegen (synchron mit Fossify Calendar / Nextcloud).
+- **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien. „Nächste Tage“ zeigt Termine und Aufgaben zusammen. Schnelle Einzeltermine lassen sich direkt über **+ → Termin** anlegen (synchron mit Fossify Calendar / Nextcloud).
 - **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Tags, Erinnerungen & direkt einstellbaren Wiederholungen).
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist.
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
@@ -26,6 +26,6 @@ npm run dev
 npm test   # Tageslogik, Abgleich, Formatierung und Farbkontraste (WCAG)
 ```
 
-Design-Tokens (Farben, Kontraste, Radien) liegen zentral in `src/index.css`, gemeinsame UI-Bausteine in `src/components/ui/` (Sheet, Bestätigungsdialog, Chip, Segmented, Checkbox, Datumsfeld, Tageslisten).
+Gestaltung nach dem Vorbild eines Abreißkalenders: Farben, Schriften und Regeln liegen zentral in `src/index.css`, gemeinsame UI-Bausteine in `src/components/ui/` (Sheet, Bestätigungsdialog, Chip, Segmented, Checkbox, Datumsfeld, Tageslisten).
 
 Desktop-Shortcuts: `N` = Schnellerfassung, `E` = Neuer Termin, `R` = Abgleichen, `1`/`2`/`3` = Heute / Inbox / Listen, `Esc` = Fenster schließen.

@@ -1,8 +1,8 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import TaskMeta from '../TaskMeta';
 
-/** Streifen zum Auswählen (Mehrfachauswahl): gleicher Stern wie in den Listen, ganze Zeile antippbar. */
+/** Zeile zum Auswählen (Mehrfachauswahl): Haken rechts, ganze Zeile antippbar. */
 export default function PickRow({ task, picked, disabled = false, projectName = '', showContexts = false, onToggle }) {
   return (
     <button
@@ -10,14 +10,16 @@ export default function PickRow({ task, picked, disabled = false, projectName = 
       onClick={onToggle}
       aria-pressed={picked}
       disabled={disabled}
-      className={`strip flex w-full items-stretch text-left ${picked ? 'strip-held' : 'hover:bg-elevated'} ${disabled ? 'opacity-75' : ''}`}
+      className={`strip flex w-full items-stretch text-left ${picked ? 'font-semibold' : 'hover:bg-elevated'} ${disabled ? 'opacity-75' : ''}`}
     >
-      <span className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2.5 pl-3.5 pr-2">
+      <span className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-2">
         <span className="block break-words text-base leading-snug text-primary">{task.title}</span>
         <TaskMeta task={task} projectName={projectName} showContexts={showContexts} />
       </span>
-      <span className={`flex w-[48px] shrink-0 items-center justify-center ${picked ? 'text-accent' : 'text-muted'}`}>
-        <Star className="h-5 w-5" strokeWidth={1.8} fill={picked ? 'currentColor' : 'none'} aria-hidden="true" />
+      <span className="flex w-[40px] shrink-0 items-center justify-end" aria-hidden="true">
+        <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 ${picked ? 'border-focus bg-focus text-on-accent' : 'border-strong'}`}>
+          {picked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+        </span>
       </span>
     </button>
   );

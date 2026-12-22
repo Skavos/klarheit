@@ -155,7 +155,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
 
       {step === 1 && (
         <div className="space-y-3">
-          <p className="text-sm text-secondary">Höchstens drei. Alles andere darf, muss aber nicht.</p>
+          <p className="text-sm text-secondary">Höchstens drei. Der Rest kann warten.</p>
           <div className="rack">
             {visible.map((t) => (
               <PickRow key={t.id} task={t} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
@@ -189,7 +189,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, hiddenCale
           {picked.map((t) => {
             const plan = plans[t.id] || {};
             return (
-              <section key={t.id} className="strip space-y-3 p-3.5">
+              <section key={t.id} className="strip space-y-3 py-3.5">
                 <h3 className="break-words text-base font-semibold leading-snug text-primary">{t.title}</h3>
                 <div role="group" aria-label={`Tag für „${t.title}“`} className="flex flex-wrap gap-[3px]">
                   {weekDates.map((d) => {

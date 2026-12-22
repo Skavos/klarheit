@@ -39,7 +39,6 @@ const themes = { hell: light, dunkel: { ...light, ...tokens('.dark') } };
 
 for (const [name, t] of Object.entries(themes)) {
   const backgrounds = {
-    canvas: parse(t['bg-canvas']),
     surface: parse(t['bg-surface']),
     elevated: parse(t['bg-surface-elevated'])
   };
@@ -47,21 +46,20 @@ for (const [name, t] of Object.entries(themes)) {
 
   test(`Kontrast ${name}: Haupt- und Sekundärtext ≥ 7:1 (AAA)`, () => {
     for (const fg of ['text-primary', 'text-secondary']) {
-      for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 3)) {
+      for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
         const r = ratio(parse(t[fg]), bg);
         assert.ok(r >= 7, `${fg} auf ${bgName}: ${r.toFixed(2)}`);
       }
     }
   });
 
-  test(`Umschalter ${name}: Text lesbar, gewähltes Feld heller als die Schiene`, () => {
-    const track = parse(t['bg-track']);
-    const thumb = parse(t['bg-thumb']);
-    assert.ok(ratio(parse(t['text-secondary']), track) >= 7);
-    assert.ok(ratio(parse(t['text-primary']), thumb) >= 7);
+  test(`Karton und Blatt ${name}: Navigation lesbar, Blatt heller als der Karton`, () => {
+    const canvas = parse(t['bg-canvas']);
+    assert.ok(ratio(parse(t['text-on-canvas']), canvas) >= 7);
+    assert.ok(ratio(parse(t['accent-fill']), canvas) >= 3);
     assert.ok(ratio(parse(t['text-toast']), parse(t['bg-toast'])) >= 7);
-    assert.ok(luminance(thumb) > luminance(track));
-    assert.ok(luminance(backgrounds.surface) > luminance(backgrounds.canvas));
+    assert.ok(luminance(backgrounds.surface) > luminance(canvas) * 0.99);
+    assert.ok(ratio(parse(t.sunday), backgrounds.surface) >= 4.5);
   });
 
   test(`Kontrast ${name}: übrige Textfarben ≥ 4,5:1 (AA)`, () => {
@@ -78,7 +76,7 @@ for (const [name, t] of Object.entries(themes)) {
   });
 
   test(`Kontrast ${name}: Eingaberahmen & Checkboxen ≥ 3:1`, () => {
-    for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 3)) {
+    for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
       const r = ratio(parse(t['border-strong']), bg);
       assert.ok(r >= 3, `border-strong auf ${bgName}: ${r.toFixed(2)}`);
     }

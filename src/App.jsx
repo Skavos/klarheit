@@ -5,8 +5,8 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, parkText, isOverdue, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount } from './utils/dates';
-import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, parkText, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, importantDoneCount } from './utils/dates';
+import { computeNextRecurrence } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
@@ -14,14 +14,13 @@ import TodayView, { MAX_IMPORTANT } from './components/TodayView';
 import InboxView from './components/InboxView';
 import ListsView from './components/ListsView';
 import TaskSheet from './components/TaskSheet';
+import { LIST_NAMES } from './components/TaskMeta';
 import ProjectSheet from './components/ProjectSheet';
 import CaptureSheet from './components/CaptureSheet';
 import EventSheet from './components/EventSheet';
 import FocusPickerSheet from './components/FocusPickerSheet';
 import UpcomingSheet from './components/UpcomingSheet';
 import DayCloseSheet from './components/DayCloseSheet';
-import WeekPlanSheet from './components/WeekPlanSheet';
-import TidySheet from './components/TidySheet';
 import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
@@ -62,15 +61,14 @@ function AppShell() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
-  const [weekPlanOpen, setWeekPlanOpen] = useState(false);
-  const [tidyOpen, setTidyOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [upcomingDay, setUpcomingDay] = useState(''); // „Nächste Tage“, aufgeschlagen bei diesem Tag
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
   const pageRef = useRef(null); // das Kalenderblatt
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [focusNudgeTask, setFocusNudgeTask] = useState(null);
+  const [focusNudge, setFocusNudge] = useState(null); // { task, also }: „Heute wichtig“ ist schon voll
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -81,7 +79,7 @@ function AppShell() {
     () => eventsByDay(data.events.filter((e) => !hiddenCalendars.includes(e.calendarHref))),
     [data.events, data.settings.nextcloud?.hiddenCalendars]
   );
-  // Schritte ohne eigene Frist zeigen das Zieldatum ihres Projekts
+  // Aufgaben ohne eigenes „Fällig“ zeigen das ihres Projekts
   const tasks = useMemo(() => withGoalDates(data.tasks), [data.tasks]);
   const selectEvent = useCallback((ev) => setSelectedEvent(ev.source || ev), []);
 
@@ -126,9 +124,6 @@ function AppShell() {
     if (selectedProjectId && !selectedProject) setSelectedProjectId(null);
   }, [selectedTaskId, selectedTask, selectedProjectId, selectedProject]);
 
-  const weekPlanDue =
-    data.tasks.filter((t) => t.status === 'next').length >= 3 &&
-    isWeekPlanDue({ plannedAt: data.settings.lastReviewAt, snoozedAt: data.settings.reviewSnoozedAt }, today);
   const backupDue = isBackupDue(
     {
       savedAt: data.settings.lastBackupAt,
@@ -138,26 +133,22 @@ function AppShell() {
     },
     today
   );
-  const untidyCount = data.tasks.filter(
-    (t) => t.status === 'inbox' || (['next', 'waiting', 'someday'].includes(t.status) && isOverdue(t, today)) || isStaleTask(t, today)
-  ).length;
-
   const anySheetOpen = Boolean(
     selectedTaskId ||
       selectedProjectId ||
       selectedEvent ||
       captureOpen ||
       focusPickerOpen ||
-      weekPlanOpen ||
-      tidyOpen ||
       upcomingDay ||
       dayCloseOpen ||
       settingsOpen ||
-      focusNudgeTask
+      focusNudge
   );
 
-  useBackButton(anySheetOpen || view !== 'today', () => {
-    if (!closeTopSheet()) setView('today');
+  useBackButton(anySheetOpen || searching || view !== 'today', () => {
+    if (closeTopSheet()) return;
+    if (searching) setSearching(false);
+    else setView('today');
   });
 
   const dayClosed = data.settings.dayClosedAt === today && !peekToday;
@@ -236,8 +227,7 @@ function AppShell() {
           rrule: nextRec.rrule,
           series: nextRec.series,
           isFocus: false,
-          focusDate: '',
-          deferCount: 0
+          focusDate: ''
         });
         if (wasFocusTask) store.recordFocusDoneToday(task.id, true);
         if (res) {
@@ -264,31 +254,14 @@ function AppShell() {
     const isProject = task.status === 'projects';
     const parentProject = !isProject && task.projectId ? openProjects.find((p) => p.id === task.projectId) : null;
 
-    let needsNext = false;
     const left = isProject ? data.tasks.filter((t) => t.projectId === task.id && t.status !== 'done').length : 0;
     let toastText = !isProject ? 'Erledigt' : left > 0 ? `Projekt abgeschlossen, ${left} ${left === 1 ? 'Aufgabe bleibt' : 'Aufgaben bleiben'} offen` : 'Projekt abgeschlossen';
-    if (parentProject) {
-      const remaining = data.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t));
-      if (!findProjectSteps(parentProject, remaining, today).hasAnyStep) {
-        toastText = `Erledigt. „${parentProject.title}“ hat jetzt keinen nächsten Schritt.`;
-        needsNext = true;
-      }
-    }
+    const wasLast = parentProject && !data.tasks.some((t) => t.projectId === parentProject.id && t.id !== task.id && t.status !== 'done');
+    if (wasLast) toastText = `Erledigt. In „${parentProject.title}“ ist nichts mehr offen.`;
 
     showToast(toastText, {
       undoAction: () => store.restoreTask(res.previous),
-      // Anschluss nur anbieten, wenn das Projekt sonst stehen bleibt
-      secondaryAction: needsNext
-        ? {
-            label: 'Schritt anlegen',
-            onClick: () =>
-              openCapture({
-                heading: `Nächster Schritt: ${parentProject.title}`,
-                status: 'next',
-                projectId: parentProject.id
-              })
-          }
-        : null
+      secondaryAction: wasLast ? { label: 'Neue Aufgabe', onClick: () => handleAddToProject(parentProject) } : null
     });
   };
 
@@ -297,76 +270,53 @@ function AppShell() {
     if (deleted) showToast('Aufgabe gelöscht', { undoAction: () => store.restoreTask(deleted) });
   };
 
-  const handleDeferTask = (task, date) => handleMove(task, movePatch(task, date, today), movedText(task, date, today));
+  // Jede Änderung mit Rückmeldung und Rückweg (Eingang, Verschieben, „Später“)
+  const handleMove = (task, patch, message) => {
+    const res = store.updateTask(task.id, patch);
+    if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
+  };
 
-  // „Kleiner machen“: Der kleinere Schritt steht heute an. Eine Frist bekommt er dadurch nicht
-  const handleShrink = (task, title) =>
-    handleMove(task, { title, deferCount: 0, ...(task.dueDate || task.hasRecurrence ? {} : { startDate: today }) }, 'Geändert, steht heute an');
+  const handleMoveTask = (task, date) => handleMove(task, movePatch(task, date, today), movedText(task, date, today));
 
-  const handleBulkReschedule = (list, date) => {
+  const handleMoveAll = (list, date) => {
     const previous = list
       .map((t) => store.updateTask(t.id, movePatch(t, date, today)))
       .filter(Boolean)
       .map((r) => r.previous);
     if (previous.length > 0) {
-      showToast(`${previous.length} Aufgaben geplant für ${dayInWords(date, today)}${list.some((t) => t.dueDate) ? ', Fristen bleiben' : ''}`, {
+      showToast(`${previous.length} Aufgaben: Start ${dayInWords(date, today)}${list.some((t) => t.dueDate) ? ', Fällig bleibt' : ''}`, {
         undoAction: () => previous.forEach((p) => store.restoreTask(p))
       });
     }
   };
 
-  // Einsortieren mit Rückmeldung und Rückweg (Eingang, Aufräumen, „Später“)
-  const handleMove = (task, patch, message) => {
-    const res = store.updateTask(task.id, patch);
-    if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous), secondaryAction: askWhen(res.updated) });
-  };
-
-  // Wartendes meldet sich nur, wenn es einen Tag zum Nachfragen hat: gleich anbieten
-  const askWhen = (task) =>
-    task.status === 'waiting' && selectedTaskId !== task.id ? { label: 'Nachfragen am', onClick: () => setSelectedTaskId(task.id) } : null;
-
   const handlePark = (task) => handleMove(task, parkPatch(task, today), parkText(task, today));
 
-  const setFocus = (task) =>
-    store.updateTask(task.id, planPatch(task, today, today));
-
-  const handleMakeImportant = (task) => {
-    if (isActiveFocusToday(task, today)) return;
-    if (activeFocusTasks.length >= MAX_IMPORTANT) {
-      setFocusNudgeTask(task);
-      return;
-    }
-    const res = setFocus(task);
-    if (res) showToast('Steht bei „Heute wichtig“', { undoAction: () => store.restoreTask(res.previous) });
+  /** `also`: was der Knopf außerdem sagt, z. B. aus dem Eingang in „Zu tun“ */
+  const setImportant = (task, also = {}) => {
+    const res = store.updateTask(task.id, { ...importantPatch(task, today), ...also });
+    if (res) showToast(also.status ? importantText(task, today).replace('Steht bei „Heute wichtig“', 'In „Zu tun“, heute wichtig') : importantText(task, today), { undoAction: () => store.restoreTask(res.previous) });
   };
 
-  // „Geplant für“ in der Aufgabe: heute geht über die Obergrenze von drei
-  const handlePlan = (task, date) => {
-    if (date === today) handleMakeImportant(task);
-    else store.updateTask(task.id, planPatch(task, date, today));
+  const handleMakeImportant = (task, also) => {
+    if (isActiveFocusToday(task, today)) return;
+    if (activeFocusTasks.length >= MAX_IMPORTANT) setFocusNudge({ task, also });
+    else setImportant(task, also);
   };
 
   const handleApplyFocus = (ids) => {
     setFocusPickerOpen(false);
-    for (const t of data.tasks) if (ids.includes(t.id)) setFocus(t);
+    for (const t of data.tasks) if (ids.includes(t.id)) store.updateTask(t.id, importantPatch(t, today));
   };
 
-  // Tagesabschluss: Ausgesuchtes gilt morgen als wichtig, der Rest von heute geht zurück in „Zu tun“
+  // Tag abschließen: Ausgesuchtes ist morgen wichtig. Was offen bleibt, steht morgen unter „Steht auch an“
   const handleCloseDay = (ids) => {
     const tomorrow = addDays(today, 1);
-    const picked = new Set(ids);
     const previous = [];
-    let released = 0;
     for (const t of data.tasks) {
-      if (t.status === 'done' || t.status === 'projects') continue;
-      const wasPicked = t.isFocus && (t.focusDate || today) <= tomorrow;
-      let res = null;
-      if (picked.has(t.id)) {
-        res = store.updateTask(t.id, planPatch(t, tomorrow, today, true));
-      } else if (wasPicked) {
-        res = store.updateTask(t.id, { isFocus: false, focusDate: '' });
-        released += 1;
-      }
+      const picked = ids.includes(t.id);
+      if (!picked && !(t.isFocus && t.focusDate === tomorrow)) continue;
+      const res = store.updateTask(t.id, picked ? tomorrowPatch(t, today) : { isFocus: false, focusDate: '' });
       if (res) previous.push(res.previous);
     }
     window.scrollTo(0, 0);
@@ -374,7 +324,7 @@ function AppShell() {
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
-    showToast(released > 0 ? `Tag abgeschlossen, ${released} zurück in „Zu tun“` : 'Tag abgeschlossen', {
+    showToast('Tag abgeschlossen', {
       undoAction: () => {
         store.updateSettings({ dayClosedAt: '' });
         previous.forEach((t) => store.restoreTask(t));
@@ -382,70 +332,7 @@ function AppShell() {
     });
   };
 
-  const handleConfirmStaleFocus = (task) => {
-    if (activeFocusTasks.length >= MAX_IMPORTANT) {
-      setFocusNudgeTask(task);
-      return;
-    }
-    store.updateTask(task.id, { isFocus: true, focusDate: today });
-  };
-
-  const handleReleaseStaleFocus = (task) => {
-    const res = store.updateTask(task.id, { isFocus: false, focusDate: '' });
-    if (res) showToast('Zurück in „Zu tun“', { undoAction: () => store.restoreTask(res.previous) });
-  };
-
-  const handleReleaseAllStaleFocus = (staleList) => {
-    const previous = staleList.map((t) => store.updateTask(t.id, { isFocus: false, focusDate: '' })).filter(Boolean);
-    showToast('Zurück in „Zu tun“', {
-      undoAction: () => previous.forEach((r) => store.restoreTask(r.previous))
-    });
-  };
-
-  const handleSpawnNextAction = (project) =>
-    openCapture({ heading: `Nächster Schritt: ${project.title}`, status: 'next', projectId: project.id });
-
-  // Aufräumen: Nachfragen legt eine Aufgabe in „Zu tun“ an
-  const handleFollowUp = (task) => {
-    const base = task.title.replace(/^(Nachhaken|Nachfragen):\s*/i, '');
-    const who = (task.waitingFor || '').trim();
-    const created = store.addTask({
-      title: `Nachfragen: ${base}${who ? ` (${who})` : ''}`,
-      status: 'next',
-      projectId: task.projectId || ''
-    });
-    showToast(`„${created.title}“ steht in „Zu tun“`, {
-      undoAction: () => store.deleteTask(created.id)
-    });
-  };
-
-  // Wochenplan: Ausgesuchtes ist am gewählten Tag wichtig und taucht dort von selbst auf
-  const handleApplyWeek = (plans, removedIds) => {
-    const previous = [];
-    const lastPlanned = data.settings.lastReviewAt;
-    const patch = (id, changes) => {
-      const res = store.updateTask(id, changes);
-      if (res) previous.push(res.previous);
-    };
-    removedIds.forEach((id) => patch(id, { isFocus: false, focusDate: '' }));
-    for (const { id, date, whenWhere = '', planB = '' } of plans) {
-      const task = data.tasks.find((t) => t.id === id);
-      patch(id, {
-        ...planPatch(task || {}, date, today, true),
-        whenWhere: whenWhere.trim(),
-        planB: planB.trim()
-      });
-    }
-    store.updateSettings({ lastReviewAt: today });
-    showToast(plans.length > 0 ? 'Woche geplant' : 'Nichts eingeplant', {
-      // Aufräumen ist ein Angebot, kein Pflichtteil der Planung
-      secondaryAction: untidyCount > 0 ? { label: 'Aufräumen', onClick: () => setTidyOpen(true) } : null,
-      undoAction: () => {
-        store.updateSettings({ lastReviewAt: lastPlanned });
-        previous.forEach((t) => store.restoreTask(t));
-      }
-    });
-  };
+  const handleAddToProject = (project) => openCapture({ heading: `Neue Aufgabe in „${project.title}“`, status: 'next', projectId: project.id });
 
   // --- Projekte ---
 
@@ -489,15 +376,18 @@ function AppShell() {
 
   const handleAddTask = (partial) => {
     const created = store.addTask(partial);
-    let where = 'Im Eingang';
-    if (created.status === 'projects') where = 'Projekt angelegt';
-    else if (created.isFocus) where = 'Steht bei „Heute wichtig“';
-    else if (created.status === 'next' && created.startDate > today)
-      where = `Geplant für ${dayInWords(created.startDate, today)}`;
-    else if (created.status === 'next') where = 'In „Zu tun“';
-    else if (created.status === 'waiting') where = 'In „Warten“';
-    else if (created.status === 'someday') where = 'In „Später“';
-    showToast(where, { undoAction: () => store.deleteTask(created.id), secondaryAction: askWhen(created) });
+    const where =
+      created.status === 'projects'
+        ? 'Projekt angelegt'
+        : [
+            created.status === 'inbox' ? 'Im Eingang' : `In „${LIST_NAMES[created.status]}“`,
+            created.isFocus && 'heute wichtig',
+            created.startDate && `Start ${dayInWords(created.startDate, today)}`,
+            created.dueDate && `fällig ${dayInWords(created.dueDate, today)}`
+          ]
+            .filter(Boolean)
+            .join(', ');
+    showToast(where, { undoAction: () => store.deleteTask(created.id) });
     return created;
   };
 
@@ -520,7 +410,10 @@ function AppShell() {
               <button
                 key={id}
                 type="button"
-                onClick={() => setView(id)}
+                onClick={() => {
+                  setView(id);
+                  setSearching(false);
+                }}
                 aria-current={view === id ? 'page' : undefined}
                 className={`${navItem} ${view === id ? 'bg-surface font-semibold text-primary' : 'text-on-canvas hover:underline'}`}
               >
@@ -563,10 +456,10 @@ function AppShell() {
             ) : (
               <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-3 pr-12 sm:pr-0">
                 <h1 className="page-title">{PAGE_TITLE[view]}</h1>
-                {/* Gilt für alle Listen, darum neben dem Titel; selten, darum leise */}
-                {view === 'lists' && (
-                  <button type="button" onClick={() => setTidyOpen(true)} className="btn btn-sm btn-ghost -ml-3">
-                    Aufräumen
+                {/* Gilt für alle Listen, darum neben dem Titel */}
+                {view === 'lists' && !searching && (
+                  <button type="button" onClick={() => setSearching(true)} className="btn btn-sm btn-ghost -ml-3">
+                    Suchen
                   </button>
                 )}
               </div>
@@ -626,22 +519,17 @@ function AppShell() {
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={setUpcomingDay}
               onOpenDayClose={() => setDayCloseOpen(true)}
-              onPlanWeek={() => setWeekPlanOpen(true)}
-              onSnoozeWeekPlan={() => store.updateSettings({ reviewSnoozedAt: today })}
+              onDismissMoved={() => store.updateSettings({ fieldsMoved: false })}
               onSelectEvent={selectEvent}
               onToggleDone={handleToggleDone}
-              onConfirmStaleFocus={handleConfirmStaleFocus}
-              onReleaseStaleFocus={handleReleaseStaleFocus}
-              onReleaseAllStaleFocus={handleReleaseAllStaleFocus}
               onSelectTask={selectItem}
-              onDeferTask={handleDeferTask}
+              onMoveTask={handleMoveTask}
               onPark={handlePark}
               onDeleteTask={handleDeleteTask}
-              onBulkReschedule={handleBulkReschedule}
-              onShrink={handleShrink}
+              onMoveAll={handleMoveAll}
               welcomeBack={awayDays >= 3}
               dayClosed={dayClosed}
-              weekPlanDue={weekPlanDue}
+              fieldsMoved={Boolean(data.settings.fieldsMoved)}
               backupDue={backupDue}
               savedBefore={Boolean(data.settings.lastBackupAt)}
               onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
@@ -670,8 +558,9 @@ function AppShell() {
               freeSlots={dayClosed ? 0 : freeSlots}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
-              onSpawnNextAction={handleSpawnNextAction}
-              onPlanWeek={() => setWeekPlanOpen(true)}
+              onAddToProject={handleAddToProject}
+              searching={searching}
+              onCloseSearch={() => setSearching(false)}
             />
           )}
           <div className="sheet-rest" aria-hidden="true" />
@@ -726,6 +615,7 @@ function AppShell() {
                   type="button"
                   onClick={() => {
                     setView(id);
+                    setSearching(false);
                     window.scrollTo(0, 0);
                   }}
                   aria-current={active ? 'page' : undefined}
@@ -785,6 +675,7 @@ function AppShell() {
         nextcloud={data.settings.nextcloud}
         onSelectEvent={selectEvent}
         onSelectTask={selectItem}
+        onAdd={(date) => openCapture({ startDate: date, eventDate: date })}
       />
 
       <DayCloseSheet
@@ -804,29 +695,6 @@ function AppShell() {
         onDeleteEvent={handleDeleteEvent}
         calendars={data.settings.nextcloud?.calendars || []}
         nextcloudConnected={syncStatus.connected}
-      />
-
-      <WeekPlanSheet
-        open={weekPlanOpen}
-        onClose={() => setWeekPlanOpen(false)}
-        tasks={tasks}
-        events={events}
-        onAddTask={store.addTask}
-        onApply={handleApplyWeek}
-      />
-
-      <TidySheet
-        open={tidyOpen}
-        onClose={() => setTidyOpen(false)}
-        tasks={tasks}
-        onAddTask={store.addTask}
-        onUpdateTask={store.updateTask}
-        onMove={handleMove}
-        onMakeImportant={handleMakeImportant}
-        onToggleDone={handleToggleDone}
-        onDeleteTask={handleDeleteTask}
-        onSelectTask={selectItem}
-        onFollowUp={handleFollowUp}
       />
 
       {selectedProject && (
@@ -855,14 +723,14 @@ function AppShell() {
             setSelectedTaskId(null);
             handleToggleDone(t);
           }}
-          onPlan={handlePlan}
+          onMakeImportant={handleMakeImportant}
         />
       )}
 
-      {/* Sanftes WIP-Limit (3 Fokus-Aufgaben) — als Sheet, damit es auch über Editoren sichtbar ist */}
+      {/* Höchstens drei: als Fenster, damit es auch über der Aufgabe sichtbar ist */}
       <Sheet
-        open={Boolean(focusNudgeTask)}
-        onClose={() => setFocusNudgeTask(null)}
+        open={Boolean(focusNudge)}
+        onClose={() => setFocusNudge(null)}
         title="Heute sind schon drei wichtig"
         subtitle="Welche soll dafür warten?"
         size="sm"
@@ -871,14 +739,14 @@ function AppShell() {
             <button
               type="button"
               onClick={() => {
-                setFocus(focusNudgeTask);
-                setFocusNudgeTask(null);
+                setImportant(focusNudge.task, focusNudge.also);
+                setFocusNudge(null);
               }}
               className="btn btn-ghost -ml-3"
             >
               Trotzdem dazunehmen
             </button>
-            <button type="button" onClick={() => setFocusNudgeTask(null)} className="btn btn-secondary">
+            <button type="button" onClick={() => setFocusNudge(null)} className="btn btn-secondary">
               So lassen
             </button>
           </div>
@@ -890,9 +758,10 @@ function AppShell() {
             key={ft.id}
             type="button"
             onClick={() => {
-              store.updateTask(ft.id, { isFocus: false, focusDate: '' });
-              setFocus(focusNudgeTask);
-              setFocusNudgeTask(null);
+              const { task, also } = focusNudge;
+              const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(task.id, { ...importantPatch(task, today), ...also })];
+              setFocusNudge(null);
+              showToast('Getauscht', { undoAction: () => swapped.forEach((x) => x && store.restoreTask(x.previous)) });
             }}
             className="strip flex min-h-[48px] w-full items-center justify-between gap-3 py-2 text-left text-base leading-snug hover:bg-elevated"
           >

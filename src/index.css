@@ -170,6 +170,10 @@
   .notice {
     @apply -mx-4 bg-[var(--accent-soft)] px-4 sm:-mx-8 sm:px-8;
   }
+  /* Aufgeklapptes auf der Seite: Platz für die Navigation darunter */
+  .reveal {
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
   .strip-cell {
     @apply border-l border-subtle;
   }

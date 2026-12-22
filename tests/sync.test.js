@@ -12,8 +12,8 @@ test('Neue Aufgaben landen in ihrer Liste und kommen auf dem zweiten Gerät gena
   const w = await world();
   const a = w.device();
   a.task.add({ title: 'Milch' });
-  a.task.add({ title: 'Bericht', status: 'next', dueDate: '2027-01-05', startDate: '2027-01-02', isFocus: true, focusDate: '2027-01-03', details: 'Zeile 1\nZeile 2; mit, Zeichen \\n', whenWhere: 'nach dem Essen, am Tisch', contexts: ['@deep'], otherCategories: ['Haus, Hof'], deferCount: 2 });
-  a.task.add({ title: 'Antwort von A', status: 'waiting', waitingFor: 'A' });
+  a.task.add({ title: 'Bericht', status: 'next', dueDate: '2027-01-05', startDate: '2027-01-02', isFocus: true, focusDate: '2027-01-03', details: 'Zeile 1\nZeile 2; mit, Zeichen \\n', otherCategories: ['Haus, Hof'] });
+  a.task.add({ title: 'Antwort von A', status: 'waiting' });
   assert.equal(await a.sync(), true);
   assert.deepEqual(await w.server.titles(), { eingang: ['Milch'], next: ['Bericht'], warten: ['Antwort von A'] });
   assert.deepEqual(a.queue(), []);
@@ -242,6 +242,29 @@ test('Tasks.org: Uhrzeit, Erinnerung und eigene Angaben überstehen Bearbeiten u
   await a.sync();
   const text = await ics(w, L.warten);
   for (const line of ['DUE;TZID=Europe/Berlin:20270107T143000', 'STATUS:IN-PROCESS', 'PERCENT-COMPLETE:40', 'X-APPLE-SORT-ORDER:7', 'TRIGGER;RELATED=END:-PT15M', 'DESCRIPTION:Alarm']) assert.ok(text.includes(line), line);
+});
+
+test('Frühere Felder: lesen allein schreibt nichts, die erste Änderung nimmt sie in die Beschreibung mit', async () => {
+  const w = await world();
+  await w.server.put(`${L.warten}t.ics`, ['UID:t', 'SUMMARY:Antwort', 'DESCRIPTION:Wegen Raum', 'X-KLARHEIT-WAITING-FOR:Anna', 'CATEGORIES:@leicht,Uni']);
+  const before = await ics(w, L.warten);
+  const a = w.device();
+  const b = w.device();
+  await a.sync();
+  await a.sync();
+  await b.sync();
+  assert.equal(await ics(w, L.warten), before, 'nichts hochgeladen');
+  assert.equal(a.task.get('Antwort').details, 'Wegen Raum\n\nWartet auf: Anna');
+  a.task.set('Antwort', { startDate: '2027-01-05' });
+  b.task.set('Antwort', { dueDate: '2027-01-09' });
+  await a.sync();
+  await b.sync();
+  await a.sync();
+  for (const d of [a, b]) {
+    const t = d.task.get('Antwort');
+    assert.deepEqual([t.details, t.startDate, t.dueDate, t.otherCategories], ['Wegen Raum\n\nWartet auf: Anna', '2027-01-05', '2027-01-09', ['@leicht', 'Uni']]);
+  }
+  assert.doesNotMatch(await ics(w, L.warten), /WAITING-FOR/);
 });
 
 test('Nur eine Nextcloud-Liste: Klarheits Listen bleiben trotzdem erhalten', async () => {

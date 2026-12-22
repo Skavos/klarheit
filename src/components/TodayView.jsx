@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, X, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
-import TaskCheck from './ui/TaskCheck';
 import { EventList } from './ui/Calendar';
 import NextDays from './NextDays';
 import Chip, { ChipRow } from './ui/Chip';
@@ -10,18 +9,15 @@ import Disclosure from './ui/Disclosure';
 import {
   toISODate,
   addDays,
-  formatDate,
   quickDates,
-  isStaleFocus,
   isActiveFocusToday,
   calcBookedMinutes,
   sortEvents,
   eventTimeState,
   minutesNow,
   openOnToday,
-  tasksOnDay,
   pickPrompt,
-  byDeadline
+  byDate
 } from '../utils/dates';
 
 export const MAX_IMPORTANT = 3;
@@ -59,23 +55,18 @@ export default function TodayView({
   onOpenFocusPicker,
   onOpenUpcoming,
   onOpenDayClose,
-  onPlanWeek,
-  onSnoozeWeekPlan,
   onSnoozeBackup,
+  onDismissMoved,
   onSelectEvent,
   onToggleDone,
-  onConfirmStaleFocus,
-  onReleaseStaleFocus,
-  onReleaseAllStaleFocus,
   onSelectTask,
-  onDeferTask,
+  onMoveTask,
   onPark,
   onDeleteTask,
-  onBulkReschedule,
-  onShrink,
+  onMoveAll,
   welcomeBack = false,
   dayClosed = false,
-  weekPlanDue = false,
+  fieldsMoved = false,
   backupDue = false,
   savedBefore = false
 }) {
@@ -99,19 +90,19 @@ export default function TodayView({
   );
 
   const important = useMemo(
-    () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))).sort(byDeadline),
+    () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))).sort(byDate),
     [tasks, dayClosed, day, today]
   );
-  const stale = useMemo(() => tasks.filter((t) => isStaleFocus(t, today)), [tasks, today]);
 
-  // Steht auch an: Fälliges und auf heute Gelegtes, Ältestes zuerst
+  // Steht auch an: alles Fällige, Begonnene und früher Wichtige, Ältestes zuerst
   const open = useMemo(() => openOnToday(tasks, today), [tasks, today]);
   const late = useMemo(() => open.filter(({ task, since }) => since < today && task.status !== 'projects').map(({ task }) => task), [open, today]);
   // Was heute schon oben steht, muss unter „Nächste Tage“ nicht noch einmal kommen
   const laterTasks = useMemo(() => tasks.filter((t) => !isActiveFocusToday(t, today)), [tasks, today]);
 
+  // Nach dem Abschließen genau das, was morgen früh dasteht
   const alsoTomorrow = useMemo(
-    () => (dayClosed ? tasksOnDay(tasks, day).filter((x) => x.reason !== 'important') : []),
+    () => (dayClosed ? openOnToday(tasks, day) : []),
     [tasks, dayClosed, day]
   );
 
@@ -123,10 +114,9 @@ export default function TodayView({
     evening: hour >= 21 || (hour >= 18 && openEvents.every((e) => e.allDay)),
     dayClosed,
     hasTasks: tasks.length > 0,
-    staleCount: stale.length,
-    overdueCount: late.length,
+    moved: fieldsMoved,
+    openCount: late.length,
     welcomeBack,
-    weekPlanDue,
     backupDue
   });
 
@@ -134,11 +124,8 @@ export default function TodayView({
     task,
     projectName: task.projectId ? projectMap[task.projectId] : '',
     onToggleDone,
-    onSelect: onSelectTask,
-    onDeferTask,
-    onPark,
-    onDelete: onDeleteTask,
-    onShrink
+    showList: true,
+    onSelect: onSelectTask
   });
 
   const bulkChips = (
@@ -148,7 +135,7 @@ export default function TodayView({
           key={q.id}
           onClick={() => {
             setBulkOpen(false);
-            onBulkReschedule(late, q.value, q.label);
+            onMoveAll(late, q.value);
           }}
         >
           {q.label}
@@ -168,7 +155,7 @@ export default function TodayView({
     </Section>
   );
 
-  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={prompt !== 'week' && onPlanWeek} />;
+  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} />;
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
@@ -210,61 +197,30 @@ export default function TodayView({
       {prompt === 'close' && (
         <Prompt
           action="Tag abschließen"
-          text={done.length > 0 ? `${done.length} erledigt. Kurz festlegen, was morgen zählt.` : 'Kurz festlegen, was morgen zählt.'}
+          text={`${done.length > 0 ? `${done.length} erledigt. ` : ''}Aussuchen, was morgen wichtig ist`}
           onAction={onOpenDayClose}
         />
       )}
-      {prompt === 'week' && (
-        <Prompt
-          action="Woche planen"
-          text="Aussuchen, was fertig werden soll"
-          onAction={onPlanWeek}
-          onDismiss={onSnoozeWeekPlan}
-          dismissLabel="Diese Woche nicht"
-        />
+      {prompt === 'moved' && (
+        <section className="notice flex items-stretch">
+          <p className="min-w-0 flex-1 py-3 text-sm leading-snug text-primary">
+            „Wartet auf“, „Wann und wo“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Tage gibt es nur noch zwei: Start und Fällig.
+          </p>
+          <button type="button" onClick={onDismissMoved} aria-label="Hinweis schließen" className="edge-btn hover:bg-transparent !text-primary">
+            <X className="h-[18px] w-[18px]" strokeWidth={2} />
+          </button>
+        </section>
       )}
       {prompt === 'welcome' && (
         <section className="notice space-y-3 py-3">
           <p className="text-base leading-snug text-primary">
-            Schön, dass du wieder da bist. {late.length} Aufgaben sind liegen geblieben. Alle planen für:
+            {late.length} Aufgaben sind liegen geblieben. Alle verschieben auf:
           </p>
           {bulkChips}
         </section>
       )}
 
       {eventsSection}
-
-      {prompt === 'stale' && (
-        <Section
-          title={stale.every((t) => t.focusDate === addDays(today, -1)) ? 'Von gestern übrig' : 'Vom letzten Mal übrig'}
-          action={stale.length > 1 && 'Alle in „Zu tun“'}
-          onAction={() => onReleaseAllStaleFocus(stale)}
-        >
-          <div className="rack">
-            {stale.map((t) => (
-              <div key={t.id} className="strip flex flex-wrap items-stretch">
-                {/* Gestern erledigt und nur nicht abgehakt: ein Tipp genügt */}
-                <TaskCheck onToggle={() => onToggleDone(t)} label={`„${t.title}“ abhaken`} />
-                <span className="flex min-w-0 flex-[1_1_7.5rem] items-center break-words py-2.5 pr-2 text-base leading-snug text-primary">
-                  <span className="min-w-0">
-                    {t.title}
-                    {/* Ausweichplan genau dann zeigen, wenn er gebraucht wird */}
-                    {t.planB && <span className="block text-sm text-secondary">Falls etwas dazwischenkommt: {t.planB}</span>}
-                  </span>
-                </span>
-                <span className="-mr-3 ml-auto flex max-w-full flex-wrap justify-end">
-                  <button type="button" onClick={() => onConfirmStaleFocus(t)} className="text-btn !m-0">
-                    Heute
-                  </button>
-                  <button type="button" onClick={() => onReleaseStaleFocus(t)} aria-label={`„${t.title}“ zurück in „Zu tun“`} className="text-btn !m-0">
-                    Zu tun
-                  </button>
-                </span>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
 
       <Section title="Heute wichtig" action={freeSlots > 0 && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
         {important.length > 0 && (
@@ -288,26 +244,19 @@ export default function TodayView({
       {open.length > 0 && (
         <Section
           title="Steht auch an"
-          action={canBulk && 'Übriges verschieben'}
+          action={canBulk && 'Älteres verschieben'}
           onAction={() => setBulkOpen((v) => !v)}
           actionProps={{ 'aria-expanded': bulkOpen }}
         >
           {bulkOpen && canBulk && <div className="pb-3">{bulkChips}</div>}
           <div className="rack">
-            {shownOpen.map(({ task }) =>
-              task.status === 'projects' ? (
-                <button key={task.id} type="button" onClick={() => onSelectTask(task)} className="strip flex min-h-[48px] w-full items-center py-2.5 text-left hover:bg-elevated">
-                  <span className="w-14 shrink-0 text-sm text-secondary">Projekt</span>
-                  <span className="min-w-0 flex-1 break-words">
-                    <span className="block text-base leading-snug text-primary">{task.title}</span>
-                    <span className="block text-sm text-secondary">Ziel {task.dueDate === today ? 'heute' : formatDate(task.dueDate, { weekday: true })}</span>
-                  </span>
-                  <ChevronRight className="ml-2 h-4 w-4 shrink-0 text-muted" strokeWidth={2} />
-                </button>
-              ) : (
-                <TaskRow key={task.id} {...rowProps(task)} reschedule />
-              )
-            )}
+            {shownOpen.map(({ task }) => (
+              <TaskRow
+                key={task.id}
+                {...rowProps(task)}
+                {...(task.status === 'projects' ? {} : { onMoveTask, onPark, onDelete: onDeleteTask })}
+              />
+            ))}
           </div>
           {shownOpen.length < open.length && <Disclosure open={false} onToggle={() => setShowAllOpen(true)} label={`${open.length - shownOpen.length} weitere`} />}
         </Section>
@@ -339,7 +288,7 @@ export default function TodayView({
         >
           <div className="rack">
             {done.map((task) => (
-              <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
+              <TaskRow key={task.id} {...rowProps(task)} />
             ))}
             {pastEvents.length > 0 && <EventList events={pastEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />}
           </div>

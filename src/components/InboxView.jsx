@@ -4,19 +4,16 @@ import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
 import { useKeyboard } from '../hooks/useKeyboard';
-import { dayInWords, parkPatch, parkText, toISODate } from '../utils/dates';
-
-const moreItem = 'flex min-h-[48px] w-full items-center text-left text-[0.9375rem] hover:bg-elevated';
+import TaskMeta from './TaskMeta';
+import { dayInWords, parkPatch, parkText, startPatch, toISODate } from '../utils/dates';
 
 /**
- * Einträge im Eingang einsortieren, eine Entscheidung zur Zeit: vier häufige Antworten mit je einem Tipp
+ * Einträge im Eingang einsortieren, einer nach dem anderen: häufige Antworten mit je einem Tipp
  * (Heute, Zu tun, Datum, Später), Seltenes hinter „Mehr“. Jede Entscheidung lässt sich zurücknehmen.
- * Dieselbe Liste im Eingang und beim Aufräumen.
  */
-export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
+function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
   const [chosenId, setChosenId] = useState(null);
-  const [panel, setPanel] = useState(''); // '' | 'date' | 'more' | 'waiting'
-  const [waitingFor, setWaitingFor] = useState('');
+  const [panel, setPanel] = useState(''); // '' | 'date' | 'more'
   const today = toISODate();
 
   const inboxTasks = tasks.filter((t) => t.status === 'inbox');
@@ -25,7 +22,6 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
 
   const decide = (task, patch, message) => {
     setPanel('');
-    setWaitingFor('');
     onMove(task, patch, message);
   };
 
@@ -46,12 +42,13 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                     setChosenId(task.id);
                   }
                 }}
-                aria-label={isActive ? `${task.title} bearbeiten` : `${task.title} einsortieren`}
+                aria-label={isActive ? `${task.title} öffnen` : `${task.title} einsortieren`}
                 className="absolute inset-0"
               />
               <p className="pointer-events-none flex min-h-[48px] min-w-0 flex-1 items-center py-2.5 pr-3 text-base leading-snug text-primary">
                 <span className="min-w-0 break-words">
                   <LinkText text={task.title} />
+                  <TaskMeta task={task} />
                 </span>
               </p>
             </div>
@@ -59,7 +56,13 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
             {isActive && (
               <div className="border-t border-subtle">
                 <div className="flex flex-wrap text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:px-2 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
-                  <button type="button" onClick={() => onMakeImportant(task)}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPanel('');
+                      onMakeImportant(task, { status: 'next' });
+                    }}
+                  >
                     Heute
                   </button>
                   <button type="button" onClick={() => decide(task, { status: 'next' }, 'In „Zu tun“')}>
@@ -81,59 +84,34 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                 </div>
 
                 {panel === 'date' && (
-                  <div className="space-y-2 border-t border-subtle py-3.5">
-                    <p className="text-sm text-secondary">Geplant für</p>
+                  <div className="space-y-3.5 border-t border-subtle py-3.5">
                     <DateField
                       mode="pick"
-                      skipToday
-                      onChange={(d) => {
-                        if (d)
-                          decide(
-                            task,
-                            { status: 'next', startDate: d > today ? d : '' },
-                            d > today ? `Geplant für ${dayInWords(d, today)}` : 'In „Zu tun“'
-                          );
-                      }}
+                      label="Start"
+                      value={task.startDate}
+                      onChange={(d) => d && decide(task, { ...startPatch(task, d, today), status: 'next' }, `In „Zu tun“, Start ${dayInWords(d, today)}`)}
+                    />
+                    <DateField
+                      mode="pick"
+                      label="Fällig"
+                      value={task.dueDate}
+                      onChange={(d) => d && decide(task, { dueDate: d, status: 'next' }, `In „Zu tun“, fällig ${dayInWords(d, today)}`)}
                     />
                   </div>
                 )}
 
                 {panel === 'more' && (
-                  <div className="divide-y divide-subtle border-t border-subtle">
-                    <button type="button" className={moreItem} onClick={() => setPanel('waiting')}>
-                      Ich warte auf jemanden
+                  <div className="flex flex-wrap border-t border-subtle text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:px-2 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
+                    <button type="button" onClick={() => decide(task, { status: 'waiting' }, 'In „Warten“')}>
+                      Warten
                     </button>
-                    <button type="button" className={moreItem} onClick={() => decide(task, { status: 'projects' }, 'Projekt angelegt')}>
-                      Braucht mehrere Schritte (Projekt)
+                    <button type="button" onClick={() => decide(task, { status: 'projects' }, 'Ist jetzt ein Projekt')}>
+                      Projekt
                     </button>
-                    <button type="button" className={`${moreItem} text-danger`} onClick={() => onDeleteTask(task)}>
+                    <button type="button" onClick={() => onDeleteTask(task)} className="!text-danger">
                       Löschen
                     </button>
                   </div>
-                )}
-
-                {panel === 'waiting' && (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      decide(task, { status: 'waiting', waitingFor: waitingFor.trim() }, 'In „Warten“');
-                    }}
-                    className="flex items-center gap-2 border-t border-subtle py-3.5"
-                  >
-                    <input
-                      type="text"
-                      value={waitingFor}
-                      onChange={(e) => setWaitingFor(e.target.value)}
-                      placeholder="Auf wen oder was?"
-                      aria-label="Auf wen oder was wartest du?"
-                      enterKeyHint="done"
-                      autoFocus
-                      className="input"
-                    />
-                    <button type="submit" className="btn btn-primary shrink-0">
-                      Ablegen
-                    </button>
-                  </form>
                 )}
               </div>
             )}

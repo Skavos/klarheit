@@ -13,6 +13,27 @@ Zweite, gründlichere Runde: Code, laufende App (393 × 852, 360 × 740, Desktop
 - **Sprache:** „Deep“, „Modus“, „Fokus“, „Altlasten“, „versorgte Projekte“, „Gefahrenbereich“.
 - **Aussehen:** Creme, Terrakotta, Serifentitel und Inter sind das derzeit typische Bild generierter Oberflächen ([Beispielliste](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design)).
 
+## Einfach wie Tasks.org (22. Dezember 2026, auf Wunsch)
+
+Rückmeldung aus dem Alltag: zu viele Begriffe, man schaut selten hinein. Vorbild ist Tasks.org: Listen mit Aufgabe, Beschreibung und Datum, in denen man sich nicht verliert. **Dieser Abschnitt gilt, wo ältere Abschnitte unten etwas anderes sagen.**
+
+| Vorher | Jetzt |
+|---|---|
+| „Geplant für“, „Fällig am“, „Nachfragen am“, „Erst zeigen ab“, „Zieldatum“, „Ziel“, „Frist“ | **Start** und **Fällig**, überall dieselben zwei Wörter |
+| „Fokus“, „ausgesucht“, „für morgen geplant“, „übrig von gestern“ | **Heute wichtig**, mit Tag, wenn es nicht um heute geht („morgen wichtig“, „gestern wichtig“) |
+| „Notizen“, „Wartet auf“, „Wann und wo“, „Falls etwas dazwischenkommt“ | **Beschreibung**. Alte Angaben stehen dort als Zeile, ein Hinweis sagt es einmal |
+| „Passt zu“ mit Filter | Schlagwort wie in Tasks.org; Klarheit lässt es stehen und zeigt es in der Aufgabe |
+| Auf einen Tag Gelegtes verschwand nach sieben Tagen von „Heute“ | Es bleibt, bis es erledigt oder verschoben ist |
+| Projekte rieten über Stichwörter, welche Aufgaben dazugehören | Dazu gehört, was man zugeordnet hat |
+| Von „Heute“ verschoben: Zähler und Rat „Kleiner machen“ | entfernt |
+| „Woche planen“ und „Aufräumen“ mit je drei bis vier Schritten | entfernt. „Nächste Tage“ hat je Tag „Neu“; Liegengebliebenes steht auf „Heute“; **Suchen** findet alles |
+| Angaben zum Teil hinter „Weitere Details“ | Alle als Zeilen, offen, beim Anlegen, in der Aufgabe und im Projekt gleich |
+| Eine Serie zu verlegen galt mal einmal, mal für immer | „Verschieben“ gilt einmal und sagt es. Der Start in der Aufgabe gilt ab jetzt immer |
+
+Geprüft: 3000 zufällige Folgen von Änderungen über mehrere Tage (`tests/logic.test.js`). Jede offene Aufgabe steht danach in genau einer Gruppe ihrer Liste, auf „Heute“ genau dann, wenn sie begonnen hat, fällig oder wichtig ist, und „Fällig“ hat sich nie von selbst geändert. Alte Angaben überstehen den Weg über Nextcloud, ohne dass schon das Lesen etwas hochlädt (`tests/sync.test.js`).
+
+Weggefallen ist damit der Wenn-dann-Plan („Wann und wo“), obwohl er belegt ist. Er lässt sich in die Beschreibung schreiben; als eigenes Feld machte er jede Aufgabe schwerer, und ungenutzt hilft er nicht.
+
 ## Neuer Look: Abreißkalender (22. Dezember 2026)
 
 Die weißen Kästen auf Blaugrau mit türkisem Akzent wirkten wie ein Baukasten. Jetzt gibt es **ein Blatt pro Tag**, oben geheftet, auf grünem Karton. Von den Studien wurden nur Zusammenfassungen und Auszüge gelesen.

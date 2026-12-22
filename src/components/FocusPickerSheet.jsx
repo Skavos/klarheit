@@ -3,9 +3,9 @@ import { Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import PickRow from './ui/PickRow';
 import { MAX_IMPORTANT } from './TodayView';
-import { toISODate, isDeferred, isActiveFocusToday, isUpcomingFocus, byDeadline } from '../utils/dates';
+import { toISODate, isDeferred, isActiveFocusToday, wasImportant, openOnToday, byDate } from '../utils/dates';
 
-/** „Was zählt heute?“ — mehrere auf einmal aussuchen, bis die freien Plätze voll sind. */
+/** „Heute wichtig“ aussuchen: mehrere auf einmal, bis die freien Plätze voll sind. Was heute ohnehin ansteht, zuerst. */
 export default function FocusPickerSheet({ open, onClose, tasks, projects = [], takenSlots = 0, onApply, onCreateNew }) {
   const today = toISODate();
   const [picks, setPicks] = useState([]);
@@ -15,13 +15,13 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
     if (open) setPicks([]);
   }, [open]);
 
-  const candidates = useMemo(
-    () =>
-      tasks
-        .filter((t) => t.status === 'next' && !isDeferred(t, today) && !isActiveFocusToday(t, today) && !isUpcomingFocus(t, today))
-        .sort(byDeadline),
-    [tasks, today]
-  );
+  const candidates = useMemo(() => {
+    const open = new Set(openOnToday(tasks, today).map(({ task }) => task.id));
+    const rank = (t) => (wasImportant(t, today) ? 0 : open.has(t.id) ? 1 : 2);
+    return tasks
+      .filter((t) => (t.status === 'next' || (open.has(t.id) && t.status !== 'projects')) && !isDeferred(t, today) && !isActiveFocusToday(t, today))
+      .sort((a, b) => rank(a) - rank(b) || byDate(a, b));
+  }, [tasks, today]);
   const projectMap = useMemo(() => Object.fromEntries(projects.map((p) => [p.id, p.title])), [projects]);
   const full = picks.length >= free;
 
@@ -32,7 +32,7 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
     <Sheet
       open={open}
       onClose={onClose}
-      title="Was zählt heute?"
+      title="Heute wichtig"
       subtitle={
         free === MAX_IMPORTANT
           ? 'Höchstens drei. Lieber eine, die wirklich fertig wird.'
@@ -68,7 +68,6 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
               picked={picks.includes(task.id)}
               disabled={full && !picks.includes(task.id)}
               projectName={task.projectId ? projectMap[task.projectId] : ''}
-              showContexts
               onToggle={() => toggle(task.id)}
             />
           ))}

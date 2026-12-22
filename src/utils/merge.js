@@ -5,14 +5,8 @@ export const TASK_FIELDS = [
   ['dueDate'],
   ['startDate'],
   ['isFocus', 'focusDate'],
-  ['timeSlot'],
-  ['contexts'],
   ['otherCategories'],
-  ['waitingFor'],
-  ['whenWhere'],
-  ['planB'],
   ['projectId'],
-  ['deferCount'],
   ['hasRecurrence', 'rrule', 'series'],
   ['originList'],
   ['status', 'completedAt']
@@ -20,8 +14,8 @@ export const TASK_FIELDS = [
 
 export const EVENT_FIELDS = [['title'], ['description'], ['location'], ['date', 'endDate', 'startTime', 'endTime', 'allDay']];
 
-const EMPTY = { isFocus: false, hasRecurrence: false, allDay: false, deferCount: 0 };
-const norm = (key, value) => JSON.stringify(value ?? EMPTY[key] ?? (key === 'contexts' || key === 'otherCategories' ? [] : ''));
+const EMPTY = { isFocus: false, hasRecurrence: false, allDay: false };
+const norm = (key, value) => JSON.stringify(value ?? EMPTY[key] ?? (key === 'otherCategories' ? [] : ''));
 
 /** „Offen“ in einer anderen Liste ist kein anderer Erledigt-Stand; die Liste steht in originList. */
 const view = (item, key) => (key === 'status' ? (item.status === 'done' ? 'done' : 'open') : item[key]);

@@ -8,7 +8,7 @@ import { formatDate, quickDates, toISODate } from '../../utils/dates';
  *   kein englischer Platzhalter, keine Signalfarbe.
  * - Darunter 1-Tap-Abkürzungen (Heute / Morgen / Montag).
  * - Der native Picker liegt unsichtbar über dem Feld.
- * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (z. B. „Planen“ bei Überfälligem).
+ * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (Verschieben, Start und Fällig als Zeile).
  */
 export default function DateField({
   label,
@@ -20,6 +20,8 @@ export default function DateField({
   skipToday = false,
   min,
   shortcuts = true,
+  hideLabel = false,
+  onClear,
   className = ''
 }) {
   const id = useId();
@@ -53,8 +55,8 @@ export default function DateField({
       key={q.id}
       type="button"
       onClick={() => onChange(q.value)}
-      aria-pressed={mode === 'field' ? value === q.value : undefined}
-      className={`chip ${mode === 'field' && value === q.value ? 'chip-active' : ''}`}
+      aria-pressed={value ? value === q.value : undefined}
+      className={`chip ${mode === 'pick' ? '!px-2.5' : ''} ${value === q.value ? 'chip-active' : ''}`}
     >
       {q.label}
     </button>
@@ -63,7 +65,7 @@ export default function DateField({
   return (
     <div className={className} role="group" aria-labelledby={label ? `${id}-label` : undefined}>
       {label && (
-        <span id={`${id}-label`} className="field-label">
+        <span id={`${id}-label`} className={hideLabel ? 'sr-only' : 'field-label'}>
           {label}
         </span>
       )}
@@ -91,11 +93,15 @@ export default function DateField({
       {shortcuts && <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-2 ${mode === 'field' ? 'mt-2' : ''}`}>
         {quick.map(shortcut)}
         {mode === 'pick' && (
-          <span className="chip relative">
-            <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-            Anderes Datum
+          <span className="chip relative !px-2.5">
+            Datum
             {picker}
           </span>
+        )}
+        {onClear && (
+          <button type="button" onClick={onClear} className="btn btn-sm btn-ghost">
+            Entfernen
+          </button>
         )}
       </div>}
     </div>

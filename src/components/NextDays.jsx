@@ -26,7 +26,7 @@ function Day({ d, hidden = false, onOpen }) {
  * Kommende Tage in Worten, mit Uhrzeit. Der nächste Tag steht immer da, zwei weitere nur, wenn
  * noch Platz auf dem Blatt ist: „Heute“ soll ohne Scrollen auskommen. Ein Tipp öffnet die ganze Woche.
  */
-export default function NextDays({ events, tasks, from, onOpenDay, onPlanWeek }) {
+export default function NextDays({ events, tasks, from, onOpenDay }) {
   const [first, ...rest] = useMemo(() => daysInWords(events, tasks, from), [events, tasks, from]);
   const restRef = useRef(null);
   const [fits, setFits] = useState(0);
@@ -46,7 +46,7 @@ export default function NextDays({ events, tasks, from, onOpenDay, onPlanWeek })
   }, [rest.length, events, tasks]);
 
   return (
-    <Section title="Nächste Tage" action={onPlanWeek && 'Woche planen'} onAction={onPlanWeek} className="flex flex-1 flex-col">
+    <Section title="Nächste Tage" className="flex flex-1 flex-col">
       <div className="rack">
         <Day d={first} onOpen={() => onOpenDay(first.date)} />
       </div>

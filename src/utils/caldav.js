@@ -1,19 +1,7 @@
 import { toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor, seriesLead } from './dates.js';
 
-export const CONTEXT_TAGS = [
-  { id: '@deep', label: 'Konzentriert', hint: 'Konzentriert am Stück' },
-  { id: '@leicht', label: 'Leicht', hint: 'Wenig Energie oder kurz' },
-  { id: '@unterwegs', label: 'Unterwegs', hint: 'Außer Haus erledigen' }
-];
-
-export const TIME_SLOTS = [
-  { id: 'morning', label: 'Vormittag' },
-  { id: 'afternoon', label: 'Nachmittag' },
-  { id: 'evening', label: 'Abend' }
-];
-
 export const RECURRENCE_OPTIONS = [
-  { value: '', label: 'Keine' },
+  { value: '', label: 'Nie' },
   { value: 'FREQ=DAILY', label: 'Täglich' },
   { value: 'FREQ=WEEKLY', label: 'Wöchentlich' },
   { value: 'FREQ=WEEKLY;INTERVAL=2', label: 'Alle 2 Wochen' },
@@ -30,13 +18,31 @@ export function statusOfList(mapping, listHref) {
   return LIST_KEYS.find((key) => mapping?.[key] === listHref) || '';
 }
 
-const LEGACY_CONTEXT_MAP = {
-  '@15m': '@leicht',
-  '@low': '@leicht',
-  '@deep': '@deep',
-  '@leicht': '@leicht',
-  '@unterwegs': '@unterwegs'
-};
+/*
+ * Frühere Zusatzfelder. Eine Aufgabe besteht heute aus Titel, Beschreibung, Start, Fällig, „Heute wichtig“ und Liste.
+ * Was in den alten Feldern steht, wird beim Lesen zu Zeilen der Beschreibung: hier und in Tasks.org sichtbar, nichts geht verloren.
+ * „Passt zu“ (@leicht, @deep, @unterwegs) war schon immer ein Schlagwort in Tasks.org und bleibt dort eins.
+ */
+const OLD_SLOTS = { morning: 'Vormittag', afternoon: 'Nachmittag', evening: 'Abend' };
+
+export function hasOldFields(t) {
+  return Boolean(t.waitingFor || t.whenWhere || t.planB || OLD_SLOTS[t.timeSlot]);
+}
+
+/** Beschreibung samt dem, was in alten Feldern stand. Zweimal angewendet kommt dasselbe heraus. */
+export function foldOldFields(details = '', { waitingFor = '', whenWhere = '', planB = '', timeSlot = '' } = {}) {
+  const lines = [
+    ['Wartet auf', waitingFor],
+    ['Wann und wo', whenWhere],
+    ['Falls etwas dazwischenkommt', planB],
+    ['Tageszeit', OLD_SLOTS[timeSlot]]
+  ]
+    .filter(([, value]) => (value || '').trim())
+    .map(([label, value]) => `${label}: ${value.trim()}`)
+    .filter((line) => !details.split('\n').includes(line));
+  if (lines.length === 0) return details;
+  return [details.trimEnd(), lines.join('\n')].filter(Boolean).join('\n\n');
+}
 
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
@@ -627,7 +633,6 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
   let focusDate = '';
   let timeSlot = '';
   let projectId = '';
-  let deferCount = 0;
   let whenWhere = '';
   let planB = '';
   let hasRecurrence = false;
@@ -702,9 +707,6 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
       case 'X-KLARHEIT-PROJECT-UID':
         projectId = prop.value.trim();
         break;
-      case 'X-KLARHEIT-DEFER-COUNT':
-        deferCount = Math.max(0, parseInt(prop.value.trim(), 10) || 0);
-        break;
       case 'X-KLARHEIT-WAITING-FOR':
         waitingFor = unescapeIcsText(prop.value).trim();
         break;
@@ -729,19 +731,7 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
 
   const isCompleted = icsStatus === 'COMPLETED' || icsStatus === 'CANCELLED';
   const isFocus = rawCategories.some((c) => c.toLowerCase() === FOCUS_CATEGORY.toLowerCase());
-  const contexts = [];
-  const otherCategories = [];
-
-  for (const cat of rawCategories) {
-    const lower = cat.toLowerCase();
-    if (lower === FOCUS_CATEGORY.toLowerCase() || lower === '@pc') continue;
-    const mapped = LEGACY_CONTEXT_MAP[lower];
-    if (mapped) {
-      if (!contexts.includes(mapped)) contexts.push(mapped);
-    } else if (!otherCategories.includes(cat)) {
-      otherCategories.push(cat);
-    }
-  }
+  const otherCategories = [...new Set(rawCategories)].filter((cat) => ![FOCUS_CATEGORY.toLowerCase(), '@pc'].includes(cat.toLowerCase()));
 
   // Hat eine Liste kein eigenes Gegenstück in Nextcloud, steht sie in der Aufgabe selbst.
   // Gilt nur, solange die Aufgabe noch in derselben Nextcloud-Liste liegt.
@@ -754,7 +744,7 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
     id: uid,
     uid,
     title: title || '(Ohne Titel)',
-    details,
+    details: foldOldFields(details, { waitingFor, whenWhere, planB, timeSlot }),
     status: isCompleted ? 'done' : originList,
     originList,
     listHref,
@@ -764,14 +754,8 @@ export function parseVtodoToTask(icsData, { href = '', etag = '', listStatus, li
     startDate,
     isFocus: isCompleted ? false : isFocus,
     focusDate: focusDate || (isFocus ? completedAt || updatedAt || today : ''),
-    timeSlot,
-    contexts,
     otherCategories,
-    waitingFor,
-    whenWhere,
-    planB,
     projectId,
-    deferCount,
     hasRecurrence,
     rrule,
     series,
@@ -835,6 +819,7 @@ const MANAGED_VTODO_PROPS = new Set([
   'LAST-MODIFIED',
   'DTSTAMP',
   'X-KLARHEIT-FOCUS-DATE',
+  // Frühere Felder: stehen jetzt in der Beschreibung und fallen beim nächsten Speichern weg
   'X-KLARHEIT-TIME-SLOT',
   'X-KLARHEIT-PROJECT-UID',
   'X-KLARHEIT-DEFER-COUNT',
@@ -907,7 +892,6 @@ function buildManagedLines(task, { listHref = '', listMapping = null } = {}) {
 
   const allCategories = [
     ...(task.isFocus && task.status !== 'done' ? [FOCUS_CATEGORY] : []),
-    ...(task.contexts || []),
     ...(task.otherCategories || [])
   ];
   if (allCategories.length > 0) {
@@ -917,23 +901,8 @@ function buildManagedLines(task, { listHref = '', listMapping = null } = {}) {
   if (task.focusDate && (task.isFocus || task.status === 'done')) {
     lines.push(`X-KLARHEIT-FOCUS-DATE:${task.focusDate}`);
   }
-  if (task.timeSlot && ['morning', 'afternoon', 'evening'].includes(task.timeSlot)) {
-    lines.push(`X-KLARHEIT-TIME-SLOT:${task.timeSlot}`);
-  }
   if (task.projectId && task.projectId.trim()) {
     lines.push(`X-KLARHEIT-PROJECT-UID:${task.projectId.trim()}`);
-  }
-  if (task.deferCount > 0) {
-    lines.push(`X-KLARHEIT-DEFER-COUNT:${task.deferCount}`);
-  }
-  if (task.waitingFor && task.waitingFor.trim()) {
-    lines.push(`X-KLARHEIT-WAITING-FOR:${escapeIcsText(task.waitingFor.trim())}`);
-  }
-  if (task.whenWhere && task.whenWhere.trim()) {
-    lines.push(`X-KLARHEIT-WHEN-WHERE:${escapeIcsText(task.whenWhere.trim())}`);
-  }
-  if (task.planB && task.planB.trim()) {
-    lines.push(`X-KLARHEIT-PLAN-B:${escapeIcsText(task.planB.trim())}`);
   }
   if (task.rrule && task.rrule.trim()) {
     lines.push(`RRULE:${task.rrule.trim()}`);
@@ -1322,105 +1291,5 @@ export function computeNextRecurrence(task, today = toISODate()) {
     rrule: count > 1 ? task.rrule.replace(/COUNT=\d+/i, `COUNT=${count - 1}`) : task.rrule,
     series,
     nextDate: next
-  };
-}
-
-// --- Smart Project <-> Next Action Matching ---
-
-const PROJECT_STOPWORDS = new Set([
-  'projekt',
-  'projekte',
-  'bestanden',
-  'geschafft',
-  'abgegeben',
-  'eingereicht',
-  'bestätigt',
-  'bestaetigt',
-  'fertig',
-  'klären',
-  'klaeren',
-  'machen',
-  'prüfen',
-  'pruefen',
-  'starten',
-  'kurztest',
-  'klausur',
-  'vortrag',
-  'master',
-  'bewerbung',
-  'eignung',
-  'allgemeine',
-  'und',
-  'oder',
-  'mit',
-  'für',
-  'fuer',
-  'bei',
-  'der',
-  'die',
-  'das',
-  'den',
-  'dem',
-  'ein',
-  'eine'
-]);
-
-function extractProjectKeywords(title) {
-  const tokens = String(title || '')
-    .toLowerCase()
-    .split(/[^a-zäöüß0-9]+/i)
-    .filter((w) => w.length >= 3 && !PROJECT_STOPWORDS.has(w));
-  const out = new Set(tokens);
-  if (out.has('bachelorarbeit')) out.add('ba');
-  return [...out];
-}
-
-export function findProjectSteps(project, allTasks, today = toISODate()) {
-  const openNonProject = allTasks.filter(
-    (t) =>
-      t.id !== project.id &&
-      t.status !== 'done' &&
-      t.status !== 'projects' &&
-      t.status !== 'someday'
-  );
-
-  const explicit = openNonProject.filter((t) => t.projectId === project.id);
-  const explicitIds = new Set(explicit.map((t) => t.id));
-
-  const keywords = extractProjectKeywords(project.title);
-  const suggested =
-    keywords.length === 0
-      ? []
-      : openNonProject.filter((t) => {
-          if (explicitIds.has(t.id) || t.projectId) return false;
-          const hayTokens = new Set(
-            `${t.title} ${t.details || ''}`.toLowerCase().split(/[^a-zäöüß0-9]+/i)
-          );
-          const hayLower = `${t.title} ${t.details || ''}`.toLowerCase();
-          return keywords.some((kw) =>
-            kw.length <= 3 ? hayTokens.has(kw) : hayLower.includes(kw)
-          );
-        });
-
-  const combined = [
-    ...explicit.map((t) => ({ task: t, explicit: true })),
-    ...suggested.map((t) => ({ task: t, explicit: false }))
-  ];
-
-  const isDeferredItem = (t) => Boolean(t.startDate && t.startDate > today);
-  const activeNext = combined.filter(
-    ({ task }) => task.status === 'next' && !isDeferredItem(task)
-  );
-  const plannedOrWaiting = combined.filter(
-    ({ task }) =>
-      task.status === 'waiting' || (task.status === 'next' && isDeferredItem(task))
-  );
-
-  return {
-    all: combined,
-    activeNext,
-    plannedOrWaiting,
-    hasActiveNext: activeNext.length > 0,
-    hasAnyStep: combined.length > 0
   };
 }

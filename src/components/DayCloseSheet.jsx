@@ -5,7 +5,7 @@ import PickRow from './ui/PickRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import { MAX_IMPORTANT } from './TodayView';
-import { toISODate, addDays, isActiveFocusToday, isStaleFocus, isDeferred, isUpcomingFocus, sortEvents, deadlineOf } from '../utils/dates';
+import { toISODate, addDays, isActiveFocusToday, wasImportant, isDeferred, sortEvents } from '../utils/dates';
 
 /**
  * Tagesabschluss: sehen, was geschafft ist, und festlegen, was morgen zählt.
@@ -27,8 +27,8 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
     setAdded([]);
     setPicks(
       tasks
-        .filter((t) => isActiveFocusToday(t, today) || (isUpcomingFocus(t, today) && t.focusDate === tomorrow))
-        // Was der Wochenplan schon für morgen vorsieht, geht vor
+        .filter((t) => t.status !== 'done' && t.status !== 'projects' && (isActiveFocusToday(t, today) || (t.isFocus && t.focusDate === tomorrow)))
+        // Was schon für morgen vorgemerkt ist, geht vor
         .sort((a, b) => (a.focusDate === tomorrow ? 0 : 1) - (b.focusDate === tomorrow ? 0 : 1))
         .slice(0, MAX_IMPORTANT)
         .map((t) => t.id)
@@ -47,10 +47,10 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
       const near =
         added.includes(t.id) ||
         isActiveFocusToday(t, today) ||
-        isStaleFocus(t, today) ||
+        wasImportant(t, today) ||
         (t.isFocus && t.focusDate === tomorrow) ||
         t.startDate === tomorrow ||
-        (deadlineOf(t) && deadlineOf(t) <= tomorrow && !isDeferred(t, today));
+        (t.dueDate && t.dueDate <= tomorrow && !isDeferred(t, tomorrow));
       if (near) firstList.push(t);
       else if (t.status === 'next' && !isDeferred(t, tomorrow)) restList.push(t);
     }
@@ -104,7 +104,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
         </Section>
       )}
 
-      <Section as="h3" title="Was zählt morgen?" aside={`${picks.length} von ${MAX_IMPORTANT}`}>
+      <Section as="h3" title="Morgen wichtig" aside={`${picks.length} von ${MAX_IMPORTANT}`}>
         {dayEvents.length > 0 && (
           <p className="row-text">
             Morgen {dayEvents.length === 1 ? 'ist 1 Termin' : `sind ${dayEvents.length} Termine`}

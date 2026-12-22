@@ -141,7 +141,7 @@ export async function world() {
   return { live: Boolean(LIVE), server, rules, log, config, device: (options) => device(config, options) };
 }
 
-const FIELDS = { details: '', dueDate: '', startDate: '', isFocus: false, focusDate: '', timeSlot: '', contexts: [], otherCategories: [], waitingFor: '', whenWhere: '', planB: '', projectId: '', deferCount: 0, hasRecurrence: false, rrule: '', series: '', completedAt: '', href: '', etag: '', rawIcs: '' };
+const FIELDS = { details: '', dueDate: '', startDate: '', isFocus: false, focusDate: '', otherCategories: [], projectId: '', hasRecurrence: false, rrule: '', series: '', completedAt: '', href: '', etag: '', rawIcs: '' };
 const normalize = (t) => ({ ...FIELDS, ...t, uid: t.uid || t.id });
 
 /** Ein Gerät: Speicher wie in useLocalStore, aber ohne React */

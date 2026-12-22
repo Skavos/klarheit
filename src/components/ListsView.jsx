@@ -1,96 +1,71 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, X } from 'lucide-react';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskRow from './TaskRow';
-import Chip, { ChipRow } from './ui/Chip';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { toISODate, plannedDay, isActiveFocusToday, taskAgeDays, formatDate, deadlineOf, byDeadline } from '../utils/dates';
-import { CONTEXT_TAGS, findProjectSteps } from '../utils/caldav';
+import { LIST_NAMES } from './TaskMeta';
+import { toISODate, formatDate, groupTasks, byDate } from '../utils/dates';
+import { searchTasks } from '../utils/search';
 
-export const LIST_TABS = [
-  { id: 'next', label: 'Zu tun' },
-  { id: 'projects', label: 'Projekte' },
-  { id: 'waiting', label: 'Warten' },
-  { id: 'someday', label: 'Später' }
-];
+const TABS = ['next', 'projects', 'waiting', 'someday'];
 
 const EMPTY_TEXT = {
   next: 'Gerade nichts zu tun.',
-  projects: 'Ein Projekt ist alles, was mehr als einen Schritt braucht. Mit + legst du eins an.',
+  projects: 'Ein Projekt fasst mehrere Aufgaben zusammen. Mit + legst du eins an.',
   waiting: 'Hier steht, worauf du bei anderen wartest.',
   someday: 'Platz für Ideen, die noch keinen Termin brauchen.'
 };
 
-// Filter lohnt sich erst, wenn die Liste länger als ein Bildschirm ist
-const FILTER_FROM = 8;
-const SHOWN_PLANNED = 3; // wie „Steht auch an“ auf „Heute“: die nächsten drei, der Rest auf Tippen
+const SHOWN_LATER = 3; // „Startet später“: die nächsten drei, der Rest auf Tippen
+const MAX_RESULTS = 40;
 
-export function matchesTab(t, tabId, today) {
-  if (t.status === 'done') return false;
-  if (tabId === 'next') return t.status === 'next' && !plannedDay(t, today);
-  if (tabId === 'planned') return t.status === 'next' && Boolean(plannedDay(t, today));
-  return t.status === tabId;
+/** Suche über alle Listen, auch Erledigtes. */
+function Search({ tasks, rowProps, onClose }) {
+  const [query, setQuery] = useState('');
+  const inputRef = useRef(null);
+  useEffect(() => inputRef.current?.focus(), []);
+  const results = useMemo(() => searchTasks(tasks, query), [tasks, query]);
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      <div className="relative">
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Titel oder Beschreibung"
+          aria-label="Suchen"
+          enterKeyHint="search"
+          className="input pr-12"
+        />
+        <button type="button" onClick={onClose} aria-label="Suche schließen" className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center text-secondary">
+          <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+        </button>
+      </div>
+      {query.trim() && results.length === 0 && <p className="text-[0.9375rem] text-secondary">Nichts gefunden.</p>}
+      <div className="rack">
+        {results.slice(0, MAX_RESULTS).map((task) => (
+          <TaskRow key={task.id} {...rowProps(task)} showList />
+        ))}
+      </div>
+      {results.length > MAX_RESULTS && <p className="text-sm text-secondary">Und {results.length - MAX_RESULTS} weitere. Ein genaueres Wort hilft.</p>}
+    </div>
+  );
 }
 
-export default function ListsView({
-  tasks,
-  tab,
-  onTabChange,
-  onToggleDone,
-  freeSlots = 0,
-  onOpenFocusPicker,
-  onSelectTask,
-  onSpawnNextAction,
-  onPlanWeek
-}) {
-  const [contextFilter, setContextFilter] = useState('');
+export default function ListsView({ tasks, tab, onTabChange, searching, onCloseSearch, onToggleDone, freeSlots = 0, onOpenFocusPicker, onSelectTask, onAddToProject }) {
   const [showDone, setShowDone] = useState(false);
+  const [showLater, setShowLater] = useState(false);
   const today = toISODate();
-  const [showPlanned, setShowPlanned] = useState(false);
 
-  const tabTasks = useMemo(
-    () =>
-      tasks
-        .filter((t) => matchesTab(t, tab, today))
-        .sort((a, b) => {
-          if (tab === 'waiting') return taskAgeDays(b, today) - taskAgeDays(a, today);
-          const fa = isActiveFocusToday(a, today);
-          const fb = isActiveFocusToday(b, today);
-          if (fa !== fb) return fa ? -1 : 1;
-          return byDeadline(a, b);
-        }),
-    [tasks, tab, today]
-  );
+  const open = useMemo(() => tasks.filter((t) => t.status === tab), [tasks, tab]);
+  const groups = useMemo(() => (tab === 'projects' ? [] : groupTasks(open, today)), [open, tab, today]);
+  const later = groups.find((g) => g.id === 'later')?.tasks || [];
 
-  const usedContexts = useMemo(
-    () => (tab === 'next' ? CONTEXT_TAGS.filter((c) => tabTasks.some((t) => (t.contexts || []).includes(c.id))) : []),
-    [tab, tabTasks]
-  );
-  const showFilter = tab === 'next' && usedContexts.length >= 2 && (tabTasks.length >= FILTER_FROM || Boolean(contextFilter));
-  const filteredTasks =
-    showFilter && contextFilter ? tabTasks.filter((t) => (t.contexts || []).includes(contextFilter)) : tabTasks;
+  const projectMap = useMemo(() => Object.fromEntries(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])), [tasks]);
 
-  const planned = useMemo(
-    () =>
-      tab === 'next'
-        ? tasks.filter((t) => matchesTab(t, 'planned', today)).sort((a, b) => plannedDay(a, today).localeCompare(plannedDay(b, today)))
-        : [],
-    [tasks, tab, today]
-  );
-
-  const handleSelectTab = (nextTab) => {
-    onTabChange(nextTab);
-    setShowDone(false);
-    setContextFilter('');
-  };
-
-  const projectMap = useMemo(
-    () => Object.fromEntries(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])),
-    [tasks]
-  );
-
-  const doneTasks = useMemo(
+  const done = useMemo(
     () =>
       tasks
         .filter((t) => t.status === 'done' && (t.originList || 'next') === tab)
@@ -100,11 +75,11 @@ export default function ListsView({
   );
 
   // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
-  const folded = !showPlanned && planned.length > SHOWN_PLANNED + 1;
+  const folded = !showLater && later.length > SHOWN_LATER + 1;
 
   // Für ein paar Punkte zu scrollen nervt: Passt mit einer oder zwei Zeilen weniger alles auf den Bildschirm,
   // fallen sie weg. Ist die Liste ohnehin länger, bleiben es drei. Gemessen wird immer mit allen dreien.
-  const plannedRef = useRef(null);
+  const laterRef = useRef(null);
   const [cut, setCut] = useState(null); // null = noch nicht gemessen
   const [height, setHeight] = useState(() => window.innerHeight);
   useLayoutEffect(() => {
@@ -112,17 +87,16 @@ export default function ListsView({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
-  useLayoutEffect(() => setCut(null), [filteredTasks, planned, folded, contextFilter, doneTasks.length, height]);
+  useLayoutEffect(() => setCut(null), [groups, folded, done.length, height]);
   useLayoutEffect(() => {
     if (cut !== null) return;
-    const rows = folded && !showDone && plannedRef.current ? [...plannedRef.current.children] : [];
+    const rows = folded && !showDone && laterRef.current ? [...laterRef.current.children] : [];
     const over = document.documentElement.scrollHeight - window.innerHeight;
     let saved = 0;
     let n = 0;
     while (saved < over && n < rows.length - 1) saved += rows[rows.length - 1 - n++].offsetHeight;
     setCut(over > 0 && saved >= over ? n : 0);
   }, [cut, folded, showDone]);
-  const shownPlanned = folded ? planned.slice(0, SHOWN_PLANNED - (cut || 0)) : planned;
 
   const rowProps = (task) => ({
     task,
@@ -131,149 +105,95 @@ export default function ListsView({
     onSelect: onSelectTask
   });
 
-  const renderContent = () => {
-    if (filteredTasks.length === 0) {
+  if (searching) return <Search tasks={tasks} rowProps={rowProps} onClose={onCloseSearch} />;
+
+  const renderProjects = () => (
+    <div className="rack">
+      {[...open].sort(byDate).map((project) => {
+        const steps = tasks.filter((t) => t.projectId === project.id && t.status !== 'done');
+        const first = groupTasks(steps, today)[0]?.tasks[0];
+        return (
+          <div key={project.id} className="strip flex items-stretch">
+            <button
+              type="button"
+              onClick={() => onSelectTask(project)}
+              className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-3 text-left hover:bg-elevated"
+            >
+              <span className="block w-full break-words text-base font-semibold leading-snug text-primary">{project.title}</span>
+              {first && <span className="block w-full truncate text-sm leading-snug text-secondary">{first.title}</span>}
+              <MetaRow>
+                {project.dueDate && <MetaItem strong>fällig {project.dueDate === today ? 'heute' : formatDate(project.dueDate)}</MetaItem>}
+                <MetaItem>{steps.length === 0 ? 'Keine offenen Aufgaben' : steps.length === 1 ? '1 Aufgabe offen' : `${steps.length} Aufgaben offen`}</MetaItem>
+              </MetaRow>
+            </button>
+            {steps.length === 0 ? (
+              <button type="button" onClick={() => onAddToProject(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="text-btn">
+                Neue Aufgabe
+              </button>
+            ) : (
+              <span className="pointer-events-none flex w-10 shrink-0 items-center justify-end">
+                <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
+              </span>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  // Gibt es nur Aufgaben ohne Datum, sagt die Überschrift nichts
+  const plain = tab !== 'next' && groups.length === 1 && groups[0].id === 'undated';
+  const renderGroups = () =>
+    groups.map((g) => {
+      if (plain) return <div key={g.id} className="rack">{g.tasks.map((task) => <TaskRow key={task.id} {...rowProps(task)} />)}</div>;
+      const isLater = g.id === 'later';
+      const shown = isLater && folded ? g.tasks.slice(0, SHOWN_LATER - (cut || 0)) : g.tasks;
+      const pick = tab === 'next' && g.id === 'today' && freeSlots > 0;
       return (
-        <p className="text-[0.9375rem] leading-relaxed text-secondary">
-          {contextFilter ? 'Dazu passt gerade nichts.' : EMPTY_TEXT[tab]}
-        </p>
-      );
-    }
-
-    if (tab === 'projects') {
-      return (
-        <div className="rack">
-          {filteredTasks.map((project) => {
-            const info = findProjectSteps(project, tasks, today);
-            const needsStep = !info.hasAnyStep;
-            const first = info.activeNext[0]?.task || info.plannedOrWaiting[0]?.task || null;
-            const total = info.activeNext.length + info.plannedOrWaiting.length;
-            return (
-              <div key={project.id} className="strip flex items-stretch">
-                <button
-                  type="button"
-                  onClick={() => onSelectTask(project)}
-                  className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-3 text-left hover:bg-elevated"
-                >
-                  <span className="block w-full break-words text-base font-semibold leading-snug text-primary">{project.title}</span>
-                  <span className="block w-full break-words text-sm leading-snug text-secondary">
-                    {needsStep ? 'Noch kein nächster Schritt' : first?.title}
-                  </span>
-                  {(project.dueDate || total > 1) && (
-                    <MetaRow>
-                      {project.dueDate && <MetaItem>Ziel {formatDate(project.dueDate)}</MetaItem>}
-                      {total > 1 && <MetaItem>{total} Schritte offen</MetaItem>}
-                    </MetaRow>
-                  )}
-                </button>
-                {needsStep && onSpawnNextAction ? (
-                  <button
-                    type="button"
-                    onClick={() => onSpawnNextAction(project)}
-                    aria-label={`Nächsten Schritt für „${project.title}“ anlegen`}
-                    className="-mr-3 shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated"
-                  >
-                    Schritt anlegen
-                  </button>
-                ) : (
-                  <span className="pointer-events-none flex w-10 shrink-0 items-center justify-end">
-                    <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      );
-    }
-
-    const rows = (list) => (
-      <div className="rack">
-        {list.map((task) => (
-          <TaskRow
-            key={task.id}
-            {...rowProps(task)}
-            variant={tab === 'next' ? 'task' : tab}
-          />
-        ))}
-      </div>
-    );
-
-    // „Zu tun“ in Gruppen, immer mit Überschrift
-    if (tab === 'next') {
-      const canPick = freeSlots > 0 && !contextFilter;
-      const groups = [
-        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today)), canPick],
-        ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
-        ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
-      ].filter(([, list, pick]) => list.length > 0);
-      return groups.map(([title, list, pick]) => (
-        // „Aussuchen“ wie auf „Heute“: dieselbe Überschrift, dieselbe Aktion. Leer steht der Abschnitt nur dort
-        <Section key={title} title={title} action={pick && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
-          {rows(list)}
+        <Section key={g.id} title={g.label} action={pick && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
+          <div ref={isLater ? laterRef : undefined} className="rack">
+            {shown.map((task) => (
+              <TaskRow key={task.id} {...rowProps(task)} />
+            ))}
+          </div>
+          {shown.length < g.tasks.length && <Disclosure open={false} onToggle={() => setShowLater(true)} label={`${g.tasks.length - shown.length} weitere`} />}
         </Section>
-      ));
-    }
-    return rows(filteredTasks);
-  };
+      );
+    });
 
   return (
     <div className="flex flex-1 flex-col gap-4">
       <div role="tablist" aria-label="Listen" className="track flex flex-wrap">
-        {LIST_TABS.map((t) => (
+        {TABS.map((id) => (
           <button
-            key={t.id}
+            key={id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => handleSelectTab(t.id)}
-            className={`min-h-[44px] grow basis-[22%] px-1 text-[0.9375rem] ${
-              tab === t.id ? 'thumb' : 'text-secondary hover:text-primary'
-            }`}
+            aria-selected={tab === id}
+            onClick={() => {
+              onTabChange(id);
+              setShowDone(false);
+              setShowLater(false);
+            }}
+            className={`min-h-[44px] grow basis-[22%] px-1 text-[0.9375rem] ${tab === id ? 'thumb' : 'text-secondary hover:text-primary'}`}
           >
-            {t.label}
+            {LIST_NAMES[id]}
           </button>
         ))}
       </div>
 
-      {showFilter && (
-        <ChipRow>
-          {usedContexts.map((ctx) => (
-            <Chip key={ctx.id} active={contextFilter === ctx.id} onClick={() => setContextFilter(contextFilter === ctx.id ? '' : ctx.id)}>
-              {ctx.label}
-            </Chip>
-          ))}
-        </ChipRow>
-      )}
+      {open.length === 0 && <p className="text-[0.9375rem] leading-relaxed text-secondary">{EMPTY_TEXT[tab]}</p>}
+      {tab === 'projects' ? open.length > 0 && renderProjects() : renderGroups()}
 
-      {renderContent()}
-
-      {/* Schon für einen Tag entschieden: gehört nicht mehr zur Auswahl. Der Tag steht in der Zeile. */}
-      {tab === 'next' && !contextFilter && (
-        <Section title="Geplant" action="Woche planen" onAction={onPlanWeek}>
-          {planned.length === 0 && <p className="row-text">Noch nichts geplant.</p>}
-          <div ref={plannedRef} className="rack">
-            {shownPlanned.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} plannedGroup />
+      {done.length > 0 && (
+        <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
+          <div className="rack">
+            {done.map((task) => (
+              <TaskRow key={task.id} {...rowProps(task)} />
             ))}
           </div>
-          {shownPlanned.length < planned.length && (
-            <Disclosure open={false} onToggle={() => setShowPlanned(true)} label={`${planned.length - shownPlanned.length} weitere`} />
-          )}
-        </Section>
+        </Disclosure>
       )}
-
-      <div>
-        {doneTasks.length > 0 && (
-          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
-            <div className="rack">
-              {doneTasks.map((task) => (
-                <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
-              ))}
-            </div>
-          </Disclosure>
-        )}
-      </div>
     </div>
   );
 }

@@ -3,80 +3,49 @@ import { Trash2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
-import DateField from './ui/DateField';
-import Chip, { ChipRow } from './ui/Chip';
-import Disclosure from './ui/Disclosure';
 import TaskCheck from './ui/TaskCheck';
-import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus, parkPatch, parkText, planValue } from '../utils/dates';
+import { Rows, DateRow, SelectRow, SwitchRow } from './ui/Rows';
+import { LIST_NAMES } from './TaskMeta';
+import { RECURRENCE_OPTIONS } from '../utils/caldav';
+import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, startPatch } from '../utils/dates';
 
-export const LIST_OPTIONS = [
-  { value: 'inbox', label: 'Eingang' },
-  { value: 'next', label: 'Zu tun' },
-  { value: 'projects', label: 'Projekt' },
-  { value: 'waiting', label: 'Warten' },
-  { value: 'someday', label: 'Später' }
-];
+export const LIST_OPTIONS = Object.entries(LIST_NAMES).map(([value, label]) => ({ value, label }));
 
-/** „Aufgabe bearbeiten“ — speichert jede Änderung sofort („Schließen“ schließt nur; „Fertig“ klang wie erledigt). */
-export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onPlan }) {
+/** Beschriftung des Schalters: sagt den Tag dazu, wenn es nicht um heute geht. */
+export function importantLabel(task, today = toISODate()) {
+  if (!isUpcomingFocus(task, today)) return 'Heute wichtig';
+  const day = dayInWords(task.focusDate, today);
+  return day === 'morgen' ? 'Morgen wichtig' : `Wichtig am ${day}`;
+}
+
+export function recurrenceOptions(current = '') {
+  const known = RECURRENCE_OPTIONS.some((o) => o.value === current);
+  return known ? RECURRENCE_OPTIONS : [...RECURRENCE_OPTIONS, { value: current, label: 'Eigene Regel aus Tasks.org' }];
+}
+
+/**
+ * Eine Aufgabe: Titel, Beschreibung, heute wichtig, Start, Fällig, Liste, Projekt, Wiederholung.
+ * Alles steht offen da und wird sofort gespeichert („Schließen“ schließt nur).
+ */
+export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onMakeImportant }) {
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
-  const [waitingFor, setWaitingFor] = useState('');
-  const [whenWhere, setWhenWhere] = useState('');
-  const [planB, setPlanB] = useState('');
-
   const [loadedId, setLoadedId] = useState(null);
-  const [showMore, setShowMore] = useState(false);
 
-  // Lokale Textfelder nur beim Öffnen einer anderen Aufgabe neu befüllen (kein Cursor-Springen)
+  // Textfelder nur beim Öffnen einer anderen Aufgabe neu befüllen (kein Cursor-Springen)
   if (task && task.id !== loadedId) {
     setLoadedId(task.id);
     setTitle(task.title || '');
     setDetails(task.details || '');
-    setWaitingFor(task.waitingFor || '');
-    setWhenWhere(task.whenWhere || '');
-    setPlanB(task.planB || '');
-    setShowMore(false);
   }
 
   if (!task) return null;
 
+  const today = toISODate();
   const save = (patch) => onUpdate(task.id, patch);
   const isDone = task.status === 'done';
-
-  const toggleContext = (ctxId) => {
-    const cur = task.contexts || [];
-    save({ contexts: cur.includes(ctxId) ? cur.filter((c) => c !== ctxId) : [...cur, ctxId] });
-  };
-
-  const presetValues = new Set(RECURRENCE_OPTIONS.map((o) => o.value));
-  const currentRrule = task.rrule || '';
-  const isCustomRrule = Boolean(currentRrule && !presetValues.has(currentRrule));
-
-  const today = toISODate();
-  const isImportant = isActiveFocusToday(task, today);
-  const askWhen = !isDone && (isImportant || isUpcomingFocus(task, today) || Boolean(task.whenWhere));
-  const projectTitle = projects.find((p) => p.id === task.projectId)?.title;
-  const moreSummary = [
-    ...(task.contexts || []).map((c) => CONTEXT_TAGS.find((t) => t.id === c)?.label || c),
-    projectTitle,
-    task.hasRecurrence ? 'Wiederholt sich' : ''
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-  const handleRecurrenceChange = (nextRrule) => {
-    const patch = { rrule: nextRrule, hasRecurrence: Boolean(nextRrule) };
-    if (nextRrule && !task.startDate && !task.dueDate) patch.startDate = today;
-    save(patch);
-  };
-
-  // Kein Bestätigungsdialog: die Snackbar bietet 5 Sekunden „Rückgängig“ (auch für Nextcloud)
-  const handleDelete = () => {
-    onClose();
-    onDelete(task);
-  };
+  const important = isActiveFocusToday(task, today) || isUpcomingFocus(task, today);
+  const serialStart = Boolean(task.hasRecurrence && !task.dueDate); // der Start IST der Serientag
 
   return (
     <Sheet
@@ -86,7 +55,14 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
       showClose={false}
       footer={
         <div className="flex items-center justify-between gap-6">
-          <button type="button" onClick={handleDelete} className="btn btn-danger">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onDelete(task);
+            }}
+            className="btn btn-danger"
+          >
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             Löschen
           </button>
@@ -116,96 +92,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         )}
       </Field>
 
-      {/* Ein Feld für „wann mache ich es?“, egal ob hier, beim Erfassen oder im Wochenplan gesetzt */}
-      {!isDone && (
-        <DateField
-          label={task.status === 'waiting' ? 'Nachfragen am' : 'Geplant für'}
-          value={planValue(task, today)}
-          min={today}
-          clearable={isImportant || !(task.hasRecurrence && !task.dueDate)}
-          onChange={(v) => onPlan(task, v)}
-        />
-      )}
-
-      {/* Wenn-dann-Plan: nur für das Wichtige. Bei vielen Aufgaben zugleich hilft er nicht mehr (Dalton & Spiller 2012) */}
-      {askWhen && (
-        <Field label="Wann und wo?">
-          {(id) => (
-            <input
-              id={id}
-              type="text"
-              value={whenWhere}
-              onChange={(e) => {
-                setWhenWhere(e.target.value);
-                save({ whenWhere: e.target.value });
-              }}
-              placeholder="z. B. nach dem Frühstück am Schreibtisch"
-              enterKeyHint="done"
-              className="input"
-            />
-          )}
-        </Field>
-      )}
-
-      {!isDone && task.planB && (
-        <Field label="Falls etwas dazwischenkommt">
-          {(id) => (
-            <input
-              id={id}
-              type="text"
-              value={planB}
-              onChange={(e) => setPlanB(e.target.value)}
-              onBlur={() => save({ planB })}
-              enterKeyHint="done"
-              className="input"
-            />
-          )}
-        </Field>
-      )}
-
-      <DateField label="Fällig am" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} shortcuts={false} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
-
-      <div>
-        <span className="field-label">Liste</span>
-        <ChipRow className="[&>button]:px-2">
-          {LIST_OPTIONS.map((o) => (
-            <Chip
-              key={o.value}
-              active={task.status === o.value}
-              onClick={() => {
-                if (task.status === o.value) return;
-                // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
-                if (o.value === 'projects') onMove(task, { status: 'projects' }, 'Projekt angelegt');
-                else if (o.value === 'someday') onMove(task, parkPatch(task, today), parkText(task, today));
-                else save({ status: o.value });
-              }}
-            >
-              {o.label}
-            </Chip>
-          ))}
-        </ChipRow>
-      </div>
-
-      {task.status === 'waiting' && (
-        <Field label="Wartet auf">
-          {(id) => (
-            <input
-              id={id}
-              type="text"
-              value={waitingFor}
-              onChange={(e) => {
-                setWaitingFor(e.target.value);
-                save({ waitingFor: e.target.value });
-              }}
-              placeholder="Name oder Sache"
-              enterKeyHint="done"
-              className="input"
-            />
-          )}
-        </Field>
-      )}
-
-      <Field label="Notizen">
+      <Field label="Beschreibung">
         {(id) => (
           <AutoTextarea
             id={id}
@@ -215,60 +102,63 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
               setDetails(v);
               save({ details: v });
             }}
-            placeholder="Links, Details, Teilschritte"
             className="input leading-relaxed"
           />
         )}
       </Field>
 
-      {/* Progressive Disclosure: Seltenes bleibt eingeklappt — sichtbar bleibt nur, was gesetzt ist */}
-      <Disclosure open={showMore} onToggle={() => setShowMore((v) => !v)} label="Weitere Details" summary={moreSummary}>
-          <div className="space-y-5 pb-1 pt-3">
-            <div>
-              <span className="field-label">Passt zu</span>
-              <ChipRow>
-                {CONTEXT_TAGS.map((ctx) => (
-                  <Chip key={ctx.id} active={(task.contexts || []).includes(ctx.id)} onClick={() => toggleContext(ctx.id)}>
-                    {ctx.label}
-                  </Chip>
-                ))}
-              </ChipRow>
-            </div>
+      <Rows>
+        {!isDone && (
+          <SwitchRow
+            label={importantLabel(task, today)}
+            checked={important}
+            onChange={(on) => (on ? onMakeImportant(task) : save({ isFocus: false, focusDate: '' }))}
+          />
+        )}
+        <DateRow
+          label="Start"
+          value={task.startDate}
+          clearable={!serialStart}
+          onChange={(v) => save(startPatch(task, v, today))}
+          hint={task.startDate && task.dueDate && task.startDate > task.dueDate ? 'Der Start liegt nach „Fällig“.' : ''}
+        />
+        <DateRow
+          label="Fällig"
+          value={task.dueDate}
+          clearable={!(task.hasRecurrence && !task.startDate)}
+          empty={task.goalDate ? `Projekt: ${formatDate(task.goalDate)}` : undefined}
+          onChange={(v) => save({ dueDate: v })}
+        />
+        {!isDone && (
+          <SelectRow
+            label="Liste"
+            value={task.status}
+            options={LIST_OPTIONS}
+            onChange={(v) => {
+              // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
+              if (v === 'projects') onMove(task, { status: 'projects' }, 'Ist jetzt ein Projekt');
+              else save({ status: v });
+            }}
+          />
+        )}
+        {projects.length > 0 && (
+          <SelectRow
+            label="Projekt"
+            value={projects.some((p) => p.id === task.projectId) ? task.projectId : ''}
+            options={[{ value: '', label: 'Keines' }, ...projects.map((p) => ({ value: p.id, label: p.title }))]}
+            onChange={(v) => save({ projectId: v })}
+          />
+        )}
+        <SelectRow
+          label="Wiederholt sich"
+          value={task.rrule || ''}
+          options={recurrenceOptions(task.rrule || '')}
+          // Eine Serie braucht einen Tag, ab dem sie zählt; er steht dann oben bei „Start“
+          onChange={(v) => save({ rrule: v, hasRecurrence: Boolean(v), series: '', ...(v && !task.startDate && !task.dueDate ? { startDate: today } : {}) })}
+        />
+      </Rows>
 
-            {projects.length > 0 && (
-              <Field label="Projekt">
-                {(id) => (
-                  <select
-                    id={id}
-                    value={task.projectId || ''}
-                    onChange={(e) => save({ projectId: e.target.value })}
-                    className="input"
-                  >
-                    <option value="">Keines</option>
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            )}
-
-            <Field label="Wiederholung">
-              {(id) => (
-                <select id={id} value={currentRrule} onChange={(e) => handleRecurrenceChange(e.target.value)} className="input">
-                  {RECURRENCE_OPTIONS.map((opt) => (
-                    <option key={opt.value || 'none'} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                  {isCustomRrule && <option value={currentRrule}>Eigene Regel aus Tasks.org</option>}
-                </select>
-              )}
-            </Field>
-          </div>
-      </Disclosure>
+      {task.otherCategories?.length > 0 && <p className="text-sm text-secondary">Schlagwörter in Tasks.org: {task.otherCategories.join(', ')}</p>}
     </Sheet>
   );
 }

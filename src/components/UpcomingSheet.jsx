@@ -4,7 +4,7 @@ import { DayList } from './ui/Calendar';
 import { toISODate, addDays, buildDays, tasksOnDay } from '../utils/dates';
 
 /** „Nächste Tage“: ab morgen eine Woche, Termine und Aufgaben zusammen, aufgeschlagen beim angetippten Tag. */
-export default function UpcomingSheet({ open, day, onClose, tasks, events, nextcloud, onSelectEvent, onSelectTask }) {
+export default function UpcomingSheet({ open, day, onClose, tasks, events, nextcloud, onSelectEvent, onSelectTask, onAdd }) {
   const today = toISODate();
   const days = useMemo(() => {
     if (!open) return [];
@@ -27,6 +27,7 @@ export default function UpcomingSheet({ open, day, onClose, tasks, events, nextc
         activeDate={day}
         onSelectEvent={onSelectEvent}
         onSelectTask={onSelectTask}
+        onAdd={onAdd}
         showCalendarName={(nextcloud?.calendars || []).length > 1}
       />
     </Sheet>

@@ -59,13 +59,13 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
   );
 }
 
-const REASON = { important: 'geplant', due: 'fällig', start: 'geplant' };
+const REASON = { important: 'wichtig', due: 'fällig', start: 'Start' };
 
 /**
- * Kommende Tage mit Terminen UND Aufgaben — für „Nächste Tage“ und den Wochenplan.
+ * Kommende Tage mit Terminen UND Aufgaben („Nächste Tage“). `onAdd`: für diesen Tag etwas Neues.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
-export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, showCalendarName }) {
+export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, onAdd, showCalendarName }) {
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const now = minutesNow();
@@ -82,7 +82,10 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, sh
             id={`tag-${day.date}`}
             as="h3"
             title={<span className={day.date === activeDate ? 'text-accent' : ''}>{name}{label}</span>}
-            aside={empty ? 'frei' : day.bookedMinutes > 0 ? `${formatDurationHours(day.bookedMinutes)} verplant` : ''}
+            aside={empty ? 'frei' : day.bookedMinutes > 0 ? `${formatDurationHours(day.bookedMinutes)} Termine` : ''}
+            action={onAdd && 'Neu'}
+            onAction={() => onAdd(day.date)}
+            actionProps={{ 'aria-label': `Neu für ${label}` }}
           >
             {!empty && (
               <div className="rack">

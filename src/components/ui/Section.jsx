@@ -9,7 +9,7 @@ export default function Section({ title, as: Heading = 'h2', aside, action, onAc
     <section className={`section ${className}`} {...rest}>
       <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-3">
         <Heading className="section-title">{title}</Heading>
-        {aside && <span className="text-sm tabular-nums text-secondary">{aside}</span>}
+        {aside && <span className={`text-sm tabular-nums text-secondary ${action ? 'ml-auto' : ''}`}>{aside}</span>}
         {action && (
           <button type="button" onClick={onAction} className="btn btn-sm btn-ghost -mx-3" {...actionProps}>
             {action}

@@ -46,7 +46,7 @@ export default function NextDays({ events, tasks, from, onOpenDay, onPlanWeek })
   }, [rest.length, events, tasks]);
 
   return (
-    <Section title="Nächste Tage" action="Woche planen" onAction={onPlanWeek} className="flex flex-1 flex-col">
+    <Section title="Nächste Tage" action={onPlanWeek && 'Woche planen'} onAction={onPlanWeek} className="flex flex-1 flex-col">
       <div className="rack">
         <Day d={first} onOpen={() => onOpenDay(first.date)} />
       </div>

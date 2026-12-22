@@ -228,7 +228,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
                     type="text"
                     value={plan.planB || ''}
                     onChange={(e) => setPlan(t.id, { planB: e.target.value })}
-                    placeholder="Falls etwas dazwischenkommt …"
+                    placeholder="Falls etwas dazwischenkommt"
                     aria-label={`Falls etwas dazwischenkommt: ${t.title}`}
                     enterKeyHint="done"
                     className="input"

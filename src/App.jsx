@@ -5,7 +5,7 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, parkText, isOverdue, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -26,11 +26,11 @@ import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
   { id: 'today', label: 'Heute', icon: CalendarDays },
-  { id: 'inbox', label: 'Inbox', icon: Inbox },
+  { id: 'inbox', label: 'Eingang', icon: Inbox },
   { id: 'lists', label: 'Listen', icon: ListTodo }
 ];
 
-const PAGE_TITLE = { today: 'Heute', inbox: 'Inbox', lists: 'Listen' };
+const PAGE_TITLE = { today: 'Heute', inbox: 'Eingang', lists: 'Listen' };
 
 // Kontext-abhängige Vorbelegung des Capture-Sheets je Listen-Tab
 const LIST_TAB_PRESET = {
@@ -139,7 +139,7 @@ function AppShell() {
     today
   );
   const untidyCount = data.tasks.filter(
-    (t) => t.status === 'inbox' || (['next', 'waiting', 'someday'].includes(t.status) && t.dueDate && t.dueDate < today) || isStaleTask(t, today)
+    (t) => t.status === 'inbox' || (['next', 'waiting', 'someday'].includes(t.status) && isOverdue(t, today)) || isStaleTask(t, today)
   ).length;
 
   const anySheetOpen = Boolean(
@@ -186,7 +186,7 @@ function AppShell() {
   }, [openCapture]);
 
   const openContextCapture = () => {
-    // In der Inbox steht das Eingabefeld schon da: dort nur hineinspringen
+    // Im Eingang steht das Eingabefeld schon da: dort nur hineinspringen
     if (view === 'inbox' && inboxInputRef.current) inboxInputRef.current.focus();
     else if (view === 'lists') openCapture(LIST_TAB_PRESET[listsTab] || null);
     else openCapture(null);
@@ -265,7 +265,8 @@ function AppShell() {
     const parentProject = !isProject && task.projectId ? openProjects.find((p) => p.id === task.projectId) : null;
 
     let needsNext = false;
-    let toastText = isProject ? 'Projekt abgeschlossen' : 'Erledigt';
+    const left = isProject ? data.tasks.filter((t) => t.projectId === task.id && t.status !== 'done').length : 0;
+    let toastText = !isProject ? 'Erledigt' : left > 0 ? `Projekt abgeschlossen, ${left} ${left === 1 ? 'Aufgabe bleibt' : 'Aufgaben bleiben'} offen` : 'Projekt abgeschlossen';
     if (parentProject) {
       const remaining = data.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t));
       if (!findProjectSteps(parentProject, remaining, today).hasAnyStep) {
@@ -296,34 +297,35 @@ function AppShell() {
     if (deleted) showToast('Aufgabe gelöscht', { undoAction: () => store.restoreTask(deleted) });
   };
 
-  const handleDeferTask = (task, newDueDate) => {
-    const res = store.updateTask(task.id, movePatch(task, newDueDate, today));
-    if (res) {
-      showToast(`Verschoben: ${formatDate(newDueDate, { relative: true, weekday: true })}`, {
-        undoAction: () => store.restoreTask(res.previous)
-      });
-    }
-  };
+  const handleDeferTask = (task, date) => handleMove(task, movePatch(task, date, today), movedText(task, date, today));
 
-  const handleBulkReschedule = (list, newDueDate, label) => {
+  // „Kleiner machen“: Der kleinere Schritt steht heute an. Eine Frist bekommt er dadurch nicht
+  const handleShrink = (task, title) =>
+    handleMove(task, { title, deferCount: 0, ...(task.dueDate || task.hasRecurrence ? {} : { startDate: today }) }, 'Geändert, steht heute an');
+
+  const handleBulkReschedule = (list, date) => {
     const previous = list
-      .map((t) => store.updateTask(t.id, movePatch(t, newDueDate, today)))
+      .map((t) => store.updateTask(t.id, movePatch(t, date, today)))
       .filter(Boolean)
       .map((r) => r.previous);
     if (previous.length > 0) {
-      showToast(`${previous.length} Aufgaben verschoben: ${label}`, {
+      showToast(`${previous.length} Aufgaben geplant für ${dayInWords(date, today)}${list.some((t) => t.dueDate) ? ', Fristen bleiben' : ''}`, {
         undoAction: () => previous.forEach((p) => store.restoreTask(p))
       });
     }
   };
 
-  // Einsortieren mit Rückmeldung und Rückweg (Inbox, Aufräumen, „Später“)
+  // Einsortieren mit Rückmeldung und Rückweg (Eingang, Aufräumen, „Später“)
   const handleMove = (task, patch, message) => {
     const res = store.updateTask(task.id, patch);
-    if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
+    if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous), secondaryAction: askWhen(res.updated) });
   };
 
-  const handlePark = (task) => handleMove(task, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“');
+  // Wartendes meldet sich nur, wenn es einen Tag zum Nachfragen hat: gleich anbieten
+  const askWhen = (task) =>
+    task.status === 'waiting' && selectedTaskId !== task.id ? { label: 'Nachfragen am', onClick: () => setSelectedTaskId(task.id) } : null;
+
+  const handlePark = (task) => handleMove(task, parkPatch(task, today), parkText(task, today));
 
   const setFocus = (task) =>
     store.updateTask(task.id, planPatch(task, today, today));
@@ -354,6 +356,7 @@ function AppShell() {
     const tomorrow = addDays(today, 1);
     const picked = new Set(ids);
     const previous = [];
+    let released = 0;
     for (const t of data.tasks) {
       if (t.status === 'done' || t.status === 'projects') continue;
       const wasPicked = t.isFocus && (t.focusDate || today) <= tomorrow;
@@ -362,6 +365,7 @@ function AppShell() {
         res = store.updateTask(t.id, planPatch(t, tomorrow, today, true));
       } else if (wasPicked) {
         res = store.updateTask(t.id, { isFocus: false, focusDate: '' });
+        released += 1;
       }
       if (res) previous.push(res.previous);
     }
@@ -370,7 +374,7 @@ function AppShell() {
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
-    showToast('Tag abgeschlossen. Schönen Abend.', {
+    showToast(released > 0 ? `Tag abgeschlossen, ${released} zurück in „Zu tun“` : 'Tag abgeschlossen', {
       undoAction: () => {
         store.updateSettings({ dayClosedAt: '' });
         previous.forEach((t) => store.restoreTask(t));
@@ -485,15 +489,15 @@ function AppShell() {
 
   const handleAddTask = (partial) => {
     const created = store.addTask(partial);
-    let where = 'In der Inbox';
+    let where = 'Im Eingang';
     if (created.status === 'projects') where = 'Projekt angelegt';
     else if (created.isFocus) where = 'Steht bei „Heute wichtig“';
     else if (created.status === 'next' && created.startDate > today)
-      where = `Geplant für ${formatDate(created.startDate, { relative: true, weekday: true }).replace('Morgen', 'morgen')}`;
+      where = `Geplant für ${dayInWords(created.startDate, today)}`;
     else if (created.status === 'next') where = 'In „Zu tun“';
     else if (created.status === 'waiting') where = 'In „Warten“';
     else if (created.status === 'someday') where = 'In „Später“';
-    showToast(where, { undoAction: () => store.deleteTask(created.id) });
+    showToast(where, { undoAction: () => store.deleteTask(created.id), secondaryAction: askWhen(created) });
     return created;
   };
 
@@ -605,7 +609,7 @@ function AppShell() {
           {!syncStatus.offline && syncStatus.error && (
             <div className="strip mb-5 flex items-stretch text-sm">
               <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
-              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen(true) : store.syncNow())} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
+              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
                 {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
               </button>
             </div>
@@ -618,7 +622,7 @@ function AppShell() {
               nextcloud={data.settings.nextcloud}
               importantDone={importantDone}
               freeSlots={freeSlots}
-              onOpenSyncSettings={() => setSettingsOpen(true)}
+              onOpenSyncSettings={() => setSettingsOpen('connection')}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={setUpcomingDay}
               onOpenDayClose={() => setDayCloseOpen(true)}
@@ -634,7 +638,7 @@ function AppShell() {
               onPark={handlePark}
               onDeleteTask={handleDeleteTask}
               onBulkReschedule={handleBulkReschedule}
-              onUpdateTask={store.updateTask}
+              onShrink={handleShrink}
               welcomeBack={awayDays >= 3}
               dayClosed={dayClosed}
               weekPlanDue={weekPlanDue}
@@ -899,7 +903,8 @@ function AppShell() {
       </Sheet>
 
       <SettingsSheet
-        open={settingsOpen}
+        open={Boolean(settingsOpen)}
+        toConnection={settingsOpen === 'connection'}
         onClose={() => setSettingsOpen(false)}
         theme={data.settings.theme}
         onChangeTheme={(theme) => store.updateSettings({ theme })}

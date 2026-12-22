@@ -5,7 +5,7 @@ import DateField from './ui/DateField';
 import AutoTextarea from './ui/AutoTextarea';
 import LinkText from './ui/LinkText';
 import TaskMeta from './TaskMeta';
-import { toISODate } from '../utils/dates';
+import { parkText, toISODate } from '../utils/dates';
 
 /**
  * Eine Zeile, überall gleich: links Kasten, daneben Text. Alles Weitere steht mit Worten in der Aufgabe.
@@ -25,7 +25,7 @@ export default function TaskRow({
   onDeferTask,
   onPark,
   onDelete,
-  onUpdateTask
+  onShrink
 }) {
   const [open, setOpen] = useState(false);
   const [smaller, setSmaller] = useState(null); // null = zu, sonst Text
@@ -33,14 +33,13 @@ export default function TaskRow({
   const today = toISODate();
   const isDone = task.status === 'done';
   const canMove = reschedule && !isDone && onDeferTask;
-  const isLate = Boolean((task.dueDate && task.dueDate < today) || (!task.dueDate && task.startDate && task.startDate < today));
   const oftenMoved = (task.deferCount || 0) >= 2;
 
   const saveSmaller = (e) => {
     e?.preventDefault();
     const title = (smaller || '').trim();
     if (!title) return;
-    onUpdateTask(task.id, { title, deferCount: 0, dueDate: today });
+    onShrink(task, title);
     setSmaller(null);
     setOpen(false);
   };
@@ -91,7 +90,7 @@ export default function TaskRow({
             <>
               <DateField
                 mode="pick"
-                skipToday={!isLate}
+                skipToday
                 onChange={(d) => {
                   if (!d) return;
                   setOpen(false);
@@ -100,13 +99,13 @@ export default function TaskRow({
               />
               <div className="-ml-3 flex flex-wrap items-center">
                 <button type="button" onClick={() => onPark(task)} className="btn btn-sm btn-ghost">
-                  In „Später“ legen
+                  {parkText(task, today).replace(' entfernt', ' entfernen')}
                 </button>
                 <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-danger">
                   Löschen
                 </button>
               </div>
-              {oftenMoved && onUpdateTask && (
+              {oftenMoved && onShrink && (
                 <div className="border-t border-subtle pt-3">
                   <p className="text-sm leading-snug text-secondary">
                     Schon {task.deferCount}-mal verschoben. Oft hilft ein kleinerer erster Schritt.
@@ -134,7 +133,7 @@ export default function TaskRow({
                   Abbrechen
                 </button>
                 <button type="submit" className="btn btn-sm btn-primary">
-                  Für heute speichern
+                  Speichern
                 </button>
               </div>
             </form>

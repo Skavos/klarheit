@@ -18,7 +18,7 @@ const MODES = [
 /** Wird es ein Projekt, sagt das auch der Umschalter. */
 const PROJECT_MODES = [{ ...MODES[0], label: 'Projekt' }, MODES[1]];
 
-const LIST_NAME = { inbox: 'Inbox', next: '„Zu tun“', planned: '„Zu tun“', waiting: '„Warten“', someday: '„Später“' };
+const LIST_NAME = { inbox: 'Eingang', next: '„Zu tun“', planned: '„Zu tun“', waiting: '„Warten“', someday: '„Später“' };
 
 /**
  * Unified Capture: ein Tipp auf + öffnet sofort dieses Sheet.
@@ -70,7 +70,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       ? 'Für heute speichern'
       : isFutureStart
         ? `Für ${startDate === tomorrow ? 'morgen' : formatDate(startDate, { weekday: true })} speichern`
-        : `In ${destKey === 'inbox' ? 'die ' : ''}${LIST_NAME[destKey] || 'Inbox'}`;
+        : `In ${destKey === 'inbox' ? 'den ' : ''}${LIST_NAME[destKey] || 'Eingang'}`;
   const heading =
     preset?.heading || (mode === 'event' ? 'Neuer Termin' : isProject ? 'Neues Projekt' : 'Neue Aufgabe');
 
@@ -160,7 +160,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                     ? 'Was soll am Ende fertig sein?'
                     : preset?.status === 'next'
                       ? 'Was genau ist zu tun?'
-                      : 'Was hast du im Kopf?'
+                      : 'Was ist zu tun?'
                 }
                 autoFocus
                 className="input"
@@ -183,11 +183,11 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
           {showMore && (
             <>
-              <DateField label={isProject ? 'Zieldatum' : 'Fällig am'} value={dueDate} onChange={setDueDate} placeholder={goalDate ? `${formatDate(goalDate)} (Projektziel)` : undefined} />
+              <DateField label={isProject ? 'Zieldatum' : 'Fällig am'} value={dueDate} shortcuts={false} onChange={setDueDate} placeholder={goalDate ? `${formatDate(goalDate)} (Projektziel)` : undefined} />
 
               <div>
                 <span className="field-label">Liste</span>
-                <ChipRow>
+                <ChipRow className="[&>button]:px-2">
                   {LIST_OPTIONS.map((o) => (
                     <Chip key={o.value} active={status === o.value} onClick={() => setStatus(o.value)}>
                       {o.label}

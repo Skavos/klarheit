@@ -8,10 +8,10 @@ import Chip, { ChipRow } from './ui/Chip';
 import Disclosure from './ui/Disclosure';
 import TaskCheck from './ui/TaskCheck';
 import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus, planValue } from '../utils/dates';
+import { toISODate, formatDate, isActiveFocusToday, isUpcomingFocus, parkPatch, parkText, planValue } from '../utils/dates';
 
 export const LIST_OPTIONS = [
-  { value: 'inbox', label: 'Inbox' },
+  { value: 'inbox', label: 'Eingang' },
   { value: 'next', label: 'Zu tun' },
   { value: 'projects', label: 'Projekt' },
   { value: 'waiting', label: 'Warten' },
@@ -119,7 +119,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
       {/* Ein Feld für „wann mache ich es?“, egal ob hier, beim Erfassen oder im Wochenplan gesetzt */}
       {!isDone && (
         <DateField
-          label="Geplant für"
+          label={task.status === 'waiting' ? 'Nachfragen am' : 'Geplant für'}
           value={planValue(task, today)}
           min={today}
           clearable={isImportant || !(task.hasRecurrence && !task.dueDate)}
@@ -163,11 +163,11 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      <DateField label="Fällig am" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
+      <DateField label="Fällig am" value={task.dueDate || ''} placeholder={task.goalDate ? `${formatDate(task.goalDate)} (Projektziel)` : undefined} shortcuts={false} onChange={(v) => save({ dueDate: v, deferCount: 0 })} />
 
       <div>
         <span className="field-label">Liste</span>
-        <ChipRow>
+        <ChipRow className="[&>button]:px-2">
           {LIST_OPTIONS.map((o) => (
             <Chip
               key={o.value}
@@ -176,6 +176,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
                 if (task.status === o.value) return;
                 // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
                 if (o.value === 'projects') onMove(task, { status: 'projects' }, 'Projekt angelegt');
+                else if (o.value === 'someday') onMove(task, parkPatch(task, today), parkText(task, today));
                 else save({ status: o.value });
               }}
             >

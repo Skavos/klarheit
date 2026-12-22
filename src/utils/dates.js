@@ -212,7 +212,7 @@ export function tasksOnDay(tasks, date) {
 
 const PLANNED_DAYS = 7;
 
-/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes geht nach einer Woche still zurück in „Zu tun“. */
+/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes steht nach einer Woche nur noch in „Zu tun“, dort mit „war geplant für …“ (TaskMeta). */
 function isPlannedOpen(task, today) {
   if (task.status !== 'next' || !task.startDate || task.startDate > today) return false;
   return Boolean(task.hasRecurrence) || task.startDate > addDays(today, -PLANNED_DAYS);
@@ -240,15 +240,50 @@ export function openOnToday(tasks, today = toISODate()) {
     .sort((a, b) => a.since.localeCompare(b.since));
 }
 
-/** Verschieben: eine Frist bleibt eine Frist, bloß Geplantes bekommt keine */
+/**
+ * Verschieben ändert nur, wann man es macht („Geplant für“). „Fällig am“ ist eine echte Frist und bleibt,
+ * auch wenn sie vorbei ist: Sie ändert sich nur, wenn man sie in der Aufgabe selbst ändert.
+ */
 export function movePatch(task, date, today = toISODate()) {
-  const onlyPlanned = isPlannedOpen(task, today) && !(task.dueDate && task.dueDate <= today);
+  const deferCount = (task.deferCount || 0) + 1;
+  // Schon ausgesucht: bleibt am neuen Tag wichtig
+  if (isActiveFocusToday(task, today) || isUpcomingFocus(task, today)) return { ...planPatch(task, date, today, true), deferCount };
+  // Eine Serie rückt nur dieses eine Mal
+  const series = !task.hasRecurrence ? {} : { series: task.dueDate ? seriesKeepingLead(task) : seriesAfterMove(task, date) };
+  return { startDate: date, ...series, deferCount };
+}
+
+/** „am 28. Dez.“ in Rückmeldungen: 'morgen' · 'Mo., 28. Dez.' */
+export function dayInWords(date, today = toISODate()) {
+  return formatDate(date, { relative: true, weekday: true, today }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
+}
+
+/** Was beim Verschieben passiert ist, samt Frist, die bleibt */
+export function movedText(task, date, today = toISODate()) {
+  return `Geplant für ${dayInWords(date, today)}${task.dueDate ? `, fällig bleibt ${formatDate(task.dueDate, { today })}` : ''}`;
+}
+
+/** Nach „Später“: ohne geplanten Tag. Eine künftige Frist bleibt; eine abgelaufene würde die Aufgabe auf „Heute“ festhalten. */
+export function parkPatch(task, today = toISODate()) {
+  const dropsDue = Boolean(task.dueDate && task.dueDate <= today);
   return {
-    ...(onlyPlanned ? { startDate: date } : { dueDate: date }),
-    // Eine Serie rückt nur dieses eine Mal
-    ...(task.hasRecurrence ? { series: seriesAfterMove(task, date) } : {}),
-    deferCount: (task.deferCount || 0) + 1
+    status: 'someday',
+    isFocus: false,
+    focusDate: '',
+    deferCount: 0,
+    ...(task.hasRecurrence ? {} : { startDate: '' }),
+    ...(dropsDue ? { dueDate: '' } : {})
   };
+}
+
+/** Sagt dazu, wenn dabei eine Frist wegfällt */
+export function parkText(task, today = toISODate()) {
+  return `In „Später“${task.dueDate && task.dueDate <= today ? `, Frist ${formatDate(task.dueDate, { today })} entfernt` : ''}`;
+}
+
+/** Frist vorbei und für keinen kommenden Tag eingeplant */
+export function isOverdue(task, today = toISODate()) {
+  return Boolean(task.status !== 'done' && task.dueDate && task.dueDate < today && !plannedDay(task, today));
 }
 
 /** „Geplant für“: der eine Tag, der in der Aufgabe steht. Heute ausgesucht, für später eingeplant oder darauf gelegt. */
@@ -263,7 +298,9 @@ export function planValue(task, today = toISODate()) {
  */
 export function planPatch(task, date, today = toISODate(), important) {
   const datesSeries = Boolean(task.hasRecurrence && !task.dueDate); // das Startdatum IST der Serientag
-  if (!date) return { isFocus: false, focusDate: '', ...(datesSeries ? {} : { startDate: '' }) };
+  // Serie mit Frist: Wie viele Tage vorher sie auftaucht, bleibt gemerkt und gilt ab dem nächsten Mal wieder
+  const noStart = { startDate: '', ...(task.hasRecurrence && task.startDate ? { series: seriesKeepingLead(task) } : {}) };
+  if (!date) return { isFocus: false, focusDate: '', ...(datesSeries ? {} : noStart) };
   const movedSeries = { startDate: date, series: seriesAfterMove(task, date) };
 
   const status = ['inbox', 'someday'].includes(task.status) ? { status: 'next' } : {};
@@ -272,7 +309,7 @@ export function planPatch(task, date, today = toISODate(), important) {
     important ?? (date === today || task.status === 'waiting' || (!datesSeries && (chosen || Boolean(task.hasRecurrence))));
   if (asImportant) {
     // Es gilt immer nur ein Tag. Der einer Serie bleibt, außer er läge später und würde die Aufgabe verstecken
-    const start = !datesSeries ? { startDate: '' } : task.startDate > date ? movedSeries : {};
+    const start = !datesSeries ? noStart : task.startDate > date ? movedSeries : {};
     return { ...status, isFocus: true, focusDate: date, ...start };
   }
   return { ...status, isFocus: false, focusDate: '', ...(datesSeries ? movedSeries : { startDate: date }) };
@@ -320,6 +357,11 @@ export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
   for (const t of picked) {
     const earliest = t.startDate || '';
     let day = weekDates.includes(important(t)) ? important(t) : '';
+    // Verschoben heißt: für diesen Tag schon entschieden
+    if (!day && isDeferred(t, today) && weekDates.includes(t.startDate)) {
+      day = t.startDate;
+      load[day] += 1;
+    }
     if (!day) {
       const free = weekDates.filter((d) => d >= earliest && (!deadlineOf(t) || d <= deadlineOf(t)));
       const pool = free.length > 0 ? free : weekDates;
@@ -464,6 +506,22 @@ export function toCalDavUtcStamp(date = new Date()) {
 export function seriesAnchor(task, shown) {
   const [origin, shownThen] = (task.series || '').split('/');
   return origin && shownThen === shown ? origin : shown;
+}
+
+/**
+ * Wie viele Tage vor der Frist eine Serie auftaucht. Wurde dieses eine Mal verschoben, steht der eigentliche
+ * Vorlauf als dritter Teil in `series`. null = taucht erst zur Frist auf.
+ */
+export function seriesLead(task) {
+  const [, shownThen, kept] = (task.series || '').split('/');
+  if (kept !== undefined && shownThen === task.dueDate) return kept === '' ? null : Number(kept);
+  if (!task.startDate || !task.dueDate || task.startDate > task.dueDate) return null;
+  return daysBetween(task.startDate, task.dueDate);
+}
+
+/** Serie mit Frist: Der Tag wird verlegt, Frist und Vorlauf laufen danach weiter wie bisher. */
+function seriesKeepingLead(task) {
+  return `${seriesAnchor(task, task.dueDate)}/${task.dueDate}/${seriesLead(task) ?? ''}`;
 }
 
 /** Beim Verschieben einer Serie: der ursprüngliche Tag bleibt gemerkt. */

@@ -72,7 +72,7 @@ export default function TodayView({
   onPark,
   onDeleteTask,
   onBulkReschedule,
-  onUpdateTask,
+  onShrink,
   welcomeBack = false,
   dayClosed = false,
   weekPlanDue = false,
@@ -117,8 +117,10 @@ export default function TodayView({
 
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
 
+  // Solange heute Abend noch ein Termin kommt, ist der Tag nicht vorbei (spätestens ab 21 Uhr doch)
+  const hour = new Date().getHours();
   const prompt = pickPrompt({
-    evening: new Date().getHours() >= 18,
+    evening: hour >= 21 || (hour >= 18 && openEvents.every((e) => e.allDay)),
     dayClosed,
     hasTasks: tasks.length > 0,
     staleCount: stale.length,
@@ -136,12 +138,12 @@ export default function TodayView({
     onDeferTask,
     onPark,
     onDelete: onDeleteTask,
-    onUpdateTask
+    onShrink
   });
 
   const bulkChips = (
     <ChipRow>
-      {quickDates(today).map((q) => (
+      {quickDates(today).slice(1).map((q) => (
         <Chip
           key={q.id}
           onClick={() => {
@@ -166,7 +168,7 @@ export default function TodayView({
     </Section>
   );
 
-  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
+  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={prompt !== 'week' && onPlanWeek} />;
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
@@ -224,7 +226,7 @@ export default function TodayView({
       {prompt === 'welcome' && (
         <section className="notice space-y-3 py-3">
           <p className="text-base leading-snug text-primary">
-            Schön, dass du wieder da bist. {late.length} Aufgaben sind liegen geblieben. Alle neu legen auf:
+            Schön, dass du wieder da bist. {late.length} Aufgaben sind liegen geblieben. Alle planen für:
           </p>
           {bulkChips}
         </section>
@@ -235,7 +237,7 @@ export default function TodayView({
       {prompt === 'stale' && (
         <Section
           title={stale.every((t) => t.focusDate === addDays(today, -1)) ? 'Von gestern übrig' : 'Vom letzten Mal übrig'}
-          action={stale.length > 1 && 'Alle weglegen'}
+          action={stale.length > 1 && 'Alle in „Zu tun“'}
           onAction={() => onReleaseAllStaleFocus(stale)}
         >
           <div className="rack">
@@ -254,8 +256,8 @@ export default function TodayView({
                   <button type="button" onClick={() => onConfirmStaleFocus(t)} className="text-btn !m-0">
                     Heute
                   </button>
-                  <button type="button" onClick={() => onReleaseStaleFocus(t)} aria-label={`„${t.title}“ weglegen, zurück zu „Zu tun“`} className="text-btn !m-0">
-                    Weglegen
+                  <button type="button" onClick={() => onReleaseStaleFocus(t)} aria-label={`„${t.title}“ zurück in „Zu tun“`} className="text-btn !m-0">
+                    Zu tun
                   </button>
                 </span>
               </div>

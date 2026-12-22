@@ -1,4 +1,4 @@
-import { toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor } from './dates.js';
+import { toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor, seriesLead } from './dates.js';
 
 export const CONTEXT_TAGS = [
   { id: '@deep', label: 'Konzentriert', hint: 'Konzentriert am Stück' },
@@ -1314,10 +1314,10 @@ export function computeNextRecurrence(task, today = toISODate()) {
   const plainMonthly = ['MONTHLY', 'YEARLY'].includes(rule.freq) && rule.byDays.length === 0 && rule.byMonthDays.length === 0;
   const series = plainMonthly && Number(next.slice(8)) !== day ? `${anchor}/${next}` : '';
 
-  const lead = task.startDate && task.dueDate ? daysBetween(task.startDate, task.dueDate) : 0;
+  const lead = task.dueDate ? seriesLead(task) : 0;
   return {
     donePermanently: false,
-    startDate: task.startDate ? addDays(next, -lead) : task.dueDate ? '' : next,
+    startDate: lead === null ? '' : addDays(next, -lead),
     dueDate: task.dueDate ? next : '',
     rrule: count > 1 ? task.rrule.replace(/COUNT=\d+/i, `COUNT=${count - 1}`) : task.rrule,
     series,

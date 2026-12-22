@@ -16,7 +16,7 @@ const GROUPS = [
   { id: 'next', label: 'Zu tun' },
   { id: 'planned', label: 'Geplant' },
   { id: 'waiting', label: 'Warten' },
-  { id: 'inbox', label: 'Inbox' },
+  { id: 'inbox', label: 'Eingang' },
   { id: 'someday', label: 'Später' }
 ];
 
@@ -158,7 +158,7 @@ export default function ProjectSheet({
         )}
       </Field>
 
-      <DateField label="Zieldatum" value={project.dueDate || ''} onChange={(v) => save({ dueDate: v })} />
+      <DateField label="Zieldatum" value={project.dueDate || ''} shortcuts={false} onChange={(v) => save({ dueDate: v })} />
 
       {/* Verknüpfte Aufgaben */}
       <Section

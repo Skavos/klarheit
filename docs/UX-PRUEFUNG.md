@@ -49,7 +49,7 @@ SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort)
 | **Hinweis als grünes Band** statt als Zeile zwischen den Aufgaben. | Anderes sieht anders aus. |
 | **„Zu tun“ in Gruppen:** Heute wichtig, Mit Frist, Ohne Frist, Geplant. „Später“ lässt sich abhaken wie jede Liste. | Weniger Suchen, gleiche Handgriffe. |
 | **Bearbeiten wie Erfassen:** dieselben Felder in derselben Reihenfolge, Liste als Chips, Haken neben dem Titel. „Schließen“ statt „Fertig“, weil „Fertig“ nach „erledigt“ klang. | Gelernt wird nur einmal. |
-| **„Woche planen“** steht immer an zwei Stellen: auf „Heute“ in der Überschrift „Nächste Tage“ und auf der Liste „Zu tun“ in der Überschrift „Geplant“. „Aufräumen“ gilt für alle Listen und steht neben dem Seitentitel. Im Fenster „Nächste Tage“ war es nicht zu finden. | Fester Platz, ein Tipp. Der grüne Hinweis zu Wochenbeginn kommt nur zusätzlich. |
+| **„Woche planen“** steht an zwei Stellen: auf „Heute“ in der Überschrift „Nächste Tage“ und auf der Liste „Zu tun“ in der Überschrift „Geplant“. „Aufräumen“ gilt für alle Listen und steht neben dem Seitentitel. Im Fenster „Nächste Tage“ war es nicht zu finden. | Fester Platz, ein Tipp. Zu Wochenbeginn steht auf „Heute“ stattdessen der grüne Hinweis. |
 | **Höchstens eine Zusatzzeile je Aufgabe:** erst das Wann (dunkel), dann ein Stichwort (grau), am Ende gekürzt. Vorher waren es bis zu drei. Ist die Aufgabe für heute ausgesucht, fehlt eine Frist, die mehr als eine Woche weg ist. | Der Titel trägt die Zeile, mehr Aufgaben passen auf einen Bildschirm. |
 | **„Geplant“ als eigene Gruppe:** alles, was für einen kommenden Tag ausgesucht oder darauf gelegt ist, mit Tag, die nächsten drei und „N weitere“. | Was entschieden ist, steht nicht mehr zwischen dem, was noch offen ist. |
 | **Kein Stern mehr.** „Heute wichtig“ hat auf den Listen dieselbe Aktion wie auf „Heute“: „Aussuchen“. | Ein Stern heißt anderswo Favorit; was er hier tut, erfuhr man nur durch Ausprobieren. |
@@ -77,14 +77,31 @@ Der Abgleich ist neu geschrieben (`src/utils/sync.js`, Regeln stehen oben in der
 
 Dazu ein Zufallstest: drei Geräte, abreißende Verbindungen, alles durcheinander. Am Ende muss überall dasselbe stehen, nichts fehlen und nichts doppelt sein (`tests/syncChaos.test.js`).
 
+### Nichts ändert sich still (22. Dezember 2026)
+
+Regel: **Ein Knopf tut nur, was draufsteht. Ändert sich dabei noch etwas, steht es am Knopf oder in der Rückmeldung.**
+
+| Vorher | Jetzt |
+|---|---|
+| „Verschieben“ überschrieb „Fällig am“; die echte Frist war weg | Es ändert nur „Geplant für“. Die Rückmeldung nennt die Frist, die bleibt (`movePatch`, `movedText`). „Heute“ steht nicht mehr zur Wahl, die Aufgabe steht ja schon dort. |
+| „Später“ löschte jede Frist ohne ein Wort | Eine künftige Frist bleibt. Eine abgelaufene würde die Aufgabe auf „Heute“ festhalten, deshalb fällt sie weg, und das steht vorher am Knopf (`parkPatch`, `parkText`). |
+| „Kleiner machen“ gab der Aufgabe eine Frist für heute | Nur der Text ändert sich, sie steht heute an, mit Rückgängig |
+| Geplantes verschwand nach sieben Tagen von „Heute“ | Es bleibt dabei, damit alte Einträge aus Tasks.org „Heute“ nicht füllen. In „Zu tun“ steht dann „war geplant für …“. |
+| „Tag abschließen“ legte Abgewähltes still zurück und kam auch, wenn abends noch ein Termin anstand | Die Rückmeldung nennt die Zahl. Der Hinweis wartet auf das Ende des letzten Termins, höchstens bis 21 Uhr. |
+| Ein Projekt aus „Später“ kam als einfache Aufgabe zurück | Als Projekt |
+| Eine Serie mit Frist verlor beim Einplanen ihren Vorlauf („taucht drei Tage vorher auf“) | Bleibt (`seriesLead`) |
+| Wartendes meldete sich nie, wenn man das nicht wusste | „Nachfragen am“ in der Aufgabe, angeboten beim Ablegen in „Warten“ |
+
+Dazu weniger Doppeltes: „Fällig am“ ohne die zweite Reihe „Heute, Morgen, Montag“, „Woche planen“ auf „Heute“ nur einmal, ein leeres „Heute wichtig“ nur auf „Heute“. „Eingang“ statt „Inbox“ (die Liste in Nextcloud heißt weiter, wie sie heißt), „Zu tun“ statt „Weglegen“. Der Nextcloud-Zugang ist in den Einstellungen zugeklappt.
+
 ## Kernaufgaben in Tipps
 
 | Aufgabe | vorher | jetzt |
 |---|---|---|
-| Aufgabe in die Inbox | 1 + Text | 1 + Text |
+| Aufgabe in den Eingang | 1 + Text | 1 + Text |
 | Aufgabe für morgen erfassen | 4 | 3 |
-| Aus der Inbox für heute vormerken | 4 | 1 |
-| Aus der Inbox in „Zu tun“ | 2 | 1 |
+| Aus dem Eingang für heute vormerken | 4 | 1 |
+| Aus dem Eingang in „Zu tun“ | 2 | 1 |
 | Drei Aufgaben für heute aussuchen | 6 | 5 |
 | Erledigen | 1 | 1 |
 | Überfälliges auf Montag | 2 | 2 |
@@ -104,7 +121,7 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 | **Termine und Aufgaben kommender Tage zusammen** unter „Nächste Tage“. | Tagespläne verlieren bei vielen Unterbrechungen an Wirkung, Pläne mit Blick auf Störungen nicht ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). |
 | **Mehrfach Verschobenes:** Hinweis und „Kleiner machen“ erst beim Verschieben. | Wiederholtes Verschieben spricht eher für bestehende Absicht als für Aufgeben ([Auswertung von 24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Ein Dauerhinweis wäre ein Vorwurf. |
 | **Höchstens ein Hinweis** auf „Heute“. Reihenfolge: Tagesabschluss, Übriges von gestern, Rückkehr nach Pause, Woche planen. | Mehrere Hinweise konkurrieren miteinander und mit den Aufgaben. |
-| **Inbox mit vier Ein-Tipp-Antworten,** Seltenes hinter „Mehr“, alles mit Rückgängig. | Umkehrbar statt Rückfrage. |
+| **Eingang mit vier Ein-Tipp-Antworten,** Seltenes hinter „Mehr“, alles mit Rückgängig. | Umkehrbar statt Rückfrage. |
 | **Vier Listen ohne Zahlen,** Geplantes als Abschnitt in „Zu tun“, Filter erst ab acht Aufgaben. | Zu viel Auswahl schadet nicht immer ([Scheibehenne 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf)); der Filter kostete hier aber Platz, ohne bei kurzen Listen zu helfen. |
 | **Plus-Knopf in der Navigation,** Zurück-Taste schließt Fenster, verworfener Text lässt sich zurückholen. | Nichts verdeckt Inhalt, Verhalten wie in anderen Android-Apps. |
 | **Aussehen: Wie Handy / Hell / Dunkel.** | Vorher nur an/aus. Bestehende Einstellung bleibt erhalten. |
@@ -112,7 +129,7 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe.
 
 ### Zum System dahinter
 
-Klarheit folgt weiter GTD (Inbox, nächste Schritte, Projekte, Warten, Später), weil die Nextcloud-Listen so aufgebaut sind. Belegt ist GTD als Ganzes nicht: Gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/), keine Wirksamkeitsstudie. Belegt sind einzelne Teile (Aufschreiben, konkret planen). Planen hängt insgesamt stärker mit Wohlbefinden als mit Leistung zusammen ([Metaanalyse, 158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)). Deshalb steht „Heute“ im Mittelpunkt und die Listen sind Vorrat.
+Klarheit folgt weiter GTD (Eingang, nächste Schritte, Projekte, Warten, Später), weil die Nextcloud-Listen so aufgebaut sind. Belegt ist GTD als Ganzes nicht: Gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/), keine Wirksamkeitsstudie. Belegt sind einzelne Teile (Aufschreiben, konkret planen). Planen hängt insgesamt stärker mit Wohlbefinden als mit Leistung zusammen ([Metaanalyse, 158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)). Deshalb steht „Heute“ im Mittelpunkt und die Listen sind Vorrat.
 
 ## Gestaltung
 
@@ -129,7 +146,7 @@ Vorbild ist der **Abreißkalender**. Regeln stehen auch oben in `src/index.css`.
 ## Geprüft
 
 - `npm test`: Tageslogik, Hinweis-Reihenfolge, Abgleich, „Wann und wo?“ über Nextcloud-Format, alle Farbpaare (Haupttext ≥ 7:1).
-- Durchgeklickt im Browser (Chromium, Handygröße): Erfassen, Inbox, Verschieben, Aussuchen, Tagesabschluss, Wochenplan, Aufräumen, jeweils mit Rückgängig, dazu Zurück-Taste und Darstellung.
+- Durchgeklickt im Browser (Chromium, Handygröße): Erfassen, Eingang, Verschieben, Aussuchen, Tagesabschluss, Wochenplan, Aufräumen, jeweils mit Rückgängig, dazu Zurück-Taste und Darstellung.
 - Schrift 200 %: kein seitliches Scrollen, Zeilen brechen um.
 - Lighthouse (Handy-Simulation): vorher 98 / 100 / 100, nachher 99 / 100 / 100 (Leistung, Barrierefreiheit, Best Practices); LCP 2,0 → 1,8 s, CLS 0.
 

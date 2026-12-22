@@ -206,11 +206,11 @@ export default function ListsView({
         ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today)), canPick],
         ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
         ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
-      ].filter(([, list, pick]) => list.length > 0 || pick);
+      ].filter(([, list, pick]) => list.length > 0);
       return groups.map(([title, list, pick]) => (
-        // „Aussuchen“ wie auf „Heute“: dieselbe Überschrift, dieselbe Aktion
+        // „Aussuchen“ wie auf „Heute“: dieselbe Überschrift, dieselbe Aktion. Leer steht der Abschnitt nur dort
         <Section key={title} title={title} action={pick && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
-          {list.length > 0 ? rows(list) : <p className="row-text">Noch nichts ausgesucht, höchstens drei.</p>}
+          {rows(list)}
         </Section>
       ));
     }

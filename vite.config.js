@@ -22,18 +22,18 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: base,
         scope: base,
-        // Langes Drücken aufs App-Icon: direkt erfassen oder in die Inbox
+        // Langes Drücken aufs App-Icon: direkt erfassen oder in den Eingang
         shortcuts: [
           {
             name: 'Erfassen',
             short_name: 'Erfassen',
-            description: 'Neue Aufgabe in die Inbox',
+            description: 'Neue Aufgabe in den Eingang',
             url: `${base}?capture=1`,
             icons: [{ src: 'pwa-192.png', sizes: '192x192', type: 'image/png' }]
           },
           {
-            name: 'Inbox',
-            short_name: 'Inbox',
+            name: 'Eingang',
+            short_name: 'Eingang',
             url: `${base}?view=inbox`,
             icons: [{ src: 'pwa-192.png', sizes: '192x192', type: 'image/png' }]
           }

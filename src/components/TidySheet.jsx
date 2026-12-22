@@ -12,11 +12,16 @@ import {
   taskAgeDays,
   formatDate,
   formatSince,
-  quickDates
+  quickDates,
+  isOverdue,
+  movePatch,
+  movedText,
+  parkPatch,
+  parkText
 } from '../utils/dates';
 import { findProjectSteps } from '../utils/caldav';
 
-const STEPS = ['Inbox leeren', 'Liegengebliebenes', 'Projekte', 'Warten'];
+const STEPS = ['Eingang leeren', 'Liegengebliebenes', 'Projekte', 'Warten'];
 const RESTING_DAYS = 14;
 
 function ReviewItem({ children, actions }) {
@@ -24,7 +29,7 @@ function ReviewItem({ children, actions }) {
     <div className="strip">
       {children}
       {actions && (
-        <div className="flex flex-wrap border-t border-subtle text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:px-3.5 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
+        <div className="flex flex-wrap border-t border-subtle text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:px-3 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
           {actions}
         </div>
       )}
@@ -34,7 +39,7 @@ function ReviewItem({ children, actions }) {
 
 const itemButton = 'block min-h-[48px] w-full break-words py-2.5 text-left text-base leading-snug text-primary';
 
-/** Listen aufräumen: Inbox, Liegengebliebenes, Projekte, Warten. Freiwillig, leere Schritte entfallen. */
+/** Listen aufräumen: Eingang, Liegengebliebenes, Projekte, Warten. Freiwillig, leere Schritte entfallen. */
 export default function TidySheet({
   open,
   onClose,
@@ -63,7 +68,7 @@ export default function TidySheet({
         (t) =>
           t.status !== 'done' &&
           t.status !== 'projects' &&
-          ((t.dueDate && t.dueDate < today) || isStaleTask(t, today))
+          (isOverdue(t, today) || isStaleTask(t, today))
       ),
     [tasks, today]
   );
@@ -89,6 +94,9 @@ export default function TidySheet({
   }, [tasks, today]);
 
   const somedayTasks = useMemo(() => tasks.filter((t) => t.status === 'someday'), [tasks]);
+
+  // Ein Projekt in „Später“ erkennt man an seinen Schritten: Es soll als Projekt zurückkommen
+  const wasProject = (t) => tasks.some((s) => s.projectId === t.id);
 
   const waiting = useMemo(
     () => tasks.filter((t) => t.status === 'waiting').sort((a, b) => taskAgeDays(b, today) - taskAgeDays(a, today)),
@@ -169,10 +177,10 @@ export default function TidySheet({
         </div>
       }
     >
-      {/* 1 · Inbox */}
+      {/* 1 · Eingang */}
       {step === 0 &&
         (inbox.length === 0 ? (
-          <p className="text-base text-primary">Die Inbox ist leer.</p>
+          <p className="text-base text-primary">Der Eingang ist leer.</p>
         ) : (
           <InboxList
             tasks={tasks}
@@ -191,16 +199,15 @@ export default function TidySheet({
         ) : (
           <div className="rack">
             {staleOrOverdue.map((t) => {
-              const isOverdue = Boolean(t.dueDate && t.dueDate < today);
-              const move = (q) =>
-                onMove(t, { dueDate: q.value, deferCount: (t.deferCount || 0) + 1 }, `Verschoben: ${q.label}`);
+              const late = isOverdue(t, today);
+              const move = (q) => onMove(t, movePatch(t, q.value, today), movedText(t, q.value, today));
               const [, tomorrowQ, thirdQ] = quickDates(today);
               return (
                 <ReviewItem
                   key={t.id}
                   actions={
                     <>
-                      {isOverdue ? (
+                      {late ? (
                         <>
                           <button type="button" onClick={() => move(tomorrowQ)}>
                             {tomorrowQ.label}
@@ -214,8 +221,8 @@ export default function TidySheet({
                           Behalten
                         </button>
                       )}
-                      <button type="button" onClick={() => onMove(t, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“')}>
-                        Später
+                      <button type="button" onClick={() => onMove(t, parkPatch(t, today), parkText(t, today))}>
+                        {t.dueDate && t.dueDate <= today ? 'Später, ohne Frist' : 'Später'}
                       </button>
                       <button type="button" onClick={() => onDeleteTask(t)} className="!text-danger">
                         Löschen
@@ -227,7 +234,7 @@ export default function TidySheet({
                     {t.title}
                     <MetaRow>
                       <MetaItem>
-                        {isOverdue
+                        {late
                           ? `Fällig seit ${formatDate(t.dueDate, { weekday: true })}`
                           : `${formatSince(taskAgeDays(t, today))} unverändert`}
                       </MetaItem>
@@ -383,8 +390,8 @@ export default function TidySheet({
                   {somedayTasks.map((t) => (
                     <div key={t.id} className="flex items-center justify-between gap-2 py-1">
                       <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
-                      <button type="button" onClick={() => onMove(t, { status: 'next' }, 'In „Zu tun“')} className="btn btn-sm btn-ghost shrink-0 text-accent">
-                        Zu tun
+                      <button type="button" onClick={() => (wasProject(t) ? onMove(t, { status: 'projects' }, 'Wieder ein Projekt') : onMove(t, { status: 'next' }, 'In „Zu tun“'))} className="btn btn-sm btn-ghost shrink-0 text-accent">
+                        {wasProject(t) ? 'Projekt' : 'Zu tun'}
                       </button>
                     </div>
                   ))}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { openOnToday, movePatch, withGoalDates, plannedDay, planValue, planPatch, isActiveFocusToday, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { openOnToday, movePatch, movedText, parkPatch, parkText, isOverdue, isDeferred, tasksOnDay, withGoalDates, plannedDay, planValue, planPatch, isActiveFocusToday, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 
@@ -30,9 +30,50 @@ test('Heute: auf heute Gelegtes, Serien ohne Frist und Fälliges erscheinen, jed
   assert.deepEqual(titles, ['Serie', 'überfällig', 'gestern gelegt', 'auf heute gelegt']);
 });
 
-test('Verschieben: eine Frist bleibt Frist, Geplantes wird keine', () => {
+test('Verschieben ändert nur den geplanten Tag, die Frist bleibt', () => {
   assert.deepEqual(movePatch(task({ startDate: today }), '2026-12-28', today), { startDate: '2026-12-28', deferCount: 1 });
-  assert.deepEqual(movePatch(task({ dueDate: '2026-12-20', startDate: '2026-12-01' }), '2026-12-28', today), { dueDate: '2026-12-28', deferCount: 1 });
+  assert.deepEqual(movePatch(task({ dueDate: '2026-12-20', startDate: '2026-12-01' }), '2026-12-28', today), { startDate: '2026-12-28', deferCount: 1 });
+  const late = task({ dueDate: '2026-12-20' });
+  const moved = { ...late, ...movePatch(late, '2026-12-28', today) };
+  assert.equal(moved.dueDate, '2026-12-20');
+  assert.equal(isOverdue(late, today), true);
+  assert.equal(isOverdue(moved, today), false, 'eingeplant: „Aufräumen“ fragt nicht noch einmal');
+  assert.deepEqual(openOnToday([moved], today), [], 'bis dahin nicht auf „Heute“');
+  assert.equal(tasksOnDay([moved], '2026-12-28').length, 1, 'steht am neuen Tag');
+  assert.equal(openOnToday([moved], '2026-12-28').length, 1);
+  assert.match(movedText(late, '2026-12-28', today), /^Geplant für Mo\., 28\. Dez\., fällig bleibt 20\. Dez\.$/);
+  assert.equal(movedText(task({ startDate: today }), '2026-12-23', today), 'Geplant für morgen');
+  // Ausgesuchtes bleibt ausgesucht, am neuen Tag
+  const chosen = { ...late, isFocus: true, focusDate: today };
+  const next = { ...chosen, ...movePatch(chosen, '2026-12-23', today) };
+  assert.deepEqual([next.isFocus, next.focusDate, next.dueDate, isDeferred(next, today)], [true, '2026-12-23', '2026-12-20', false]);
+});
+
+test('„Später“: künftige Frist bleibt, abgelaufene fällt weg und wird genannt', () => {
+  const future = task({ dueDate: '2027-01-10', startDate: today, isFocus: true, focusDate: today });
+  assert.equal('dueDate' in parkPatch(future, today), false);
+  assert.equal(parkText(future, today), 'In „Später“');
+  const late = task({ dueDate: '2026-12-20' });
+  assert.equal(parkPatch(late, today).dueDate, '');
+  assert.equal(parkText(late, today), 'In „Später“, Frist 20. Dez. entfernt');
+  assert.deepEqual(openOnToday([{ ...late, ...parkPatch(late, today) }, { ...future, ...parkPatch(future, today) }], today), []);
+  assert.equal('startDate' in parkPatch(task({ hasRecurrence: true, startDate: today }), today), false, 'eine Serie braucht ihren Tag');
+});
+
+test('Serie mit Frist: verschieben und einplanen ändern weder Frist noch Vorlauf', () => {
+  const serie = task({ hasRecurrence: true, rrule: 'FREQ=WEEKLY', dueDate: '2026-12-24', startDate: '2026-12-21' });
+  for (const change of [
+    (t) => movePatch(t, '2026-12-23', today),
+    (t) => movePatch(t, '2026-12-26', today),
+    (t) => planPatch(t, today, today),
+    (t) => planPatch(t, '', today)
+  ]) {
+    let t = { ...serie, ...change(serie) };
+    assert.equal(t.dueDate, '2026-12-24');
+    t = parseVtodoToTask(serializeTaskToVtodoIcs({ ...t, uid: 'u' }));
+    const after = computeNextRecurrence(t, '2026-12-26');
+    assert.deepEqual([after.dueDate, after.startDate], ['2026-12-31', '2026-12-28']);
+  }
 });
 
 test('Projektziel gilt als Frist, solange ein Schritt keine eigene hat', () => {
@@ -131,7 +172,7 @@ test('Serie am 31.: im Februar am 28., danach wieder am 31.', () => {
 test('Serie einmal verschoben: danach wieder am gewohnten Tag', () => {
   const weekly = task({ hasRecurrence: true, rrule: 'FREQ=WEEKLY', dueDate: today });
   const moved = { ...weekly, ...movePatch(weekly, '2026-12-24', today) };
-  assert.equal(moved.dueDate, '2026-12-24');
+  assert.deepEqual([moved.dueDate, moved.startDate], [today, '2026-12-24']);
   const again = { ...moved, ...movePatch(moved, '2026-12-25', '2026-12-24') };
   assert.equal(computeNextRecurrence(again, '2026-12-25').dueDate, '2026-12-29');
   // im Editor ein anderes Datum gewählt: gilt ab jetzt

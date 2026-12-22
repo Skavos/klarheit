@@ -4,14 +4,14 @@ import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
 import { useKeyboard } from '../hooks/useKeyboard';
-import { formatDate, toISODate } from '../utils/dates';
+import { dayInWords, parkPatch, parkText, toISODate } from '../utils/dates';
 
 const moreItem = 'flex min-h-[48px] w-full items-center text-left text-[0.9375rem] hover:bg-elevated';
 
 /**
- * Inbox-Einträge einsortieren, eine Entscheidung zur Zeit: vier häufige Antworten mit je einem Tipp
+ * Einträge im Eingang einsortieren, eine Entscheidung zur Zeit: vier häufige Antworten mit je einem Tipp
  * (Heute, Zu tun, Datum, Später), Seltenes hinter „Mehr“. Jede Entscheidung lässt sich zurücknehmen.
- * Dieselbe Liste in der Inbox und beim Aufräumen.
+ * Dieselbe Liste im Eingang und beim Aufräumen.
  */
 export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
   const [chosenId, setChosenId] = useState(null);
@@ -68,7 +68,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                   <button type="button" aria-expanded={panel === 'date'} onClick={() => setPanel(panel === 'date' ? '' : 'date')}>
                     Datum
                   </button>
-                  <button type="button" onClick={() => decide(task, { status: 'someday' }, 'In „Später“')}>
+                  <button type="button" onClick={() => decide(task, parkPatch(task, today), parkText(task, today))}>
                     Später
                   </button>
                   <button
@@ -91,7 +91,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                           decide(
                             task,
                             { status: 'next', startDate: d > today ? d : '' },
-                            d > today ? `Geplant für ${formatDate(d, { relative: true, weekday: true }).replace('Morgen', 'morgen')}` : 'In „Zu tun“'
+                            d > today ? `Geplant für ${dayInWords(d, today)}` : 'In „Zu tun“'
                           );
                       }}
                     />
@@ -180,12 +180,12 @@ export default function InboxView({ tasks, inputRef, onAddTask, ...listProps }) 
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Was hast du im Kopf?"
-              aria-label="Neuer Eintrag für die Inbox"
+              placeholder="Was ist zu tun?"
+              aria-label="Neuer Eintrag für den Eingang"
               enterKeyHint="send"
               className="input"
             />
-            <button type="submit" disabled={!text.trim()} aria-label="In die Inbox" className="btn btn-primary w-[48px] shrink-0 px-0">
+            <button type="submit" disabled={!text.trim()} aria-label="In den Eingang" className="btn btn-primary w-[48px] shrink-0 px-0">
               <ArrowUp className="h-5 w-5" strokeWidth={2.2} />
             </button>
           </form>

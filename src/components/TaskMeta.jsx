@@ -21,12 +21,14 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
 
   const when = [];
   if (!isDone) {
+    const asks = task.status === 'waiting'; // bei Wartendem heißt der geplante Tag: dann nachfragen
     const planned = plannedDay(task, today);
     // Für heute schon entschieden: Eine ferne Frist hilft dann nicht mehr
     const decided = isActiveFocusToday(task, today) || Boolean(forDay && task.isFocus && task.focusDate === forDay);
     const matters = (date) => date && date !== forDay && (!decided || date <= soon);
 
-    if (planned && planned !== forDay) when.push(plannedGroup ? inWords(planned).replace(/^morgen$/, 'Morgen') : `geplant für ${inWords(planned)}`);
+    if (planned && planned !== forDay) when.push(plannedGroup ? inWords(planned).replace(/^morgen$/, 'Morgen') : `${asks ? 'nachfragen' : 'geplant für'} ${inWords(planned)}`);
+    if (asks && isActiveFocusToday(task, today)) when.push(waiting ? 'nachfragen heute' : 'nachfragen');
     if (matters(task.dueDate)) {
       // Neben einem geplanten Tag zählt die Frist nur, wenn sie vorher abläuft
       if (!planned || task.dueDate < planned) when.push(`fällig ${task.dueDate < today ? 'seit ' : ''}${inWords(task.dueDate)}`);
@@ -34,6 +36,9 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
     // Auf heute oder früher gelegt: sagen, warum es dasteht
     if (showPlanned && !task.dueDate && task.startDate && (task.startDate === today || (task.startDate < today && !task.hasRecurrence)))
       when.push(`geplant für ${inWords(task.startDate)}`);
+    // Sonst verschwände Geplantes nach einer Woche ohne ein Wort von „Heute“
+    if (!showPlanned && task.status === 'next' && task.startDate && task.startDate < today && !task.dueDate && !task.hasRecurrence && !decided)
+      when.push(`war geplant für ${inWords(task.startDate)}`);
   }
 
   const whenWhere = !isDone && !waiting ? (task.whenWhere || '').trim() : '';

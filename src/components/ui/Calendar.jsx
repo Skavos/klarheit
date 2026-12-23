@@ -108,8 +108,8 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, on
                     className={`strip flex w-full flex-wrap items-stretch text-left ${onSelectTask ? 'hover:bg-elevated' : ''}`}
                   >
                     <span className="flex w-14 shrink-0 items-center text-sm text-secondary">{REASON[reason]}</span>
-                    <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center break-words py-2 text-base leading-snug text-primary">
-                      {task.title}
+                    <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center py-2 text-base leading-snug text-primary">
+                      <span className="min-w-0 break-words">{task.title}</span>
                     </span>
                   </Tag>
                   );

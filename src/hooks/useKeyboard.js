@@ -12,8 +12,28 @@ const isEditable = (el) =>
 const coarsePointer = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
+const KEYBOARD_HEIGHT = 150; // so viel höher wird das Bild mindestens, wenn die Tastatur zugeht
+
 /**
- * Virtuelle Tastatur erkennen (visualViewport + Fokus-Zustand).
+ * Rechnet aus Textfeld und Bildhöhe, ob die Tastatur offen ist. Ohne aktives Textfeld ist sie es nie: Eine
+ * gemerkte Höchsthöhe blendete die Navigation nach einer einzigen falschen Messung aus, bis zum nächsten Start.
+ * Ist das Bild wieder gewachsen, ist sie zu, auch wenn das Feld aktiv bleibt (Zurück-Geste).
+ */
+export function trackKeyboard() {
+  let lowest = Infinity; // kleinste Höhe, seit ein Textfeld aktiv ist
+  return ({ field, height, innerHeight = height, offsetTop = 0 }) => {
+    lowest = field ? Math.min(lowest, height) : Infinity;
+    const open = Boolean(field) && height - lowest < KEYBOARD_HEIGHT;
+    return {
+      inset: open ? Math.max(0, Math.round(innerHeight - height - offsetTop)) : 0,
+      open,
+      focusedEl: open ? field : null
+    };
+  };
+}
+
+/**
+ * Virtuelle Tastatur erkennen (Fokus-Zustand + visualViewport).
  * inset   = Pixel, die die Tastatur unten verdeckt (iOS / Android „resizes-visual“)
  * open    = Tastatur sichtbar → Bottom-Nav & FAB ausblenden
  */
@@ -22,44 +42,42 @@ export function useKeyboard() {
 
   useEffect(() => {
     const vv = window.visualViewport;
-    let maxHeight = window.innerHeight;
+    const track = trackKeyboard();
 
     const update = () => {
-      const vvHeight = vv ? vv.height : window.innerHeight;
-      maxHeight = Math.max(maxHeight, window.innerHeight, vvHeight);
-      const inset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
-      const shrunk = maxHeight - vvHeight > 150;
       const active = document.activeElement;
-      const focusedEditable = isEditable(active) && coarsePointer();
-      setState((prev) => {
-        const next = { inset, open: shrunk || focusedEditable, focusedEl: focusedEditable ? active : null };
-        return prev.inset === next.inset && prev.open === next.open && prev.focusedEl === next.focusedEl
-          ? prev
-          : next;
+      const next = track({
+        field: isEditable(active) && coarsePointer() ? active : null,
+        // mal scale: Vergrößern mit zwei Fingern ist keine Tastatur
+        height: vv ? vv.height * vv.scale : window.innerHeight,
+        innerHeight: window.innerHeight,
+        offsetTop: vv?.offsetTop
       });
+      setState((prev) =>
+        prev.inset === next.inset && prev.open === next.open && prev.focusedEl === next.focusedEl ? prev : next
+      );
     };
 
-    const onOrientation = () => {
-      maxHeight = 0;
-      setTimeout(update, 300);
+    // Warten, bis die Tastatur zu oder das nächste Feld aktiv ist, sonst flackert die Navigation
+    let timer;
+    const onFocusOut = () => {
+      clearTimeout(timer);
+      timer = setTimeout(update, 250);
     };
-    // focusout feuert vor dem neuen focusin → kurz warten, sonst flackert die Navigation
-    const onFocusChange = () => setTimeout(update, 50);
 
     vv?.addEventListener('resize', update);
     vv?.addEventListener('scroll', update);
     window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', onOrientation);
-    document.addEventListener('focusin', onFocusChange);
-    document.addEventListener('focusout', onFocusChange);
+    document.addEventListener('focusin', update);
+    document.addEventListener('focusout', onFocusOut);
     update();
     return () => {
+      clearTimeout(timer);
       vv?.removeEventListener('resize', update);
       vv?.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', onOrientation);
-      document.removeEventListener('focusin', onFocusChange);
-      document.removeEventListener('focusout', onFocusChange);
+      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusout', onFocusOut);
     };
   }, []);
 

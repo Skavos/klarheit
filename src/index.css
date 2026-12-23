@@ -91,6 +91,8 @@
     overscroll-behavior-y: none;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
+    /* Ein langer Link (z. B. als Ort eines Termins) macht sonst die ganze Seite breiter als das Handy */
+    overflow-wrap: break-word;
   }
 
   /* sonst lässt der Browser darunter ein paar Pixel Luft, und die Abstände stimmen nicht überein */

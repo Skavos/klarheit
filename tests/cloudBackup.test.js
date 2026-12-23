@@ -495,6 +495,25 @@ test('Looping: Auch wer nur endlos fährt, wird gesichert, und jeder neue Rekord
   }
 });
 
+test('Beckenrand: genau der Spielstand, den das Spiel wieder laden kann, und erst nach dem ersten Duell', async () => {
+  phone();
+  const set = (more) => localStorage.setItem('beckenrand', JSON.stringify({ format: 'beckenrand-spielstand', v: 1, rounds: 0, rating: { r: 480, sd: 220 }, team: ['enten'], ...more }));
+  set({});
+  const { w, backup, later } = await setUp(alone('beckenrand'));
+  await backup.run();
+  assert.deepEqual(await w.names(), [], 'noch nie gespielt');
+  for (const rounds of [1, 2]) {
+    later(60_000);
+    set({ rounds });
+    await backup.run();
+    assert.deepEqual(await w.latest('beckenrand'), JSON.parse(localStorage.getItem('beckenrand')));
+  }
+  const before = await w.names();
+  later(60_000);
+  await backup.run();
+  assert.deepEqual(await w.names(), before, 'ohne neues Duell keine neue Datei');
+});
+
 test('Man sieht, welche App gerade dran ist, und am Ende nie eine hängende Anzeige', async () => {
   phone();
   await Promise.all([kilo(), recall(), bjj()]);

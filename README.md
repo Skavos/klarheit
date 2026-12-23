@@ -5,7 +5,7 @@ Ruhige PWA für den Tag, die auf der eigenen Nextcloud aufsetzt:
 - **Kalender (Nextcloud CalDAV):** Zeigt deine Termine inkl. wiederkehrender Serien. „Nächste Tage“ zeigt Termine und Aufgaben der nächsten 13 Tage zusammen; so weit werden Termine geladen. Schnelle Einzeltermine lassen sich direkt über **+ → Termin** anlegen (synchron mit Fossify Calendar / Nextcloud).
 - **Aufgaben (2-Wege CalDAV-Sync):** Synchronisiert direkt mit deinen 5 Nextcloud-GTD-Listen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) — 100 % kompatibel mit **Tasks.org** (inkl. Schlagwörtern, Erinnerungen und Wiederholungen).
 - **Offline-fähig:** App, Aufgaben und 14-Tage-Kalender liegen lokal auf dem Gerät; Offline-Änderungen werden gesammelt und automatisch hochgeladen, sobald wieder Netz da ist. Wurde dieselbe Aufgabe auch woanders geändert, werden beide Änderungen zusammengeführt.
-- **Sicherung aller Apps:** Kilo, Recall, Dagobert, BJJ, Looping und Klarheit landen von selbst als Datei in der Nextcloud, siehe [unten](#sicherung-aller-apps-in-nextcloud).
+- **Sicherung aller Apps:** Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand und Klarheit landen von selbst als Datei in der Nextcloud, siehe [unten](#sicherung-aller-apps-in-nextcloud).
 - **Notizen bleiben in Obsidian** (kein doppeltes Notizsystem).
 - **Eine Aufgabe ist einfach:** Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Dazu, wenn gebraucht, **Wann und wo**, Projekt und Wiederholung. Dieselben Wörter stehen überall, auch in Tasks.org gibt es nur diese beiden Tage.
   - **Start:** ab dann steht die Aufgabe auf „Heute“, bis sie erledigt oder verschoben ist. Nichts verschwindet von selbst.
@@ -35,7 +35,7 @@ Alle eigenen Apps liegen unter `skavos.github.io` und teilen sich den Speicher d
 - **Wann:** beim Öffnen einer App, beim Verlassen, beim Zurückkommen, sobald wieder Netz da ist und alle zehn Minuten. Klarheit sieht zusätzlich nach allen. Ohne Änderung wird nichts hochgeladen, Dateien über 3 MB (Recall mit vielen Bildern) höchstens einmal am Tag.
 - **Nur in eine Richtung:** Nichts wird je von selbst zurückgeladen. Ein alter Stand kann deshalb nie einen neueren auf dem Handy ersetzen. Offline geht alles weiter, danach wird der neueste Stand gesichert.
 - **Nichts wird überschrieben:** Jede Sicherung ist eine neue Datei, z. B. `kilo-2026-12-23-1420-handy.json`. Sie zählt erst, wenn sie zurückgelesen wurde und genau stimmt. Es bleiben je Tag (14 Tage) und je Monat (12 Monate) die neueste und die größte. Eine leere App wird nie gesichert.
-- **Laden:** Datei aus Nextcloud aufs Handy holen, dann in der App „Sicherung laden“ (Looping: „Spielstand einfügen“, „Datei laden“).
+- **Laden:** Datei aus Nextcloud aufs Handy holen, dann in der App „Sicherung laden“ (Looping: „Spielstand einfügen“, „Datei laden“; Beckenrand: „Einfügen“, „Datei wählen“).
 - **Nicht dabei:** Nextcloud-Passwort, Gemini-Key, Calm Launcher (hat absichtlich kein Internet). Die Dateien sind nicht extra verschlüsselt.
 
 Code: `src/sichern.js`, `src/utils/cloudBackup.js` (Regeln), `src/utils/apps.js` (Formate; eine neue App hier eintragen).

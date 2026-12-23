@@ -174,4 +174,15 @@ const looping = {
   }
 };
 
-export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping];
+/** Wie „Kopieren“ im Spiel. Vor dem ersten Duell gibt es nichts zu sichern. */
+const beckenrand = {
+  id: 'beckenrand',
+  name: 'Beckenrand',
+  async read() {
+    const raw = localStorage.getItem('beckenrand');
+    const file = raw ? JSON.parse(raw) : null;
+    return file?.rounds > 0 ? { content: file, file } : null;
+  }
+};
+
+export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand];

@@ -135,7 +135,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       footer={
         <div className="flex items-center justify-between gap-3">
           {mode === 'task' ? (
-            <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="btn btn-ghost -ml-3">
+            <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="btn btn-ghost -ml-4">
               {showMore ? 'Weniger' : 'Details'}
             </button>
           ) : (
@@ -153,7 +153,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
         <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} autoFocusTitle />
       ) : (
         <>
-          <Field label={isProject ? 'Projekttitel' : 'Titel'}>
+          <Field label="Titel">
             {(id) => (
               <AutoTextarea
                 key={`title-${mode}`}

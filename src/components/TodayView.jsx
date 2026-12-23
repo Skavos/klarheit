@@ -344,9 +344,9 @@ export default function TodayView({
         </Disclosure>
       )}
 
-      {/* Wer früher fertig ist, muss nicht bis zum Hinweis um 18 Uhr warten */}
+      {/* Wer früher fertig ist, muss nicht bis zum Hinweis um 18 Uhr warten. Hier reißt das Blatt ab */}
       {prompt !== 'close' && tasks.length > 0 && (
-        <button type="button" onClick={onOpenDayClose} className="btn btn-ghost -mt-2 self-start -ml-3">
+        <button type="button" onClick={onOpenDayClose} className="tear-line btn btn-ghost">
           Tag abschließen
         </button>
       )}

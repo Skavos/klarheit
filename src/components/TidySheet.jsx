@@ -158,7 +158,7 @@ export default function TidySheet({
           <button
             type="button"
             onClick={() => setStep(prevStep)}
-            className={`btn btn-ghost -ml-3 ${prevStep === -1 ? 'invisible' : ''}`}
+            className={`btn btn-ghost -ml-4 ${prevStep === -1 ? 'invisible' : ''}`}
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             Zurück

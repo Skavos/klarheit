@@ -83,10 +83,9 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
       open
       onClose={onClose}
       title="Aufgabe"
-      showClose={false}
       footer={
         <div className="flex items-center justify-between gap-6">
-          <button type="button" onClick={handleDelete} className="btn btn-danger">
+          <button type="button" onClick={handleDelete} className="btn btn-danger -ml-4">
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             Löschen
           </button>

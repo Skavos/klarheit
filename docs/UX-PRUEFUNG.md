@@ -128,6 +128,8 @@ Vorbild ist der **Abreißkalender**. Regeln stehen auch oben in `src/index.css`.
 - Besley (Clarendon, wie auf alten Kalendern) nur für Datum und Überschriften, sonst Commissioner. Beide lokal eingebunden. Humanistische Schriften sind auf einen Blick etwas besser lesbar ([Studie, kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)).
 - Links Kasten oder Uhrzeit, Mitte Text, rechts Aktion oder Ende. Die Texte stehen alle an derselben Kante. Überall gleich. Der laufende Termin trägt „jetzt“.
 - Fenster von unten haben dieselbe Heftleiste.
+- „Tag abschließen“ steht unten am Blatt unter einer Perforation: Dort wird es abgerissen.
+- Jedes Fenster hat das Kreuz oben rechts. „Löschen“ und die leisen Knöpfe unten stehen an derselben linken Kante wie der Text.
 - Dunkel: dunkler Karton, dunkles Blatt, damit es beim Wechsel vom Launcher Calm nicht aufblitzt.
 - Früher verworfen: Streifen der Fluglotsen (das Vorbild war nicht zu erkennen), leere Balken als „freie Plätze“, gezeichneter Wochenstreifen.
 

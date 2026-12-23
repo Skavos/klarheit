@@ -144,7 +144,7 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
       title={TITLES[step]}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setStep(step - 1)} className={`btn btn-ghost -ml-3 ${step === 0 ? 'invisible' : ''}`}>
+          <button type="button" onClick={() => setStep(step - 1)} className={`btn btn-ghost -ml-4 ${step === 0 ? 'invisible' : ''}`}>
             <ArrowLeft className="h-4 w-4" strokeWidth={2} />
             Zurück
           </button>

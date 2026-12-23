@@ -275,7 +275,7 @@ export default function EventSheet({ open, event, onClose, onUpdateEvent, onDele
       footer={
         <div className="flex items-center justify-between gap-6">
           {event.deletable && onDeleteEvent ? (
-            <button type="button" onClick={handleDelete} className="btn btn-danger">
+            <button type="button" onClick={handleDelete} className="btn btn-danger -ml-4">
               <Trash2 className="h-4 w-4" strokeWidth={1.7} />
               Löschen
             </button>

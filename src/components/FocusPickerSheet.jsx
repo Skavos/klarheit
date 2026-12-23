@@ -71,7 +71,7 @@ export default function FocusPickerSheet({ open, onClose, tasks, projects = [], 
               apply();
               onCreateNew();
             }}
-            className="btn btn-ghost -ml-3"
+            className="btn btn-ghost -ml-4"
           >
             <Plus className="h-4 w-4" strokeWidth={2} />
             Neue Aufgabe

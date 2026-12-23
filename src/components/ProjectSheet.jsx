@@ -112,11 +112,10 @@ export default function ProjectSheet({
       open
       onClose={onClose}
       title="Projekt"
-      showClose={false}
       size="lg"
       footer={
         <div className="flex items-center justify-between gap-6">
-          <button type="button" onClick={handleDelete} className="btn btn-danger">
+          <button type="button" onClick={handleDelete} className="btn btn-danger -ml-4">
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             Löschen
           </button>
@@ -126,7 +125,7 @@ export default function ProjectSheet({
         </div>
       }
     >
-      <Field label="Projekttitel">
+      <Field label="Titel">
         {(id) => (
           <AutoTextarea
             id={id}

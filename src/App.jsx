@@ -893,7 +893,7 @@ function AppShell() {
                 setFocus(focusNudgeTask);
                 setFocusNudgeTask(null);
               }}
-              className="btn btn-ghost -ml-3"
+              className="btn btn-ghost -ml-4"
             >
               Trotzdem dazunehmen
             </button>

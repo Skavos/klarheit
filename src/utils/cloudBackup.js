@@ -147,9 +147,10 @@ function within(ms, promise) {
 /**
  * `apps`: { id, name, read({ light, now }) → { content, file } | null, mark?(now), rarely? }
  * `packApp`: liest eine App, im Browser neben der Oberfläche her (packWorker.js)
+ * `onStep`: welche App gerade hochgeladen wird, { name, at, of }, danach null
  * `getConfig`: Zugang zu Nextcloud aus Klarheit, bei jedem Lauf frisch gelesen und nirgends sonst gespeichert
  */
-export function createCloudBackup({ apps, getConfig, packApp = pack, storage = localStorage, device = DEVICE, clock = () => new Date(), onChange = () => {} }) {
+export function createCloudBackup({ apps, getConfig, packApp = pack, storage = localStorage, device = DEVICE, clock = () => new Date(), onChange = () => {}, onStep = () => {} }) {
   let running = null;
 
   const save = (change) => {
@@ -219,6 +220,7 @@ export function createCloudBackup({ apps, getConfig, packApp = pack, storage = l
     }
     const file = nextName(files, app.id, now, device);
     const { print, text } = full;
+    onStep({ name: app.name, at: apps.indexOf(app) + 1, of: apps.length });
     await upload(config, file, text);
     files.set(file, new TextEncoder().encode(text).length);
     saveApp(app.id, { at: now.getTime(), savedAt: now.getTime(), file, print, size: text.length, problem: '' });
@@ -253,6 +255,8 @@ export function createCloudBackup({ apps, getConfig, packApp = pack, storage = l
       save((s) => ({ ...s, problem }));
       tried(left, problem);
       return false;
+    } finally {
+      onStep(null);
     }
   };
 

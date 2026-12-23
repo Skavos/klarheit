@@ -12,6 +12,7 @@ const START_MS = 4000; // erst die App zeigen und abgleichen
 export function useCloudBackup({ data, updateSettings }) {
   const [state, setState] = useState(() => loadState());
   const [running, setRunning] = useState(false);
+  const [step, setStep] = useState(null);
   const dataRef = useRef(data);
   dataRef.current = data;
   const engineRef = useRef(null);
@@ -36,7 +37,8 @@ export function useCloudBackup({ data, updateSettings }) {
     ],
     packApp: packInWorker,
     getConfig: () => dataRef.current.settings.nextcloud,
-    onChange: setState
+    onChange: setState,
+    onStep: setStep
   });
 
   const saveNow = useCallback(async (options) => {
@@ -58,5 +60,5 @@ export function useCloudBackup({ data, updateSettings }) {
     return () => window.removeEventListener('storage', changed);
   }, []);
 
-  return { ...state, running, saveNow };
+  return { ...state, running, step, saveNow };
 }

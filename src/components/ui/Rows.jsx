@@ -89,7 +89,7 @@ export function SelectRow({ label, value, options, onChange, hint = '' }) {
   );
 }
 
-/** Kurzer Text: steht direkt in der Zeile, bricht bei Bedarf um. */
+/** Kurzer Text: steht direkt in der Zeile, bricht bei Bedarf um. Linksbündig mit Luft, sonst schneidet der Rahmen beim Schreiben Buchstaben ab. */
 export function TextRow({ label, value, placeholder, onChange }) {
   const id = useId();
   return (
@@ -105,7 +105,7 @@ export function TextRow({ label, value, placeholder, onChange }) {
           onChange={onChange}
           onEnter={(e) => e.currentTarget.blur()}
           placeholder={placeholder}
-          className="min-w-0 flex-1 resize-none bg-transparent py-3 text-right text-base font-semibold leading-snug text-primary placeholder:font-normal placeholder:text-muted"
+          className="min-w-0 flex-1 resize-none bg-transparent px-2.5 py-3 text-base font-semibold leading-snug text-primary placeholder:font-normal placeholder:text-muted"
         />
       </div>
     </div>

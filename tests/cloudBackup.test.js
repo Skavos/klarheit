@@ -494,3 +494,22 @@ test('Looping: Auch wer nur endlos fährt, wird gesichert, und jeder neue Rekord
     assert.equal((await w.latest('looping')).far, far);
   }
 });
+
+test('Man sieht, welche App gerade dran ist, und am Ende nie eine hängende Anzeige', async () => {
+  phone();
+  await Promise.all([kilo(), recall(), bjj()]);
+  const w = await cloud();
+  const steps = [];
+  const backup = createCloudBackup({ apps: OTHER_APPS, getConfig: () => w.config, device: 'handy', onStep: (s) => steps.push(s && `${s.name} ${s.at}/${s.of}`) });
+  const run = async () => {
+    steps.length = 0;
+    await backup.run();
+    return steps;
+  };
+  const place = (id) => `${OTHER_APPS.findIndex((a) => a.id === id) + 1}/${OTHER_APPS.length}`;
+  assert.deepEqual(await run(), [`Kilo ${place('kilo')}`, `Recall ${place('recall')}`, `BJJ ${place('bjj')}`, null], 'leere Apps nicht');
+  assert.deepEqual(await run(), [null], 'nichts Neues');
+  await add('neu');
+  w.rules.push({ method: 'PUT', drop: true });
+  assert.deepEqual(await run(), [`Kilo ${place('kilo')}`, null], 'auch nach einem Abbruch');
+});

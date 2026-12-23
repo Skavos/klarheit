@@ -227,7 +227,9 @@ export default function SettingsSheet({
 
   const savedApps = Object.entries(cloudBackup.apps).map(([id, a]) => ({ ...a, id, name: APP_NAMES[id] || id }));
   const backupLine = cloudBackup.running
-    ? 'Sichert'
+    ? cloudBackup.step
+      ? `Sichert ${cloudBackup.step.name}, ${cloudBackup.step.at} von ${cloudBackup.step.of}`
+      : 'Prüft, was neu ist'
     : cloudBackup.problem
       ? problemText(cloudBackup.problem)
       : cloudBackup.okAt

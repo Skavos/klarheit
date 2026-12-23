@@ -97,7 +97,7 @@ export function useEventDraft({ active, event = null, restored = null, defaultDa
   return { draft, set, setStart, setDate, endsOn, valid, payload };
 }
 
-/** Felder in realer Wichtigkeit: Titel → Datum & Ganztägig → Beginn/Ende → Ort → Notizen → Kalender. */
+/** Felder in realer Wichtigkeit: Titel → Datum & Ganztägig → Beginn/Ende → Ort → Beschreibung → Kalender. */
 export function EventFields({ eventDraft, calendars = [], nextcloudConnected, autoFocusTitle = false, calendarLocked = false, lockedCalendarName = '' }) {
   const { draft, set, setStart, setDate, endsOn } = eventDraft;
   const writable = getWritableCalendars(calendars);
@@ -179,7 +179,7 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
         )}
       </Field>
 
-      <Field label="Notizen">
+      <Field label="Beschreibung">
         {(id) => (
           <AutoTextarea
             id={id}

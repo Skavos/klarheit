@@ -1,58 +1,45 @@
 import React from 'react';
 import { MetaRow, MetaItem } from './ui/Meta';
-import { CONTEXT_TAGS } from '../utils/caldav';
-import { addDays, formatDate, formatSince, isActiveFocusToday, plannedDay, taskAgeDays, toISODate } from '../utils/dates';
+import { addDays, formatDate, isActiveFocusToday, isUpcomingFocus, wasImportant, toISODate } from '../utils/dates';
 
-const CONTEXT_LABEL = Object.fromEntries(CONTEXT_TAGS.map((c) => [c.id, c.label]));
+export const LIST_NAMES = { inbox: 'Eingang', next: 'Zu tun', projects: 'Projekte', waiting: 'Warten', someday: 'Später' };
 
 /**
- * Zusatz unter dem Titel, überall gleich: EINE Zeile, erst das Wann (dunkel), dann ein Stichwort dazu (grau).
- * Gezeigt wird nur, was hier beim Entscheiden hilft; alles Übrige steht einen Tipp weiter in der Aufgabe.
+ * Zusatz unter dem Titel, überall gleich: EINE Zeile. Erst die Tage (dunkel), dann „Wann und wo“, Liste,
+ * Projekt und der Anfang der Beschreibung (grau). Die Tage heißen wie in der Aufgabe: Start, fällig, wichtig.
  */
-export default function TaskMeta({ task, variant = 'task', projectName = '', showContexts = false, showPlanned = false, plannedGroup = false, forDay = '', className = '' }) {
+export default function TaskMeta({ task, projectName = '', showList = false, forDay = '', className = '' }) {
   const today = toISODate();
-  const isDone = task.status === 'done';
-  const waiting = variant === 'waiting';
   const soon = addDays(today, 7);
-
-  const dueNow = Boolean(task.dueDate && task.dueDate <= today);
-
   // heute, morgen, Do., 24. Dez.; der Wochentag hilft nur in den nächsten sieben Tagen
   const inWords = (date) =>
     formatDate(date, { relative: true, weekday: date > today && date <= soon }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
 
   const when = [];
-  if (!isDone) {
-    const planned = plannedDay(task, today);
-    // Für heute schon entschieden: Eine ferne Frist hilft dann nicht mehr
-    const decided = isActiveFocusToday(task, today) || Boolean(forDay && task.isFocus && task.focusDate === forDay);
-    const matters = (date) => date && date !== forDay && (!decided || date <= soon);
-
-    if (planned && planned !== forDay) when.push(plannedGroup ? inWords(planned).replace(/^morgen$/, 'Morgen') : `geplant für ${inWords(planned)}`);
-    if (matters(task.dueDate)) {
-      // Neben einem geplanten Tag zählt die Frist nur, wenn sie vorher abläuft
-      // und steht dann vorn, falls die Zeile gekürzt wird
-      if (!planned || task.dueDate < planned) when[dueNow ? 'unshift' : 'push'](`fällig ${task.dueDate < today ? 'seit ' : ''}${inWords(task.dueDate)}`);
-    } else if (!planned && matters(task.goalDate)) when.push(`Ziel ${inWords(task.goalDate)}`);
-    // Auf heute oder früher gelegt: sagen, warum es dasteht
-    if (showPlanned && !task.dueDate && task.startDate && (task.startDate === today || (task.startDate < today && !task.hasRecurrence)))
-      when.push(`geplant für ${inWords(task.startDate)}`);
+  if (task.status !== 'done') {
+    const { startDate, dueDate, focusDate } = task;
+    const important = isUpcomingFocus(task, today) || wasImportant(task, today);
+    if (important && focusDate !== forDay) when.push(`${/^\D*$/.test(inWords(focusDate)) ? '' : 'am '}${inWords(focusDate)} wichtig`);
+    // Ein vergangener Start hilft nur, wenn sonst nichts erklärt, warum die Aufgabe dasteht
+    const explained = Boolean(dueDate) || important || isActiveFocusToday(task, today);
+    if (startDate && startDate !== forDay && !(important && startDate === focusDate) && (startDate > today || !explained)) when.push(`Start ${inWords(startDate)}`);
+    if (dueDate && dueDate !== forDay) when.push(`fällig ${dueDate < today ? 'seit ' : ''}${inWords(dueDate)}`);
+    else if (!dueDate && task.goalDate) when.push(`Projekt fällig ${inWords(task.goalDate)}`);
   }
-
-  const whenWhere = !isDone && !waiting ? (task.whenWhere || '').trim() : '';
-  const contexts = showContexts ? (task.contexts || []).map((c) => CONTEXT_LABEL[c] || c).join(', ') : '';
+  const list = showList && task.status !== 'next' ? LIST_NAMES[task.status === 'done' ? task.originList : task.status] : '';
+  const text = (task.details || '').split('\n').map((l) => l.trim()).find(Boolean);
 
   return (
     <MetaRow className={className}>
-      {waiting && (task.waitingFor || '').trim() && <MetaItem strong>{task.waitingFor.trim()}</MetaItem>}
       {when.map((w) => (
         <MetaItem key={w} strong>
           {w}
         </MetaItem>
       ))}
-      {waiting && <MetaItem>{formatSince(taskAgeDays(task, today)).replace('Seit', 'seit')}</MetaItem>}
-      {contexts && <MetaItem>{contexts}</MetaItem>}
-      {(whenWhere || projectName) && <MetaItem>{whenWhere || projectName}</MetaItem>}
+      {task.whenWhere?.trim() && task.status !== 'done' && <MetaItem>{task.whenWhere.trim()}</MetaItem>}
+      {list && <MetaItem>{list}</MetaItem>}
+      {projectName && <MetaItem>{projectName}</MetaItem>}
+      {text && <MetaItem>{text}</MetaItem>}
     </MetaRow>
   );
 }

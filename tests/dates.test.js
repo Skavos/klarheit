@@ -4,7 +4,6 @@ import {
   formatDate,
   formatDateNumeric,
   formatHeaderDate,
-  formatSince,
   formatTimeRange,
   eventTimeState,
   buildDays,
@@ -15,9 +14,6 @@ import {
   tasksOnDay,
   pickPrompt,
   isBackupDue,
-  planWeekDays,
-  isWeekPlanDue,
-  suggestDays,
   daysInWords
 } from '../src/utils/dates.js';
 import { splitLinks } from '../src/utils/links.js';
@@ -38,12 +34,6 @@ test('formatDate: deutsches Kurzformat mit konsistenten Abkürzungspunkten', () 
 test('formatDateNumeric / formatHeaderDate', () => {
   assert.equal(formatDateNumeric('2026-12-02'), '02.12.2026');
   assert.equal(formatHeaderDate(new Date(2026, 11, 20)), 'Sonntag, 20. Dezember');
-});
-
-test('formatSince: Klartext statt „0 Tage“', () => {
-  assert.equal(formatSince(0), 'Seit heute');
-  assert.equal(formatSince(1), 'Seit gestern');
-  assert.equal(formatSince(5), 'Seit 5 Tagen');
 });
 
 test('formatTimeRange', () => {
@@ -122,14 +112,12 @@ test('tasksOnDay: jede Aufgabe einmal, wichtig vor fällig vor Start, Erledigtes
 });
 
 test('pickPrompt: höchstens ein Hinweis, der wichtigste zuerst', () => {
-  const all = { evening: true, dayClosed: false, hasTasks: true, staleCount: 2, overdueCount: 3, welcomeBack: true, weekPlanDue: true };
+  const all = { evening: true, dayClosed: false, hasTasks: true, moved: true, openCount: 3, welcomeBack: true, backupDue: true };
   assert.equal(pickPrompt(all), 'close');
-  assert.equal(pickPrompt({ ...all, evening: false }), 'stale');
-  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0 }), 'welcome');
-  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, overdueCount: 1 }), 'week');
-  assert.equal(pickPrompt({ ...all, evening: false, staleCount: 0, welcomeBack: false, weekPlanDue: false }), null);
-  assert.equal(pickPrompt({ backupDue: true, weekPlanDue: true }), 'week');
-  assert.equal(pickPrompt({ backupDue: true }), 'backup');
+  assert.equal(pickPrompt({ ...all, evening: false }), 'moved');
+  assert.equal(pickPrompt({ ...all, evening: false, moved: false }), 'welcome');
+  assert.equal(pickPrompt({ ...all, evening: false, moved: false, openCount: 1 }), 'backup');
+  assert.equal(pickPrompt({}), null);
 });
 
 test('isBackupDue: nach 30 Tagen, nach dem Wegtippen 30 Tage Ruhe, mit Nextcloud nie', () => {
@@ -141,35 +129,6 @@ test('isBackupDue: nach 30 Tagen, nach dem Wegtippen 30 Tage Ruhe, mit Nextcloud
   assert.equal(isBackupDue({ savedAt: '2026-10-01', nextcloud: true }, today), false);
   assert.equal(isBackupDue({ taskCount: 14 }, today), false);
   assert.equal(isBackupDue({ taskCount: 15 }, today), true);
-});
-
-test('planWeekDays: am Wochenende die nächste Woche, sonst der Rest der laufenden', () => {
-  const span = (d) => { const w = planWeekDays(d); return [w[0], w.at(-1), w.length]; };
-  assert.deepEqual(span('2026-12-14'), ['2026-12-14', '2026-12-20', 7]); // Mo
-  assert.deepEqual(span('2026-12-18'), ['2026-12-18', '2026-12-20', 3]); // Fr
-  assert.deepEqual(span('2026-12-19'), ['2026-12-21', '2026-12-27', 7]); // Sa
-  assert.deepEqual(span('2026-12-20'), ['2026-12-21', '2026-12-27', 7]); // So
-});
-
-test('isWeekPlanDue: Sonntag bis Mittwoch, einmal pro Woche', () => {
-  const due = (today, plannedAt = '', snoozedAt = '') => isWeekPlanDue({ plannedAt, snoozedAt }, today);
-  assert.equal(due('2026-12-20', '2026-12-13'), true); // So
-  assert.equal(due('2026-12-23', '2026-12-13'), true); // Mi
-  assert.equal(due('2026-12-24', '2026-12-13'), false); // Do
-  assert.equal(due('2026-12-21', '2026-12-19'), false); // schon am Samstag geplant
-  assert.equal(due('2026-12-22', '2026-12-13', '2026-12-20'), false); // weggetippt gilt für die Woche
-  assert.equal(due('2026-12-27', '2026-12-20'), true); // nächster Sonntag
-});
-
-test('suggestDays: verteilt, hält Fälligkeit und Startdatum ein, lässt Geplantes stehen', () => {
-  const week = planWeekDays('2026-12-14');
-  const list = [
-    T({ id: 'fest', isFocus: true, focusDate: '2026-12-16' }),
-    T({ id: 'a' }),
-    T({ id: 'b', dueDate: '2026-12-15' }),
-    T({ id: 'c', startDate: '2026-12-17' })
-  ];
-  assert.deepEqual(suggestDays(list, list, week, '2026-12-14'), { fest: '2026-12-16', a: '2026-12-14', b: '2026-12-15', c: '2026-12-17' });
 });
 
 test('daysInWords: Termine mit Uhrzeit, Aufgaben des Tages, freie Tage leer', () => {

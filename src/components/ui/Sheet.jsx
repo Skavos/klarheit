@@ -26,7 +26,7 @@ const SIZES = {
 /**
  * Einziges Modal-/Bottom-Sheet-Primitive der App.
  * - Titel, optionaler Untertitel
- * - × schließt (verwirft); auto-speichernde Editoren blenden × aus und nutzen „Fertig“ im Footer
+ * - × oben rechts in jedem Fenster; Rückfragen haben stattdessen „Abbrechen“
  * - Footer liegt in der Daumenzone und bleibt über der Tastatur
  */
 export default function Sheet({

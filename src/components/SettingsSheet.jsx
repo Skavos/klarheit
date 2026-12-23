@@ -10,7 +10,7 @@ import { discoverCollections, autoMapTaskLists, describeSyncError } from '../uti
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
 const GTD_LIST_SLOTS = [
-  { key: 'inbox', label: 'Inbox' },
+  { key: 'inbox', label: 'Eingang' },
   { key: 'next', label: 'Zu tun' },
   { key: 'projects', label: 'Projekte' },
   { key: 'waiting', label: 'Warten' },
@@ -19,6 +19,7 @@ const GTD_LIST_SLOTS = [
 
 export default function SettingsSheet({
   open,
+  toConnection = false, // gleich beim Nextcloud-Zugang öffnen
   onClose,
   theme,
   onChangeTheme,
@@ -59,7 +60,7 @@ export default function SettingsSheet({
     setHiddenCalendars(nextcloud?.hiddenCalendars || []);
     setTaskLists(nextcloud?.taskLists || []);
     setListMapping(nextcloud?.listMapping || {});
-    setShowConnectionForm(!nextcloud?.enabled);
+    setShowConnectionForm(toConnection);
     setFeedback({ type: '', text: '' });
     // Nur beim Öffnen: Ein Abgleich im Hintergrund darf nichts überschreiben, was gerade getippt wird
   }, [open]);
@@ -172,9 +173,8 @@ export default function SettingsSheet({
   const handleResetSample = async () => {
     const ok = await confirm({
       title: 'Beispieldaten laden?',
-      message: 'Die Beispieldaten ersetzen deine aktuellen lokalen Aufgaben und Termine.',
-      confirmLabel: 'Laden',
-      danger: false
+      message: 'Sie ersetzen alle Aufgaben und Termine auf diesem Gerät. Speichere vorher eine Sicherung, wenn du sie behalten willst.',
+      confirmLabel: 'Ersetzen'
     });
     if (!ok) return;
     onResetSample();
@@ -214,7 +214,7 @@ export default function SettingsSheet({
       ? `Offline, ${syncStatus.pendingCount} Änderungen warten`
       : 'Offline'
     : syncStatus.syncing
-      ? 'Gleicht ab …'
+      ? 'Gleicht ab'
       : nextcloud?.lastSyncAt
         ? `Zuletzt abgeglichen ${formatRelativeTime(nextcloud.lastSyncAt)}`
         : 'Verbunden';
@@ -307,7 +307,7 @@ export default function SettingsSheet({
           </div>
           <button type="submit" disabled={testing || syncStatus.syncing} className="btn btn-primary w-full">
             <RefreshCw className={`h-4 w-4 ${testing || syncStatus.syncing ? 'animate-spin' : ''}`} strokeWidth={1.8} />
-            {testing ? 'Verbinde …' : 'Verbinden'}
+            {testing ? 'Verbindet' : 'Verbinden'}
           </button>
         </form>
 

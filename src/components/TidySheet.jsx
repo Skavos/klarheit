@@ -1,428 +1,261 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import Sheet from './ui/Sheet';
-import Disclosure from './ui/Disclosure';
+import TaskCheck from './ui/TaskCheck';
+import DateField from './ui/DateField';
 import { InboxList } from './InboxView';
 import { MetaRow, MetaItem } from './ui/Meta';
-import TaskMeta from './TaskMeta';
-import {
-  toISODate,
-  daysBetween,
-  isStaleTask,
-  taskAgeDays,
-  formatDate,
-  formatSince,
-  quickDates
-} from '../utils/dates';
-import { findProjectSteps } from '../utils/caldav';
+import TaskMeta, { LIST_NAMES } from './TaskMeta';
+import { useReveal } from '../hooks/useReveal';
+import { toISODate, formatDate, restingDays, tidyGroups } from '../utils/dates';
 
-const STEPS = ['Inbox leeren', 'Liegengebliebenes', 'Projekte', 'Warten'];
-const RESTING_DAYS = 14;
+const STEPS = [
+  { id: 'inbox', title: 'Eingang' },
+  { id: 'lying', title: 'Liegen geblieben' },
+  { id: 'projects', title: 'Projekte' },
+  { id: 'waiting', title: 'Warten' },
+  { id: 'someday', title: 'Später' }
+];
 
-function ReviewItem({ children, actions }) {
+const unchanged = (days) => `seit ${days} Tagen unverändert`;
+
+/** Wie im Eingang: Nur die aktive Zeile zeigt ihre Antworten, noch ein Tipp öffnet die Aufgabe. `panel` klappt darunter auf. */
+function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelect, actions, panel }) {
+  const panelRef = useReveal(Boolean(panel));
   return (
     <div className="strip">
-      {children}
-      {actions && (
-        <div className="flex flex-wrap border-t border-subtle text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:px-3.5 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
-          {actions}
+      <div className="relative flex items-stretch">
+        <TaskCheck onToggle={() => onToggleDone(item)} label={checkLabel || `„${item.title}“ abhaken`} />
+        <button type="button" onClick={() => (active ? onSelect(item) : onActivate())} aria-label={active ? `${item.title} öffnen` : `${item.title} aufräumen`} className="absolute inset-0" />
+        <div className="pointer-events-none flex min-h-[48px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-2">
+          <p className="break-words text-base leading-snug text-primary">{item.title}</p>
+          {meta}
+        </div>
+      </div>
+      {/* Trennlinien links, die erste jeder Reihe liegt außerhalb: so stimmt es auch nach einem Umbruch */}
+      {active && (
+        <div className="overflow-hidden border-t border-subtle">
+          <div className="-ml-px flex flex-wrap text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:border-l [&>button]:border-subtle [&>button]:px-2 [&>button:hover]:bg-elevated">{actions}</div>
+        </div>
+      )}
+      {active && panel && (
+        <div ref={panelRef} className="border-t border-subtle py-3.5">
+          {panel}
         </div>
       )}
     </div>
   );
 }
 
-const itemButton = 'block min-h-[48px] w-full break-words py-2.5 text-left text-base leading-snug text-primary';
-
-/** Listen aufräumen: Inbox, Liegengebliebenes, Projekte, Warten. Freiwillig, leere Schritte entfallen. */
-export default function TidySheet({
-  open,
-  onClose,
-  tasks,
-  onAddTask,
-  onUpdateTask,
-  onMove,
-  onMakeImportant,
-  onToggleDone,
-  onDeleteTask,
-  onSelectTask,
-  onFollowUp
-}) {
-  const [step, setStep] = useState(0);
-  const [projectDraftId, setProjectDraftId] = useState(null);
-  const [nextStepText, setNextStepText] = useState('');
-  const [showHealthy, setShowHealthy] = useState(false);
-  const [showSomeday, setShowSomeday] = useState(false);
+/**
+ * Aufräumen: alle Listen einmal durchgehen, aber nur, was eine Entscheidung braucht (`tidyGroups`).
+ * Leere Schritte entfallen. Jede Antwort gilt sofort und lässt sich zurücknehmen, aufhören geht jederzeit.
+ */
+export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onMoveTask, onPark, onMakeImportant, onToggleDone, onDeleteTask, onSelectTask }) {
+  const [step, setStep] = useState('');
+  const [chosenId, setChosenId] = useState('');
+  const [openId, setOpenId] = useState(''); // Zeile mit aufgeklapptem Datum oder Eingabefeld
+  const [text, setText] = useState('');
 
   const today = toISODate();
+  const groups = useMemo(() => tidyGroups(tasks, today), [tasks, today]);
 
-  const inbox = useMemo(() => tasks.filter((t) => t.status === 'inbox'), [tasks]);
-  const staleOrOverdue = useMemo(
-    () =>
-      tasks.filter(
-        (t) =>
-          t.status !== 'done' &&
-          t.status !== 'projects' &&
-          ((t.dueDate && t.dueDate < today) || isStaleTask(t, today))
-      ),
-    [tasks, today]
-  );
-
-  const projectAnalysis = useMemo(() => {
-    const open = tasks.filter((t) => t.status === 'projects');
-    const missing = [];
-    const healthy = [];
-    for (const p of open) {
-      const info = findProjectSteps(p, tasks, today);
-      const linked = tasks.filter((t) => t.projectId === p.id);
-      const lastActivity = [p, ...linked]
-        .map((t) => (t.completedAt || t.updatedAt || t.createdAt || '').slice(0, 10))
-        .filter(Boolean)
-        .sort()
-        .pop();
-      const restingDays = lastActivity ? daysBetween(lastActivity, today) : 0;
-      const entry = { project: p, info, restingDays, resting: restingDays > RESTING_DAYS };
-      if (!info.hasAnyStep) missing.push(entry);
-      else healthy.push(entry);
-    }
-    return { total: open.length, missing, healthy, resting: healthy.filter((e) => e.resting) };
-  }, [tasks, today]);
-
-  const somedayTasks = useMemo(() => tasks.filter((t) => t.status === 'someday'), [tasks]);
-
-  const waiting = useMemo(
-    () => tasks.filter((t) => t.status === 'waiting').sort((a, b) => taskAgeDays(b, today) - taskAgeDays(a, today)),
-    [tasks, today]
-  );
-
-  const isEmptyStep = (i) =>
-    (i === 0 && inbox.length === 0) ||
-    (i === 1 && staleOrOverdue.length === 0) ||
-    (i === 2 && projectAnalysis.total === 0) ||
-    (i === 3 && waiting.length === 0);
-
-  // Beim Öffnen: leere Schritte überspringen
   useEffect(() => {
     if (!open) return;
-    setShowHealthy(false);
-    setShowSomeday(false);
-    setProjectDraftId(null);
-    setStep([0, 1, 2, 3].find((i) => !isEmptyStep(i)) ?? -1);
+    setOpenId('');
+    setStep(STEPS.find((s) => groups[s.id].length > 0)?.id || '');
+    // Nur beim Öffnen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   if (!open) return null;
 
-  // Gezählt werden Schritte mit Inhalt; der aktuelle bleibt dabei, auch wenn er gerade leer wurde
-  const filled = [0, 1, 2, 3].filter((i) => i === step || !isEmptyStep(i));
-  // Nächster bzw. vorheriger Schritt mit Inhalt, sonst -1
-  const nextStep = [0, 1, 2, 3].find((i) => i > step && !isEmptyStep(i)) ?? -1;
-  const prevStep = [3, 2, 1, 0].find((i) => i < step && !isEmptyStep(i)) ?? -1;
-
-  const addProjectStep = (e, project) => {
-    e.preventDefault();
-    if (!nextStepText.trim()) return;
-    onAddTask({ title: nextStepText.trim(), status: 'next', projectId: project.id });
-    setProjectDraftId(null);
-    setNextStepText('');
+  const at = STEPS.findIndex((s) => s.id === step);
+  const next = STEPS.find((s, i) => i > at && groups[s.id].length > 0);
+  const prev = STEPS.findLast((s, i) => i < at && groups[s.id].length > 0);
+  const go = (s) => {
+    setOpenId('');
+    setStep(s.id);
+  };
+  const toggleOpen = (id) => {
+    setText('');
+    setOpenId(openId === id ? '' : id);
   };
 
-  if (step === -1) {
-    return (
-      <Sheet
-        open
-        onClose={onClose}
-        title="Listen aufräumen"
-        footer={
-          <button type="button" onClick={onClose} className="btn btn-primary w-full">
-            Schließen
-          </button>
-        }
-      >
-        <p className="text-base text-primary">Alles ist sortiert.</p>
-      </Sheet>
-    );
-  }
+  const addToProject = (e, project) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onAddTask({ title: text, status: 'next', projectId: project.id });
+    setOpenId('');
+  };
+
+  const keep = (task) => (
+    // Ändert nichts außer dem Tag der letzten Änderung: gefragt wird erst nach einer Weile wieder
+    <button key="keep" type="button" onClick={() => onMove(task, {}, `Bleibt in „${LIST_NAMES[task.status]}“`)}>
+      Behalten
+    </button>
+  );
+  const move = (task) => (
+    <button key="move" type="button" aria-expanded={openId === task.id} onClick={() => toggleOpen(task.id)}>
+      Verschieben
+    </button>
+  );
+  const todo = (task) => (
+    <button key="todo" type="button" onClick={() => onMove(task, { status: 'next' }, 'In „Zu tun“')}>
+      Zu tun
+    </button>
+  );
+  const park = (task) => (
+    <button key="park" type="button" onClick={() => onPark(task)}>
+      Später
+    </button>
+  );
+  const remove = (task) => (
+    <button key="delete" type="button" onClick={() => onDeleteTask(task)} className="!text-danger">
+      Löschen
+    </button>
+  );
+
+  const taskActions = {
+    lying: (t) => [!(t.dueDate && t.dueDate < today) && keep(t), move(t), park(t), remove(t)],
+    waiting: (t) => [keep(t), move(t), todo(t), remove(t)],
+    someday: (t) => [keep(t), todo(t), remove(t)]
+  };
+
+  const items = step ? groups[step] : [];
+  // Aktiv ist die angetippte Zeile, sonst die oberste; nach jeder Antwort rückt die nächste nach
+  const ids = items.map((x) => (x.project || x).id);
+  const activeId = ids.includes(chosenId) ? chosenId : ids[0];
+  const rowState = (id) => ({
+    active: id === activeId,
+    onActivate: () => {
+      setOpenId('');
+      setChosenId(id);
+    }
+  });
 
   return (
     <Sheet
+      key={step}
       open
       onClose={onClose}
-      fixedHeight
+      fixedHeight={Boolean(step)}
       size="lg"
-      eyebrow={<p className="text-sm text-secondary">Listen aufräumen, Schritt {filled.indexOf(step) + 1} von {filled.length}</p>}
-      title={STEPS[step]}
-      bodyClassName="space-y-3"
+      eyebrow={step && <p className="text-sm text-secondary">Aufräumen</p>}
+      title={step ? STEPS[at].title : 'Aufräumen'}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => setStep(prevStep)}
-            className={`btn btn-ghost -ml-4 ${prevStep === -1 ? 'invisible' : ''}`}
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-            Zurück
-          </button>
-          <button type="button" onClick={() => (nextStep === -1 ? onClose() : setStep(nextStep))} className="btn btn-primary min-w-[120px]">
-            {nextStep === -1 ? 'Fertig' : 'Weiter'}
+          {prev ? (
+            <button type="button" onClick={() => go(prev)} className="btn btn-ghost -ml-4">
+              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+              Zurück
+            </button>
+          ) : (
+            <span />
+          )}
+          <button type="button" onClick={() => (next ? go(next) : onClose())} className="btn btn-primary min-w-[120px]">
+            {next ? `Weiter: ${next.title}` : 'Fertig'}
           </button>
         </div>
       }
     >
-      {/* 1 · Inbox */}
-      {step === 0 &&
-        (inbox.length === 0 ? (
-          <p className="text-base text-primary">Die Inbox ist leer.</p>
-        ) : (
-          <InboxList
-            tasks={tasks}
-            onMove={onMove}
-            onMakeImportant={onMakeImportant}
-            onToggleDone={onToggleDone}
-            onSelectTask={onSelectTask}
-            onDeleteTask={onDeleteTask}
-          />
-        ))}
+      {items.length === 0 && <p className="text-base text-primary">{step ? 'Hier ist nichts mehr offen.' : 'Es gibt gerade nichts aufzuräumen.'}</p>}
 
-      {/* 2 · Liegengebliebenes: ohne Datum heißt „Behalten“, nicht künstlich ein Datum bekommen */}
-      {step === 1 &&
-        (staleOrOverdue.length === 0 ? (
-          <p className="text-base text-primary">Nichts liegen geblieben.</p>
-        ) : (
-          <div className="rack">
-            {staleOrOverdue.map((t) => {
-              const isOverdue = Boolean(t.dueDate && t.dueDate < today);
-              const move = (q) =>
-                onMove(t, { dueDate: q.value, deferCount: (t.deferCount || 0) + 1 }, `Verschoben: ${q.label}`);
-              const [, tomorrowQ, thirdQ] = quickDates(today);
-              return (
-                <ReviewItem
-                  key={t.id}
-                  actions={
-                    <>
-                      {isOverdue ? (
-                        <>
-                          <button type="button" onClick={() => move(tomorrowQ)}>
-                            {tomorrowQ.label}
-                          </button>
-                          <button type="button" onClick={() => move(thirdQ)}>
-                            {thirdQ.label}
-                          </button>
-                        </>
-                      ) : (
-                        <button type="button" onClick={() => onMove(t, {}, 'Bleibt in „Zu tun“')}>
-                          Behalten
-                        </button>
-                      )}
-                      <button type="button" onClick={() => onMove(t, { status: 'someday', isFocus: false, dueDate: '', deferCount: 0 }, 'In „Später“')}>
-                        Später
-                      </button>
-                      <button type="button" onClick={() => onDeleteTask(t)} className="!text-danger">
-                        Löschen
-                      </button>
-                    </>
-                  }
-                >
-                  <button type="button" onClick={() => onSelectTask(t)} className={itemButton}>
-                    {t.title}
-                    <MetaRow>
-                      <MetaItem>
-                        {isOverdue
-                          ? `Fällig seit ${formatDate(t.dueDate, { weekday: true })}`
-                          : `${formatSince(taskAgeDays(t, today))} unverändert`}
-                      </MetaItem>
-                      {(t.deferCount || 0) >= 2 && <MetaItem>{t.deferCount}-mal verschoben</MetaItem>}
-                    </MetaRow>
-                  </button>
-                </ReviewItem>
-              );
-            })}
-          </div>
-        ))}
+      {step === 'inbox' && (
+        <InboxList tasks={tasks} onMove={onMove} onMakeImportant={onMakeImportant} onToggleDone={onToggleDone} onSelectTask={onSelectTask} onDeleteTask={onDeleteTask} />
+      )}
 
-      {/* 3 · Aktive Projekte */}
-      {step === 2 && (
-        <div className="space-y-3">
-          {projectAnalysis.total === 0 ? (
-            <p className="text-base text-primary">Keine offenen Projekte.</p>
-          ) : (
-            <>
-              {projectAnalysis.missing.length > 0 && (
-                <div className="rack">
-                  <p className="pb-1 text-sm text-secondary">
-                    {projectAnalysis.missing.length === 1
-                      ? 'Dieses Projekt hat noch keinen nächsten Schritt:'
-                      : `Diese ${projectAnalysis.missing.length} Projekte brauchen einen nächsten Schritt:`}
-                  </p>
-                  {projectAnalysis.missing.map(({ project: p, restingDays, resting }) => {
-                    const drafting = projectDraftId === p.id;
-                    return (
-                      <ReviewItem
-                        key={p.id}
-                        actions={
-                          !drafting && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setProjectDraftId(p.id);
-                                  setNextStepText('');
-                                }}
-                              >
-                                Schritt anlegen
-                              </button>
-                              <button type="button" onClick={() => onToggleDone(p)}>
-                                Abschließen
-                              </button>
-                            </>
-                          )
-                        }
-                      >
-                        <button type="button" onClick={() => onSelectTask(p)} className={itemButton}>
-                          {p.title}
-                          <MetaRow>
-                            {resting && <MetaItem>{formatSince(restingDays)} nichts passiert</MetaItem>}
-                            {p.dueDate && <MetaItem>Ziel {formatDate(p.dueDate)}</MetaItem>}
-                          </MetaRow>
-                        </button>
-                        {drafting && (
-                          <form onSubmit={(e) => addProjectStep(e, p)} className="flex gap-2 px-3 pb-3">
-                            <input
-                              type="text"
-                              value={nextStepText}
-                              onChange={(e) => setNextStepText(e.target.value)}
-                              placeholder="Was wäre der erste kleine Schritt?"
-                              aria-label={`Nächster Schritt für ${p.title}`}
-                              enterKeyHint="done"
-                              autoFocus
-                              className="input"
-                            />
-                            <button type="submit" disabled={!nextStepText.trim()} className="btn btn-primary shrink-0">
-                              Anlegen
-                            </button>
-                          </form>
-                        )}
-                      </ReviewItem>
-                    );
-                  })}
-                </div>
-              )}
-
-              {projectAnalysis.resting.length > 0 && (
-                <div className="rack">
-                  <p className="pb-1 text-sm text-secondary">Hier ist seit über {RESTING_DAYS} Tagen nichts passiert. Noch aktuell?</p>
-                  {projectAnalysis.resting.map(({ project: p, restingDays }) => (
-                    <ReviewItem
-                      key={p.id}
-                      actions={
-                        <>
-                          <button type="button" onClick={() => onSelectTask(p)}>
-                            Öffnen
-                          </button>
-                          <button type="button" onClick={() => onMove(p, { status: 'someday' }, 'In „Später“')}>
-                            Später
-                          </button>
-                        </>
-                      }
-                    >
-                      <div className={itemButton}>
-                        {p.title}
-                        <MetaRow>
-                          <MetaItem>{formatSince(restingDays)}</MetaItem>
-                        </MetaRow>
-                      </div>
-                    </ReviewItem>
-                  ))}
-                </div>
-              )}
-
-              {projectAnalysis.healthy.length > 0 && (
-                <Disclosure
-                  open={showHealthy}
-                  onToggle={() => setShowHealthy((v) => !v)}
-                  label={
-                    projectAnalysis.missing.length === 0
-                      ? projectAnalysis.healthy.length === 1
-                        ? 'Dein Projekt hat einen nächsten Schritt'
-                        : `Alle ${projectAnalysis.healthy.length} Projekte haben einen nächsten Schritt`
-                      : `${projectAnalysis.healthy.length} weitere mit nächstem Schritt`
-                  }
-                >
-                    <div className="space-y-2 border-t border-subtle pb-3 pt-2">
-                      {projectAnalysis.healthy.map(({ project: p, info }) => (
-                        <div key={p.id} className="space-y-1 py-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <p className="break-words text-base leading-snug text-primary">{p.title}</p>
-                            {p.dueDate && <span className="shrink-0 text-sm tabular-nums text-secondary">{formatDate(p.dueDate)}</span>}
-                          </div>
-                          {info.all.slice(0, 3).map(({ task: st, explicit }) => (
-                            <div key={st.id} className="flex items-center justify-between gap-2 text-sm text-secondary">
-                              <span className="min-w-0 break-words">{st.title}</span>
-                              {!explicit && (
-                                <button
-                                  type="button"
-                                  onClick={() => onUpdateTask(st.id, { projectId: p.id })}
-                                  className="btn btn-sm btn-ghost shrink-0"
-                                >
-                                  Gehört dazu
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                </Disclosure>
-              )}
-            </>
-          )}
-
-          {somedayTasks.length > 0 && (
-            <Disclosure open={showSomeday} onToggle={() => setShowSomeday((v) => !v)} label="„Später“ durchsehen">
-                <div className="divide-y divide-subtle border-t border-subtle">
-                  {somedayTasks.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between gap-2 py-1">
-                      <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
-                      <button type="button" onClick={() => onMove(t, { status: 'next' }, 'In „Zu tun“')} className="btn btn-sm btn-ghost shrink-0 text-accent">
-                        Zu tun
-                      </button>
-                    </div>
-                  ))}
-                </div>
-            </Disclosure>
-          )}
+      {taskActions[step] && (
+        <div className="rack">
+          {items.map((t) => (
+            <Row
+              key={t.id}
+              {...rowState(t.id)}
+              item={t}
+              meta={
+                t.dueDate ? (
+                  <TaskMeta task={t} showList />
+                ) : (
+                  <MetaRow>
+                    <MetaItem strong>{unchanged(restingDays(t, today))}</MetaItem>
+                    {t.details.trim() && <MetaItem>{t.details.trim().split('\n')[0]}</MetaItem>}
+                  </MetaRow>
+                )
+              }
+              onToggleDone={onToggleDone}
+              onSelect={onSelectTask}
+              actions={taskActions[step](t).filter(Boolean)}
+              panel={
+                openId === t.id && (
+                  <DateField
+                    mode="pick"
+                    skipToday
+                    label={t.hasRecurrence ? 'Start, nur dieses Mal' : 'Start'}
+                    onChange={(d) => {
+                      if (!d) return;
+                      setOpenId('');
+                      onMoveTask(t, d);
+                    }}
+                  />
+                )
+              }
+            />
+          ))}
         </div>
       )}
 
-      {/* 4 · Warten */}
-      {step === 3 &&
-        (waiting.length === 0 ? (
-          <p className="text-base text-primary">Du wartest gerade auf niemanden.</p>
-        ) : (
-          <div className="rack">
-            {waiting.map((t) => (
-              <ReviewItem
-                key={t.id}
-                actions={
-                  <>
-                    <button type="button" onClick={() => onFollowUp(t)}>
-                      Nachfragen
-                    </button>
-                    <button type="button" onClick={() => onToggleDone(t)}>
-                      Ist da
-                    </button>
-                  </>
+      {step === 'projects' && (
+        <div className="rack">
+          {items.map(({ project: p, open: count, rest }) => {
+            const late = Boolean(p.dueDate && p.dueDate < today);
+            return (
+              <Row
+                key={p.id}
+                {...rowState(p.id)}
+                item={p}
+                checkLabel={`Projekt „${p.title}“ abschließen`}
+                meta={
+                  <MetaRow>
+                    {late && <MetaItem strong>fällig seit {formatDate(p.dueDate)}</MetaItem>}
+                    <MetaItem strong={!late}>{count === 0 ? 'Keine offenen Aufgaben' : count === 1 ? '1 Aufgabe offen' : `${count} Aufgaben offen`}</MetaItem>
+                    {count > 0 && !late && <MetaItem>{unchanged(rest)}</MetaItem>}
+                  </MetaRow>
                 }
-              >
-                <button type="button" onClick={() => onSelectTask(t)} className={itemButton}>
-                  {t.title}
-                  <TaskMeta task={t} variant="waiting" />
-                </button>
-              </ReviewItem>
-            ))}
-          </div>
-        ))}
-
+                onToggleDone={onToggleDone}
+                onSelect={onSelectTask}
+                actions={[
+                  count > 0 && !late && keep(p),
+                  <button key="add" type="button" aria-expanded={openId === p.id} onClick={() => toggleOpen(p.id)}>
+                    Neue Aufgabe
+                  </button>,
+                  <button key="done" type="button" onClick={() => onToggleDone(p)}>
+                    Abschließen
+                  </button>
+                ].filter(Boolean)}
+                panel={
+                  openId === p.id && (
+                    <form onSubmit={(e) => addToProject(e, p)} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder="Was ist als Nächstes zu tun?"
+                        aria-label={`Neue Aufgabe in „${p.title}“`}
+                        enterKeyHint="done"
+                        autoFocus
+                        className="input"
+                      />
+                      <button type="submit" disabled={!text.trim()} className="btn btn-primary shrink-0">
+                        Anlegen
+                      </button>
+                    </form>
+                  )
+                }
+              />
+            );
+          })}
+        </div>
+      )}
     </Sheet>
   );
 }

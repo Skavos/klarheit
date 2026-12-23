@@ -3,69 +3,49 @@ import { ArrowLeft, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import PickRow from './ui/PickRow';
 import Disclosure from './ui/Disclosure';
-import { DayList } from './ui/Calendar';
+import { Rows, TextRow } from './ui/Rows';
 import { MAX_IMPORTANT } from './TodayView';
+import { WHEN_WHERE_HINT } from './TaskSheet';
 import {
   toISODate,
-  addDays,
   buildDays,
+  dayInWords,
   dayParts,
+  daysInWords,
   formatDate,
-  isActiveFocusToday,
-  isStaleFocus,
-  isUpcomingFocus,
+  importantDay,
+  isDeferred,
   planWeekDays,
   suggestDays,
-  tasksOnDay,
+  wasImportant,
   deadlineOf,
-  byDeadline
+  byDate
 } from '../utils/dates';
 
-const TITLES = ['Das steht schon fest', 'Was soll fertig werden?', 'Wann passt es?'];
+const TITLES = ['Was soll fertig werden?', 'Wann passt es?'];
 const SHORT_LIST = 6;
 
 /**
- * Woche planen: Überblick → höchstens drei Vorhaben → Tag, Ort und Ausweichplan.
- * Kurzes Planen zu Wochenbeginn (Ziele, Schritte, Ausweichpläne) verringerte in einem Feldexperiment
- * Unerledigtes und Grübeln (Uhlig u. a. 2023, siehe docs/UX-PRUEFUNG.md).
- * Aufräumen der Listen ist davon getrennt und freiwillig.
+ * Woche planen: aussuchen, was fertig werden soll, dann jedem einen Tag geben. Die Termine stehen beim Tag dabei.
+ * An dem Tag ist es wichtig; „Fällig“ ändert sich nie. Höchstens drei am Tag, wie überall.
+ * Wochenplanung und „Wann und wo“: siehe docs/UX-PRUEFUNG.md.
  */
-export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask, onApply }) {
+export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAddTask, onPlan }) {
   const today = toISODate();
   const [step, setStep] = useState(0);
   const [picks, setPicks] = useState([]);
   const [initial, setInitial] = useState([]);
-  const [plans, setPlans] = useState({}); // id → { date, whenWhere, planB }
+  const [plans, setPlans] = useState({}); // id → { date, whenWhere }
   const [added, setAdded] = useState([]);
   const [text, setText] = useState('');
   const [showAll, setShowAll] = useState(false);
 
-  const weekDates = useMemo(() => planWeekDays(today), [today]);
+  const weekDates = useMemo(() => planWeekDays(from), [from]);
   const lastDay = weekDates[weekDates.length - 1];
-
-  const days = useMemo(
-    () =>
-      open
-        ? buildDays(
-            events,
-            weekDates[0],
-            weekDates.length
-          ).map((d) => ({ ...d, tasks: tasksOnDay(tasks, d.date) }))
-        : [],
-    [open, events, tasks, weekDates]
-  );
-
-  const plannedDay = (t) => {
-    if (isActiveFocusToday(t, today)) return today;
-    return isUpcomingFocus(t, today) ? t.focusDate : '';
-  };
 
   useEffect(() => {
     if (!open) return;
-    const already = tasks
-      .filter((t) => weekDates.includes(plannedDay(t)))
-      .slice(0, MAX_IMPORTANT)
-      .map((t) => t.id);
+    const already = tasks.filter((t) => t.status !== 'projects' && weekDates.includes(importantDay(t, today))).map((t) => t.id);
     setStep(0);
     setPicks(already);
     setInitial(already);
@@ -81,20 +61,22 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
   const candidates = useMemo(() => {
     const rank = (t) => {
       if (initial.includes(t.id) || added.includes(t.id)) return 0;
-      if (isStaleFocus(t, today)) return 1;
+      if (wasImportant(t, today) || importantDay(t, today)) return 1;
       return deadlineOf(t) && deadlineOf(t) <= lastDay ? 2 : 3;
     };
     return tasks
-      .filter((t) => t.status === 'next' && !(t.startDate > lastDay))
-      .sort((a, b) => rank(a) - rank(b) || byDeadline(a, b));
+      .filter((t) => (t.status === 'next' && !isDeferred(t, lastDay)) || (!['done', 'projects', 'someday'].includes(t.status) && rank(t) < 2))
+      .sort((a, b) => rank(a) - rank(b) || byDate(a, b));
   }, [tasks, initial, added, today, lastDay]);
 
   if (!open) return null;
 
-  const full = picks.length >= MAX_IMPORTANT;
-  const toggle = (id) => setPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= MAX_IMPORTANT ? prev : [...prev, id]));
-  const picked = picks.map((id) => tasks.find((t) => t.id === id)).filter(Boolean);
+  // Unterwegs geöffnet und abgehakt oder gelöscht? Dann ist es auch hier nicht mehr dabei
+  const picked = picks.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean);
+  const full = picked.length >= weekDates.length * MAX_IMPORTANT;
+  const toggle = (id) => setPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const setPlan = (id, patch) => setPlans((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  const countOn = (date) => picked.filter((t) => plans[t.id]?.date === date).length;
 
   const add = (e) => {
     e.preventDefault();
@@ -106,67 +88,64 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
     setText('');
   };
 
-  const apply = () => {
-    onApply(
-      picked.map((t) => ({ id: t.id, ...plans[t.id] })),
+  const finish = () =>
+    onPlan(
+      picked.map((t) => ({ id: t.id, date: plans[t.id].date, whenWhere: plans[t.id].whenWhere })),
       initial.filter((id) => !picks.includes(id))
     );
-    onClose();
-  };
 
   const next = () => {
-    if (step === 1 && picks.length === 0) return apply();
-    if (step === 1) {
-      const suggested = suggestDays(picked, tasks, weekDates, today);
-      setPlans((prev) =>
-        Object.fromEntries(
-          picked.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '', planB: t.planB || '' }])
-        )
-      );
-    }
-    if (step === 2) return apply();
-    setStep(step + 1);
+    if (step === 1 || picked.length === 0) return finish();
+    // Schon gewählte Tage bleiben beim Vor und Zurück; der Vorschlag rechnet sie mit
+    const placed = picked.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id].date, startDate: '' } : t));
+    const booked = Object.fromEntries(buildDays(events, weekDates[0], weekDates.length).map((d) => [d.date, d.bookedMinutes]));
+    const suggested = suggestDays(placed, weekDates, { today, booked, max: MAX_IMPORTANT });
+    setPlans((prev) => Object.fromEntries(picked.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '' }])));
+    setStep(1);
   };
 
-  const visible = showAll ? candidates : candidates.slice(0, SHORT_LIST);
+  // Eine einzelne Zeile hinter „Mehr“ zu verstecken spart nichts
+  const short = Math.max(SHORT_LIST, initial.length + added.length);
+  const visible = showAll || candidates.length <= short + 1 ? candidates : candidates.slice(0, short);
+  const inWords = step === 1 ? Object.fromEntries(daysInWords(events, [], weekDates[0], weekDates.length).map((d) => [d.date, d.events])) : {};
 
   return (
     <Sheet
+      key={step}
       open
       onClose={onClose}
       fixedHeight
       size="lg"
       eyebrow={
         <p className="text-sm tabular-nums text-secondary">
-          {formatDate(weekDates[0])} bis {formatDate(lastDay)}, Schritt {step + 1} von 3
+          Woche planen, {formatDate(weekDates[0])} bis {formatDate(lastDay)}
         </p>
       }
       title={TITLES[step]}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setStep(step - 1)} className={`btn btn-ghost -ml-4 ${step === 0 ? 'invisible' : ''}`}>
-            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-            Zurück
-          </button>
+          {step === 1 ? (
+            <button type="button" onClick={() => setStep(0)} className="btn btn-ghost -ml-4">
+              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+              Zurück
+            </button>
+          ) : (
+            <span />
+          )}
           <button type="button" onClick={next} className="btn btn-primary min-w-[120px]">
-            {step === 2 ? 'Festlegen' : step === 1 && picks.length === 0 ? 'Ohne Auswahl fertig' : 'Weiter'}
+            {step === 1 ? 'Übernehmen' : picked.length === 0 ? 'Nichts einplanen' : 'Weiter'}
           </button>
         </div>
       }
     >
-      {step === 0 && <DayList days={days} />}
-
-      {step === 1 && (
-        <div className="space-y-3">
-          <p className="text-sm text-secondary">Höchstens drei. Der Rest kann warten.</p>
+      {step === 0 && (
+        <>
           <div className="rack">
             {visible.map((t) => (
               <PickRow key={t.id} task={t} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
             ))}
           </div>
-          {candidates.length > SHORT_LIST && !showAll && (
-            <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus „Zu tun“" />
-          )}
+          {visible.length < candidates.length && <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus „Zu tun“" />}
           <form onSubmit={add} className="flex items-center gap-2">
             <input
               type="text"
@@ -181,29 +160,37 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
               <Plus className="h-5 w-5" strokeWidth={2} />
             </button>
           </form>
-        </div>
+        </>
       )}
 
-      {step === 2 && (
-        <div className="space-y-4">
-          <p className="text-sm text-secondary">Die Tage sind ein Vorschlag. Zum Ändern einen anderen antippen.</p>
+      {step === 1 && (
+        <>
+          <p className="text-sm text-secondary">An diesem Tag ist die Aufgabe wichtig, höchstens drei am Tag.</p>
           {picked.map((t) => {
-            const plan = plans[t.id] || {};
+            const { date, whenWhere = '' } = plans[t.id] || {};
+            // Steht der Tag schon, ändert sich nichts und es gibt nichts dazuzusagen
+            const changes = importantDay(t, today) !== date;
+            const notes = [
+              inWords[date] && `Termine: ${inWords[date]}`,
+              changes && isDeferred(t, date) && `Start rückt von ${dayInWords(t.startDate, today)} auf diesen Tag.`,
+              t.dueDate && t.dueDate < date && `Fällig ${t.dueDate < today ? 'war' : 'ist'} schon ${dayInWords(t.dueDate, today)}.`
+            ].filter(Boolean);
             return (
-              <section key={t.id} className="strip space-y-3 py-3.5">
+              <section key={t.id} className="section space-y-2.5 pt-3">
                 <h3 className="break-words text-base font-semibold leading-snug text-primary">{t.title}</h3>
                 <div role="group" aria-label={`Tag für „${t.title}“`} className="flex flex-wrap gap-[3px]">
                   {weekDates.map((d) => {
                     const { weekday, day } = dayParts(d);
-                    const active = plan.date === d;
+                    const active = date === d;
                     return (
                       <button
                         key={d}
                         type="button"
                         aria-pressed={active}
                         aria-label={`${weekday}, ${day}.`}
+                        disabled={!active && countOn(d) >= MAX_IMPORTANT}
                         onClick={() => setPlan(t.id, { date: d })}
-                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-lg text-sm leading-tight tabular-nums ${
+                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-lg text-sm leading-tight tabular-nums disabled:text-muted disabled:line-through ${
                           active ? 'bg-focus font-semibold text-on-accent' : 'bg-elevated text-primary'
                         }`}
                       >
@@ -213,31 +200,18 @@ export default function WeekPlanSheet({ open, onClose, tasks, events, onAddTask,
                     );
                   })}
                 </div>
-                <input
-                  type="text"
-                  value={plan.whenWhere || ''}
-                  onChange={(e) => setPlan(t.id, { whenWhere: e.target.value })}
-                  placeholder="Wann und wo? (freiwillig)"
-                  aria-label={`Wann und wo: ${t.title}`}
-                  enterKeyHint="next"
-                  className="input"
-                />
-                {/* Erst wenn der eigentliche Plan steht; sonst sind es zu viele Felder auf einmal */}
-                {((plan.whenWhere || '').trim() || plan.planB) && (
-                  <input
-                    type="text"
-                    value={plan.planB || ''}
-                    onChange={(e) => setPlan(t.id, { planB: e.target.value })}
-                    placeholder="Falls etwas dazwischenkommt …"
-                    aria-label={`Falls etwas dazwischenkommt: ${t.title}`}
-                    enterKeyHint="done"
-                    className="input"
-                  />
-                )}
+                {notes.map((n) => (
+                  <p key={n} className="text-sm leading-snug text-secondary">
+                    {n}
+                  </p>
+                ))}
+                <Rows>
+                  <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => setPlan(t.id, { whenWhere: v })} />
+                </Rows>
               </section>
             );
           })}
-        </div>
+        </>
       )}
     </Sheet>
   );

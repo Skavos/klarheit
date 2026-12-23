@@ -3,49 +3,19 @@ import { Trash2, Plus, CheckCircle2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
-import DateField from './ui/DateField';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
+import { Rows, DateRow } from './ui/Rows';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
-import { findProjectSteps } from '../utils/caldav';
-import { toISODate, plannedDay, isActiveFocusToday } from '../utils/dates';
+import { groupTasks, toISODate } from '../utils/dates';
 
-const GROUPS = [
-  { id: 'today', label: 'Heute wichtig' },
-  { id: 'next', label: 'Zu tun' },
-  { id: 'planned', label: 'Geplant' },
-  { id: 'waiting', label: 'Warten' },
-  { id: 'inbox', label: 'Inbox' },
-  { id: 'someday', label: 'Später' }
-];
-
-function groupOf(task, today) {
-  if (isActiveFocusToday(task, today)) return 'today';
-  if (task.status === 'next') return plannedDay(task, today) ? 'planned' : 'next';
-  return task.status;
-}
-
-/**
- * Projekt-Detailansicht: Titel, Notizen, Zieldatum (ohne Modus),
- * verknüpfte Aufgaben nach Status, Inline „Nächsten Schritt hinzufügen“, abgesichertes Löschen.
- */
-export default function ProjectSheet({
-  project,
-  tasks,
-  onClose,
-  onUpdate,
-  onAddTask,
-  onToggleDone,
-  onSelectTask,
-  onDeleteProject,
-  onCompleteProject,
-  onMakeTask
-}) {
+/** Ein Projekt: Titel, Beschreibung, Fällig und seine Aufgaben, in denselben Gruppen wie in den Listen. */
+export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask }) {
   const confirm = useConfirm();
   const [title, setTitle] = useState('');
   const [details, setDetails] = useState('');
-  const [stepText, setStepText] = useState('');
+  const [text, setText] = useState('');
   const [showDone, setShowDone] = useState(false);
   const today = toISODate();
 
@@ -55,34 +25,23 @@ export default function ProjectSheet({
     setLoadedId(project.id);
     setTitle(project.title || '');
     setDetails(project.details || '');
-    setStepText('');
+    setText('');
     setShowDone(false);
   }
 
-  const linked = useMemo(
-    () => (project ? tasks.filter((t) => t.projectId === project.id && t.id !== project.id) : []),
-    [tasks, project]
-  );
-  const openLinked = linked.filter((t) => t.status !== 'done');
-  const doneLinked = linked
-    .filter((t) => t.status === 'done')
-    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-
-  const suggestions = useMemo(
-    () => (project ? findProjectSteps(project, tasks, today).all.filter((s) => !s.explicit).map((s) => s.task) : []),
-    [project, tasks, today]
-  );
+  const linked = useMemo(() => (project ? tasks.filter((t) => t.projectId === project.id && t.id !== project.id) : []), [tasks, project]);
+  const open = linked.filter((t) => t.status !== 'done');
+  const done = linked.filter((t) => t.status === 'done').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
 
   if (!project) return null;
 
   const save = (patch) => onUpdate(project.id, patch);
 
-  const addStep = (e) => {
-    e?.preventDefault();
-    const text = stepText.trim();
-    if (!text) return;
-    onAddTask({ title: text, status: 'next', projectId: project.id });
-    setStepText('');
+  const add = (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onAddTask({ title: text.trim(), status: 'next', projectId: project.id });
+    setText('');
   };
 
   const handleDelete = async () => {
@@ -100,12 +59,13 @@ export default function ProjectSheet({
     onDeleteProject(project, linked);
   };
 
-  const rowProps = (t) => ({
-    task: t,
-    variant: t.status === 'waiting' ? 'waiting' : 'task',
-    onToggleDone,
-    onSelect: onSelectTask
-  });
+  const rows = (list) => (
+    <div className="rack">
+      {list.map((t) => (
+        <TaskRow key={t.id} task={t} showList onToggleDone={onToggleDone} onSelect={onSelectTask} />
+      ))}
+    </div>
+  );
 
   return (
     <Sheet
@@ -142,7 +102,7 @@ export default function ProjectSheet({
         )}
       </Field>
 
-      <Field label="Notizen">
+      <Field label="Beschreibung">
         {(id) => (
           <AutoTextarea
             id={id}
@@ -152,91 +112,43 @@ export default function ProjectSheet({
               setDetails(v);
               save({ details: v });
             }}
-            placeholder="Links, Absprachen, Ziel"
             className="input leading-relaxed"
           />
         )}
       </Field>
 
-      <DateField label="Zieldatum" value={project.dueDate || ''} onChange={(v) => save({ dueDate: v })} />
+      <Rows>
+        <DateRow label="Fällig" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
+      </Rows>
 
-      {/* Verknüpfte Aufgaben */}
-      <Section
-        as="h3"
-        title="Aufgaben im Projekt"
-        aside={`${openLinked.length} offen${doneLinked.length > 0 ? `, ${doneLinked.length} erledigt` : ''}`}
-      >
-        <div className="space-y-3">
-        <form onSubmit={addStep} className="flex items-center gap-2">
+      <div className="space-y-3">
+        <form onSubmit={add} className="flex items-center gap-2">
           <input
             type="text"
-            value={stepText}
-            onChange={(e) => setStepText(e.target.value)}
-            placeholder="Nächster Schritt"
-            aria-label="Nächsten Schritt hinzufügen"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Neue Aufgabe im Projekt"
+            aria-label="Neue Aufgabe im Projekt"
             enterKeyHint="done"
             className="input"
           />
-          <button
-            type="submit"
-            disabled={!stepText.trim()}
-            aria-label="Schritt anlegen"
-            className="btn btn-primary w-[48px] shrink-0 px-0"
-          >
+          <button type="submit" disabled={!text.trim()} aria-label="Aufgabe anlegen" className="btn btn-primary w-[48px] shrink-0 px-0">
             <Plus className="h-4 w-4" strokeWidth={2} />
           </button>
         </form>
 
-        {openLinked.length === 0 && (
-          <p className="text-sm text-secondary">Noch leer. Was wäre der erste kleine Schritt?</p>
-        )}
-
-        {GROUPS.map((g) => {
-          const items = openLinked.filter((t) => groupOf(t, today) === g.id);
-          if (items.length === 0) return null;
-          return (
-            <div key={g.id} className="space-y-1.5">
-              <h4 className="text-sm font-medium text-secondary">{g.label}</h4>
-              <div className="rack">
-                {items.map((t) => (
-                  <TaskRow key={t.id} {...rowProps(t)} plannedGroup={g.id === 'planned'} />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-
-        {doneLinked.length > 0 && (
-          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
-              <div className="rack">
-                {doneLinked.map((t) => (
-                  <TaskRow key={t.id} {...rowProps(t)} />
-                ))}
-              </div>
+        {open.length === 0 && <p className="text-sm text-secondary">Keine offenen Aufgaben.</p>}
+        {groupTasks(open, today).map((g) => (
+          <Section key={g.id} as="h3" title={g.label}>
+            {rows(g.tasks)}
+          </Section>
+        ))}
+        {done.length > 0 && (
+          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label={`${done.length} erledigt`}>
+            {rows(done)}
           </Disclosure>
         )}
-
-        {suggestions.length > 0 && (
-          <div className="space-y-1.5">
-            <h4 className="text-sm font-medium text-secondary">Gehört das dazu?</h4>
-            <div className="rack">
-              {suggestions.map((t) => (
-                <div key={t.id} className="strip flex items-center justify-between gap-2 py-1">
-                  <span className="min-w-0 break-words py-2 text-base leading-snug text-primary">{t.title}</span>
-                  <button
-                    type="button"
-                    onClick={() => onUpdate(t.id, { projectId: project.id })}
-                    className="btn btn-sm btn-ghost -mr-3 shrink-0"
-                  >
-                    Hinzufügen
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        </div>
-      </Section>
+      </div>
 
       <button type="button" onClick={() => onCompleteProject(project)} className="btn btn-secondary w-full">
         <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.8} />

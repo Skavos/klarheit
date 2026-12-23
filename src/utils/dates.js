@@ -1,7 +1,7 @@
 /*
  * Datum & Zeit — Single Source of Truth.
  * Alle sichtbaren Datumsangaben der App laufen über formatDate / formatHeaderDate /
- * formatDateNumeric / formatSince / formatTimeRange. Deterministisch (kein ICU-Zufall).
+ * formatDateNumeric / formatTimeRange. Deterministisch (kein ICU-Zufall).
  */
 
 const WEEKDAYS_SHORT = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
@@ -78,14 +78,6 @@ export function dayParts(isoDate) {
   return { day: dt.getDate(), weekday: WEEKDAYS_LONG[dt.getDay()], month: MONTHS_LONG[dt.getMonth()], week };
 }
 
-/** 'Seit heute' · 'Seit gestern' · 'Seit 5 Tagen' */
-export function formatSince(days) {
-  const n = Math.max(0, Number(days) || 0);
-  if (n === 0) return 'Seit heute';
-  if (n === 1) return 'Seit gestern';
-  return `Seit ${n} Tagen`;
-}
-
 /** 'heute' · 'gestern' · 'vor 5 Tagen' */
 export function formatDaysAgo(days) {
   if (days === null || days === undefined || Number.isNaN(days)) return '';
@@ -143,8 +135,8 @@ export function quickDates(today = toISODate()) {
 }
 
 /**
- * Schritte eines Projekts erben dessen Zieldatum als `goalDate`, solange sie keine eigene Frist haben.
- * Nur für die Anzeige, nie gespeichert: Verschiebt sich das Ziel, ziehen alle mit, und in Tasks.org
+ * Aufgaben eines Projekts ohne eigenes „Fällig“ zeigen das des Projekts als `goalDate`.
+ * Nur für die Anzeige, nie gespeichert: Verschiebt es sich, ziehen alle mit, und in Tasks.org
  * entstehen keine erfundenen Fristen. Serien laufen weiter, „Später“ ist bewusst ohne Termin.
  */
 export function withGoalDates(tasks) {
@@ -161,18 +153,25 @@ export function deadlineOf(task) {
   return task.dueDate || task.goalDate || '';
 }
 
-/** Nach Frist sortieren, ohne Frist ans Ende */
-export function byDeadline(a, b) {
-  return (deadlineOf(a) || '9999').localeCompare(deadlineOf(b) || '9999');
+/** Nach Datum: erst Fälliges, dann Begonnenes, Ungeplantes ans Ende */
+export function byDate(a, b) {
+  const begins = (t) => (t.isFocus && t.focusDate) || t.startDate;
+  const key = (t) => deadlineOf(t) || (begins(t) ? `9998${begins(t)}` : '9999');
+  return key(a).localeCompare(key(b));
 }
 
+/*
+ * Eine Aufgabe hat zwei Tage und eine Markierung, mehr nicht:
+ *   Start  (startDate)  ab dann steht sie auf „Heute“, bis sie erledigt ist oder du sie verschiebst.
+ *   Fällig (dueDate)    echte Frist. Ändert sich nur, wenn man sie selbst ändert.
+ *   Heute wichtig       (isFocus + focusDate) höchstens drei, gilt für einen Tag.
+ * „Später“ (Someday/Maybe) steht nie auf „Heute“, auch nicht mit Datum: Dort schaut man nur manchmal hinein.
+ * Wird etwas daraus wichtig, ist es wieder „Zu tun“.
+ */
+
+/** Startet erst noch */
 export function isDeferred(task, today = toISODate()) {
   return Boolean(task.startDate && task.startDate > today && task.status !== 'done');
-}
-
-export function isStaleFocus(task, today = toISODate()) {
-  if (!task.isFocus || task.status === 'done' || isDeferred(task, today)) return false;
-  return Boolean(task.focusDate && task.focusDate < today);
 }
 
 export function isActiveFocusToday(task, today = toISODate()) {
@@ -180,110 +179,211 @@ export function isActiveFocusToday(task, today = toISODate()) {
   return !task.focusDate || task.focusDate === today;
 }
 
-/** Für einen späteren Tag als wichtig vorgemerkt (Tagesabschluss → morgen, Wochenplan → gewählter Tag) */
+/** Für einen kommenden Tag als wichtig vorgemerkt („Tag abschließen“, verschobenes Wichtiges) */
 export function isUpcomingFocus(task, today = toISODate()) {
   return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate > today);
 }
 
-/** Für welchen kommenden Tag eine Aufgabe schon eingeplant ist: dafür ausgesucht oder darauf gelegt. Sonst ''. */
-export function plannedDay(task, today = toISODate()) {
-  if (isActiveFocusToday(task, today)) return '';
-  if (isUpcomingFocus(task, today)) return task.focusDate;
-  return isDeferred(task, today) ? task.startDate : '';
+/** War an einem früheren Tag wichtig und ist noch offen */
+export function wasImportant(task, today = toISODate()) {
+  return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate < today && !isDeferred(task, today));
 }
 
-// „Später“ ist bewusst ohne Tag, ein Projekt hat nur sein Ziel
-const UNPLANNED = ['done', 'someday', 'projects'];
-
 /**
- * Aufgaben eines kommenden Tages mit Grund: wichtig → fällig → taucht ab da auf.
+ * Aufgaben eines kommenden Tages mit Grund: wichtig → fällig → startet.
  * Jede Aufgabe höchstens einmal.
  */
 export function tasksOnDay(tasks, date) {
   const rank = { important: 0, due: 1, start: 2 };
   return tasks
-    .filter((t) => t.status !== 'done')
+    .filter((t) => t.status !== 'done' && t.status !== 'someday')
     .map((task) => {
-      // Dieselben Regeln wie später auf „Heute“: Was hier für einen Tag steht, steht an dem Tag auch dort
-      if (task.isFocus && task.focusDate === date && !(task.startDate > date)) return { task, reason: 'important' };
+      if (task.isFocus && task.focusDate === date) return { task, reason: 'important' };
       if (task.dueDate === date) return { task, reason: 'due' };
-      if (task.startDate === date && !UNPLANNED.includes(task.status) && !(task.isFocus && task.focusDate > date)) return { task, reason: 'start' };
+      if (task.startDate === date) return { task, reason: 'start' };
       return null;
     })
     .filter(Boolean)
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
 }
 
-const PLANNED_DAYS = 30; // länger als jeder Urlaub: Vorher soll nichts still von „Heute“ verschwinden
-
-/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes steht nach 30 Tagen nur noch in seiner Liste. */
-function isPlannedOpen(task, today) {
-  if (UNPLANNED.includes(task.status) || !task.startDate || task.startDate > today) return false;
-  return Boolean(task.hasRecurrence) || task.startDate > addDays(today, -PLANNED_DAYS);
-}
-
 /**
- * „Steht auch an“: [{ task, since }], Ältestes zuerst. Fällig bis heute oder auf heute gelegt;
- * ohne das Wichtige, das hat seinen eigenen Abschnitt. Läuft eine Frist genau heute ab, steht die Aufgabe
- * immer da, auch wenn sie für später geplant ist. `staleShown`: Übriges von gestern hat gerade einen Abschnitt.
+ * „Steht auch an“: [{ task, since }], Ältestes zuerst. Alles Fällige, alles Begonnene und was an einem
+ * früheren Tag wichtig war, aus jeder Liste außer „Später“. Nichts davon verschwindet von selbst; das Wichtige von heute
+ * hat seinen eigenen Abschnitt.
  */
-export function openOnToday(tasks, today = toISODate(), staleShown = true) {
+export function openOnToday(tasks, today = toISODate()) {
   return tasks
-    .filter(
-      (t) =>
-        t.status !== 'done' &&
-        !isActiveFocusToday(t, today) &&
-        !(staleShown && isStaleFocus(t, today)) &&
-        (t.dueDate === today || !(isDeferred(t, today) || isUpcomingFocus(t, today)))
-    )
+    .filter((t) => t.status !== 'done' && t.status !== 'someday' && !isDeferred(t, today) && !isActiveFocusToday(t, today))
     .map((task) => {
-      if (task.dueDate && task.dueDate <= today) return { task, since: task.dueDate };
-      if (isPlannedOpen(task, today)) return { task, since: task.startDate };
-      return isStaleFocus(task, today) ? { task, since: task.focusDate } : null;
+      const since = [
+        task.dueDate && task.dueDate <= today && task.dueDate,
+        // Ein Projekt hat nur „Fällig“; was darin zu tun ist, sind seine Aufgaben
+        task.status !== 'projects' && task.startDate,
+        wasImportant(task, today) && task.focusDate
+      ]
+        .filter(Boolean)
+        .sort()[0];
+      return since ? { task, since } : null;
     })
     .filter(Boolean)
     .sort((a, b) => a.since.localeCompare(b.since));
 }
 
-/** Verschieben: eine Frist bleibt eine Frist, bloß Geplantes bekommt keine */
-export function movePatch(task, date, today = toISODate()) {
-  const stale = isStaleFocus(task, today);
-  const onlyPlanned = (isPlannedOpen(task, today) || stale) && !(task.dueDate && task.dueDate <= today);
+/** „am 28. Dez.“ in Rückmeldungen: 'morgen' · 'Mo., 28. Dez.' */
+export function dayInWords(date, today = toISODate()) {
+  return formatDate(date, { relative: true, weekday: true, today }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
+}
+
+/** „Start“ in der Aufgabe: so ist sie ab jetzt gemeint, bei einer Serie jedes Mal. */
+export function startPatch(task, date, today = toISODate()) {
+  const important = isActiveFocusToday(task, today) || isUpcomingFocus(task, today);
   return {
-    // Der alte Tag gilt nicht mehr, sonst bliebe sie als Übriges stehen
-    ...(stale ? { isFocus: false, focusDate: '' } : {}),
-    ...(onlyPlanned ? { startDate: date } : { dueDate: date }),
-    // Eine Serie rückt nur dieses eine Mal
-    ...(task.hasRecurrence ? { series: seriesAfterMove(task, date) } : {}),
-    deferCount: (task.deferCount || 0) + 1
+    startDate: date,
+    // Die Serie zählt ab dem neuen Start; mit Frist ändert sich nur, wie lange vorher sie auftaucht
+    ...(task.hasRecurrence ? { series: task.dueDate ? withoutLead(task) : '' } : {}),
+    // „Wichtig“ gilt für einen Tag und kann nicht vor dem Start liegen
+    ...(important && date && (date > today || isUpcomingFocus(task, today)) ? { isFocus: true, focusDate: date > today ? date : today } : {})
   };
 }
 
-/** „Geplant für“: der eine Tag, der in der Aufgabe steht. Heute ausgesucht, für später eingeplant oder darauf gelegt. */
-export function planValue(task, today = toISODate()) {
-  return isActiveFocusToday(task, today) ? today : plannedDay(task, today) || task.startDate || '';
+/**
+ * „Verschieben“: nur der Start ändert sich, bei einer Serie nur dieses eine Mal. „Fällig“ bleibt,
+ * auch wenn es vorbei ist. Was wichtig war, ist am neuen Tag wichtig.
+ */
+export function movePatch(task, date, today = toISODate()) {
+  const important = isActiveFocusToday(task, today) || isUpcomingFocus(task, today) || wasImportant(task, today);
+  return {
+    startDate: date,
+    ...(task.hasRecurrence ? { series: task.dueDate ? seriesKeepingLead(task) : seriesAfterMove(task, date) } : {}),
+    ...(important ? { isFocus: true, focusDate: date } : {})
+  };
+}
+
+/** Was beim Verschieben passiert ist, samt dem, was bleibt */
+export function movedText(task, date, today = toISODate()) {
+  return [
+    `Start ${dayInWords(date, today)}`,
+    task.dueDate && `fällig bleibt ${formatDate(task.dueDate, { today })}`,
+    task.hasRecurrence && 'nur dieses Mal'
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Was wichtig wird, ist nicht mehr „Später“ */
+const wakes = (task) => (task.status === 'someday' ? { status: 'next' } : {});
+
+/** „Heute wichtig“ an. Ein Start, der noch kommt, rückt auf heute; sonst bleiben beide Tage, wie sie sind. */
+export function importantPatch(task, today = toISODate()) {
+  return { ...(isDeferred(task, today) ? movePatch(task, today, today) : {}), ...wakes(task), isFocus: true, focusDate: today };
+}
+
+export function importantText(task, today = toISODate()) {
+  return `Steht bei „Heute wichtig“${task.status === 'someday' ? ', jetzt in „Zu tun“' : ''}${isDeferred(task, today) ? ', Start ist jetzt heute' : ''}`;
+}
+
+/** Für morgen vormerken; ein früherer Start bleibt */
+export function tomorrowPatch(task, today = toISODate()) {
+  return planPatch(task, addDays(today, 1), today);
 }
 
 /**
- * „Geplant für“ setzen oder leeren. `important` = steht an dem Tag unter „Heute wichtig“ (sonst „Steht auch an“):
- * immer bei heute, und wenn die Aufgabe schon ausgesucht war. Wartendes taucht nur so an seinem Tag auf,
- * und eine Serie mit Frist behält so ihre Daten.
+ * An einem Tag wichtig: für morgen vorgemerkt oder mit „Woche planen“ eingeteilt. „Fällig“ bleibt immer,
+ * „Start“ rückt nur dann auf diesen Tag, wenn die Aufgabe sonst erst danach begänne.
  */
-export function planPatch(task, date, today = toISODate(), important) {
-  const datesSeries = Boolean(task.hasRecurrence && !task.dueDate); // das Startdatum IST der Serientag
-  if (!date) return { isFocus: false, focusDate: '', ...(datesSeries ? {} : { startDate: '' }) };
-  const movedSeries = { startDate: date, series: seriesAfterMove(task, date) };
+export function planPatch(task, date, today = toISODate()) {
+  if (date <= today) return importantPatch(task, today);
+  return { ...(isDeferred(task, date) ? movePatch(task, date, today) : {}), ...wakes(task), isFocus: true, focusDate: date };
+}
 
-  const status = ['inbox', 'someday'].includes(task.status) ? { status: 'next' } : {};
-  const chosen = isActiveFocusToday(task, today) || isUpcomingFocus(task, today);
-  const asImportant =
-    important ?? (date === today || task.status === 'waiting' || (!datesSeries && (chosen || Boolean(task.hasRecurrence))));
-  if (asImportant) {
-    // Es gilt immer nur ein Tag. Der einer Serie bleibt, außer er läge später und würde die Aufgabe verstecken
-    const start = !datesSeries ? { startDate: '' } : task.startDate > date ? movedSeries : {};
-    return { ...status, isFocus: true, focusDate: date, ...start };
+/** An welchem Tag eine Aufgabe wichtig ist: heute, ein kommender oder keiner */
+export function importantDay(task, today = toISODate()) {
+  if (isActiveFocusToday(task, today)) return today;
+  return isUpcomingFocus(task, today) ? task.focusDate : '';
+}
+
+/** Tage, für die geplant wird: heute bis Sonntag, am Wochenende die ganze nächste Woche */
+export function planWeekDays(from = toISODate()) {
+  const dow = parseISO(from).getDay();
+  if (dow === 0 || dow === 6) return Array.from({ length: 7 }, (_, i) => addDays(from, (dow === 6 ? 2 : 1) + i));
+  return Array.from({ length: 8 - dow }, (_, i) => addDays(from, i));
+}
+
+/**
+ * Vorschlag, welche Aufgabe an welchem Tag: { id: Tag }. Was in diesen Tagen schon wichtig ist, behält seinen Tag.
+ * Sonst der leerste ab „Start“ und bis „Fällig“: erst zählen wichtige Aufgaben, dann Termine (`booked`: Tag → Minuten).
+ * Kein Tag bekommt mehr als `max`, solange anderswo Platz ist.
+ */
+export function suggestDays(picked, weekDates, { today = toISODate(), booked = {}, max = 3 } = {}) {
+  const load = Object.fromEntries(weekDates.map((d) => [d, 0]));
+  const result = {};
+  for (const t of picked) {
+    const day = importantDay(t, today);
+    if (!(day in load)) continue;
+    result[t.id] = day;
+    load[day] += 1;
   }
-  return { ...status, isFocus: false, focusDate: '', ...(datesSeries ? movedSeries : { startDate: date }) };
+  // Was am frühesten fällig ist, zuerst: sonst belegt anderes den letzten Tag vor der Frist
+  const open = picked.filter((t) => !result[t.id]).sort((a, b) => (deadlineOf(a) || '9999').localeCompare(deadlineOf(b) || '9999'));
+  for (const t of open) {
+    const free = (dates) => dates.filter((d) => load[d] < max);
+    const fits = free(weekDates.filter((d) => d >= (t.startDate || '') && (!deadlineOf(t) || d <= deadlineOf(t))));
+    // Ist die Frist vorbei, so früh wie möglich
+    const late = deadlineOf(t) && deadlineOf(t) < weekDates[0];
+    const pool = [fits, free(weekDates), weekDates].find((dates) => dates.length > 0);
+    const day = late ? pool[0] : pool.reduce((best, d) => (load[d] - load[best] || (booked[d] || 0) - (booked[best] || 0)) < 0 ? d : best);
+    result[t.id] = day;
+    load[day] += 1;
+  }
+  return result;
+}
+
+/** Tage ohne Änderung */
+export function restingDays(task, today = toISODate()) {
+  return Math.max(0, daysBetween((task.updatedAt || task.createdAt || today).slice(0, 10), today));
+}
+
+/** So lange ohne Änderung, dann fragt „Aufräumen“ nach. „Behalten“ zählt als Antwort und gibt wieder so lange Ruhe. */
+export const RESTING = { next: 14, projects: 14, waiting: 7, someday: 30 };
+
+/**
+ * „Aufräumen“: nur, was eine Entscheidung braucht, das Älteste zuerst. Was einen kommenden Tag hat, ist entschieden.
+ *   lying     Fällig ist vorbei, oder in „Zu tun“ ohne Frist hat sich lange nichts getan
+ *   projects  [{ project, open, rest }] ohne offene Aufgabe, Fällig vorbei, oder lange nichts passiert
+ */
+export function tidyGroups(tasks, today = toISODate()) {
+  const rests = (t) => restingDays(t, today) >= RESTING[t.status];
+  const byRest = (a, b) => restingDays(b, today) - restingDays(a, today);
+  const decided = (t) => isDeferred(t, today) || Boolean(importantDay(t, today));
+  const late = (t) => Boolean(t.dueDate && t.dueDate < today);
+  const undecided = tasks.filter((t) => ['next', 'waiting'].includes(t.status) && !decided(t));
+  // „Später“ steht nie auf „Heute“: Kommt dort eine Frist näher, fragt das Aufräumen, ob es so bleibt
+  const dueSoon = (t) => Boolean(t.dueDate && t.dueDate <= addDays(today, RESTING.someday) && restingDays(t, today) > 0);
+  return {
+    inbox: tasks.filter((t) => t.status === 'inbox'),
+    lying: undecided
+      .filter((t) => late(t) || (t.status === 'next' && !t.dueDate && rests(t)))
+      .sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || byRest(a, b)),
+    projects: tasks
+      .filter((t) => t.status === 'projects')
+      .map((project) => {
+        const linked = tasks.filter((t) => t.projectId === project.id);
+        return {
+          project,
+          open: linked.filter((t) => t.status !== 'done').length,
+          rest: Math.min(...[project, ...linked].map((t) => restingDays(t, today)))
+        };
+      })
+      .filter((p) => p.open === 0 || late(p.project) || p.rest >= RESTING.projects),
+    waiting: undecided.filter((t) => t.status === 'waiting' && !late(t) && rests(t)).sort(byRest),
+    someday: tasks.filter((t) => t.status === 'someday' && (rests(t) || dueSoon(t))).sort((a, b) => dueSoon(b) - dueSoon(a) || byRest(a, b))
+  };
+}
+
+/** Nach „Später“: Start und Fällig bleiben stehen, nur „wichtig“ passt dort nicht mehr. */
+export function parkPatch() {
+  return { status: 'someday', isFocus: false, focusDate: '' };
 }
 
 /** Wie viel Wichtiges heute schon erledigt ist */
@@ -291,21 +391,6 @@ export function importantDoneCount(tasks, doneIds = [], today = toISODate()) {
   const ids = new Set(doneIds);
   for (const t of tasks) if (t.status === 'done' && t.completedAt === today && t.focusDate === today) ids.add(t.id);
   return ids.size;
-}
-
-/** Tage, für die geplant wird: am Wochenende die kommende Woche, sonst der Rest der laufenden */
-export function planWeekDays(today = toISODate()) {
-  const dow = parseISO(today).getDay();
-  if (dow === 0 || dow === 6) return Array.from({ length: 7 }, (_, i) => addDays(today, (dow === 6 ? 2 : 1) + i));
-  return Array.from({ length: 8 - dow }, (_, i) => addDays(today, i));
-}
-
-/** Wochenplan anbieten: Sonntag bis Mittwoch, solange seit Samstag weder geplant noch weggetippt */
-export function isWeekPlanDue({ plannedAt = '', snoozedAt = '' }, today = toISODate()) {
-  const dow = parseISO(today).getDay();
-  if (dow > 3) return false;
-  const saturday = addDays(today, -dow - 1);
-  return (plannedAt || '').slice(0, 10) < saturday && (snoozedAt || '') < saturday;
 }
 
 /**
@@ -319,48 +404,39 @@ export function isBackupDue({ savedAt = '', snoozedAt = '', nextcloud = false, t
   return savedAt ? savedAt < before : taskCount >= 15;
 }
 
-/** Tagesvorschlag je Aufgabe: schon Geplantes bleibt, dann Fälligkeit, sonst der leerste Tag der Woche */
-export function suggestDays(picked, tasks, weekDates, today = toISODate()) {
-  const load = Object.fromEntries(weekDates.map((d) => [d, 0]));
-  const important = (t) => (isActiveFocusToday(t, today) ? today : isUpcomingFocus(t, today) ? t.focusDate : '');
-  for (const t of tasks) if (important(t) in load) load[important(t)] += 1;
-  const result = {};
-  for (const t of picked) {
-    const earliest = t.startDate || '';
-    let day = weekDates.includes(important(t)) ? important(t) : '';
-    if (!day) {
-      const free = weekDates.filter((d) => d >= earliest && (!deadlineOf(t) || d <= deadlineOf(t)));
-      const pool = free.length > 0 ? free : weekDates;
-      day = pool.reduce((best, d) => (load[d] < load[best] ? d : best), pool[0]);
-      load[day] += 1;
-    }
-    result[t.id] = day;
-  }
-  return result;
-}
-
 /**
  * Höchstens EIN Hinweis auf „Heute“, der wichtigste zuerst:
- * liegen gebliebene Auswahl → Rückkehr nach Pause → Tagesabschluss → Woche planen → Sicherung.
- * Abends geht der Tagesabschluss vor, weil er auch die liegen gebliebene Auswahl abfragt.
+ * Tagesabschluss → umgezogene Angaben → Rückkehr nach Pause → Sicherung.
  */
-export function pickPrompt({ evening, dayClosed, hasTasks, staleCount, overdueCount, welcomeBack, weekPlanDue, backupDue }) {
+export function pickPrompt({ evening, dayClosed, hasTasks, moved, openCount, welcomeBack, backupDue }) {
   if (evening && !dayClosed && hasTasks) return 'close';
-  if (staleCount > 0) return 'stale';
-  if (welcomeBack && overdueCount >= 2) return 'welcome';
-  if (weekPlanDue) return 'week';
+  if (moved) return 'moved';
+  if (welcomeBack && openCount >= 2) return 'welcome';
   if (backupDue) return 'backup';
   return null;
 }
 
-export function isStaleTask(task, today = toISODate()) {
-  if (task.status !== 'next' || isDeferred(task, today)) return false;
-  return taskAgeDays(task, today) >= 14;
+/** Gruppen einer Liste, in dieser Reihenfolge. Jede Aufgabe steht in genau einer. */
+export const LIST_GROUPS = [
+  { id: 'today', label: 'Heute wichtig' },
+  { id: 'dated', label: 'Mit Datum' },
+  { id: 'undated', label: 'Ohne Datum' },
+  { id: 'later', label: 'Startet später' }
+];
+
+export function groupOf(task, today = toISODate()) {
+  if (isActiveFocusToday(task, today)) return 'today';
+  if (isDeferred(task, today)) return 'later';
+  // „am Do. wichtig“ ist auch ein Datum
+  return deadlineOf(task) || task.startDate || (task.isFocus && task.focusDate) ? 'dated' : 'undated';
 }
 
-export function taskAgeDays(task, today = toISODate()) {
-  const ref = (task.updatedAt || task.createdAt || today).slice(0, 10);
-  return Math.max(0, daysBetween(ref, today));
+export function groupTasks(tasks, today = toISODate()) {
+  const byStart = (a, b) => a.startDate.localeCompare(b.startDate);
+  return LIST_GROUPS.map((g) => ({
+    ...g,
+    tasks: tasks.filter((t) => groupOf(t, today) === g.id).sort(g.id === 'later' ? byStart : byDate)
+  })).filter((g) => g.tasks.length > 0);
 }
 
 export function parseTimeMinutes(hhmm) {
@@ -426,6 +502,9 @@ export function sortEvents(a, b) {
 }
 
 /** Lückenlose Tagesliste (inkl. freier Tage) für Tageskarten */
+// So weit reichen die geladenen Termine vollständig (Nextcloud liefert 14 Tage, der letzte nur angefangen)
+export const DAYS_AHEAD = 13;
+
 export function buildDays(events, fromIso, count) {
   const days = [];
   for (let i = 0; i < count; i++) {
@@ -435,9 +514,6 @@ export function buildDays(events, fromIso, count) {
   }
   return days;
 }
-
-// So weit reichen die geladenen Termine vollständig (Nextcloud liefert 14 Tage, der letzte nur angefangen)
-export const DAYS_AHEAD = 13;
 
 /**
  * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }]
@@ -477,8 +553,29 @@ export function seriesAnchor(task, shown) {
   return origin && shownThen === shown ? origin : shown;
 }
 
-/** Beim Verschieben einer Serie: der ursprüngliche Tag bleibt gemerkt. */
+/**
+ * Wie viele Tage vor der Frist eine Serie auftaucht. Wurde dieses eine Mal verschoben, steht der eigentliche
+ * Vorlauf als dritter Teil in `series`. null = taucht erst zur Frist auf.
+ */
+export function seriesLead(task) {
+  const [, shownThen, kept] = (task.series || '').split('/');
+  if (kept !== undefined && shownThen === task.dueDate) return kept === '' ? null : Number(kept);
+  if (!task.startDate || !task.dueDate || task.startDate > task.dueDate) return null;
+  return daysBetween(task.startDate, task.dueDate);
+}
+
+/** Serie mit Frist: Der Tag wird verlegt, Frist und Vorlauf laufen danach weiter wie bisher. */
+function seriesKeepingLead(task) {
+  return `${seriesAnchor(task, task.dueDate)}/${task.dueDate}/${seriesLead(task) ?? ''}`;
+}
+
+/** Neuer Start in der Aufgabe selbst: gemerkter Vorlauf gilt nicht mehr, der eigentliche Serientag schon. */
+function withoutLead(task) {
+  const [origin, shownThen, kept] = (task.series || '').split('/');
+  return kept === undefined ? task.series || '' : origin === shownThen ? '' : `${origin}/${shownThen}`;
+}
+
+/** Beim Verschieben einer Serie ohne Frist: der ursprüngliche Tag bleibt gemerkt. */
 function seriesAfterMove(task, newDate) {
-  const shown = task.dueDate || task.startDate;
-  return shown ? `${seriesAnchor(task, shown)}/${newDate}` : '';
+  return task.startDate ? `${seriesAnchor(task, task.startDate)}/${newDate}` : '';
 }

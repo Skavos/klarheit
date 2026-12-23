@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import TaskMeta from '../TaskMeta';
 
 /** Zeile zum Auswählen (Mehrfachauswahl): Haken rechts, ganze Zeile antippbar. */
-export default function PickRow({ task, picked, disabled = false, projectName = '', showContexts = false, onToggle }) {
+export default function PickRow({ task, picked, disabled = false, projectName = '', onToggle }) {
   return (
     <button
       type="button"
@@ -14,7 +14,7 @@ export default function PickRow({ task, picked, disabled = false, projectName = 
     >
       <span className="flex min-h-[52px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-2">
         <span className="block break-words text-base leading-snug text-primary">{task.title}</span>
-        <TaskMeta task={task} projectName={projectName} showContexts={showContexts} />
+        <TaskMeta task={task} projectName={projectName} showList />
       </span>
       <span className="flex w-[40px] shrink-0 items-center justify-end" aria-hidden="true">
         <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 ${picked ? 'border-focus bg-focus text-on-accent' : 'border-strong'}`}>

@@ -5,7 +5,7 @@ import {
   DEFAULT_NEXTCLOUD_SETTINGS
 } from '../data/seed';
 import { toISODate } from '../utils/dates';
-import { getDefaultWritableCalendar, getWritableCalendars, parseVevents } from '../utils/caldav';
+import { foldOldFields, liftWhenWhere, getDefaultWritableCalendar, getWritableCalendars, hasOldFields, parseVevents } from '../utils/caldav';
 import { withEndDate } from '../utils/events';
 import { readBackupFile } from '../utils/backup';
 import { createSync, addOp, migrateQueue, opKey } from '../utils/sync';
@@ -13,29 +13,18 @@ import { createSync, addOp, migrateQueue, opKey } from '../utils/sync';
 const STORAGE_KEY = 'klarheit_gtd_v2';
 const LEGACY_STORAGE_KEY = 'klarheit_gtd_v1';
 const QUEUE_STORAGE_KEY = 'klarheit_sync_queue_v1';
-const RESCUE_STORAGE_KEY = 'klarheit_unlesbar';
+const RESCUE_STORAGE_KEY = `${STORAGE_KEY}_unlesbar`;
 
 /** Nicht erreichbar, während die App offen ist: in wachsendem Abstand von selbst noch einmal */
 const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
 const REFRESH_MS = 5 * 60_000;
-const TEXT_FIELDS = ['title', 'details', 'waitingFor', 'whenWhere', 'planB'];
+const TEXT_FIELDS = ['title', 'details', 'whenWhere'];
 
 function generateUid() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `kl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-function normalizeContexts(list) {
-  if (!Array.isArray(list)) return [];
-  const map = { '@15m': '@leicht', '@low': '@leicht', '@deep': '@deep', '@leicht': '@leicht', '@unterwegs': '@unterwegs' };
-  const out = [];
-  for (const c of list) {
-    const mapped = map[String(c || '').toLowerCase()];
-    if (mapped && !out.includes(mapped)) out.push(mapped);
-  }
-  return out;
 }
 
 function normalizeTask(t) {
@@ -45,7 +34,7 @@ function normalizeTask(t) {
     id: t.id || t.uid || generateUid(),
     uid: t.uid || t.id || generateUid(),
     title: t.title || '(Ohne Titel)',
-    details: t.details || '',
+    details: foldOldFields(t.details || '', t),
     status,
     originList: t.originList || (status === 'done' ? 'next' : status),
     listHref: t.listHref || '',
@@ -54,6 +43,7 @@ function normalizeTask(t) {
     rawIcs: t.rawIcs || '',
     dueDate: t.dueDate || '',
     startDate: t.startDate || '',
+    whenWhere: t.whenWhere || '',
     isFocus: Boolean(t.isFocus) && status !== 'done',
     focusDate:
       status === 'done'
@@ -61,18 +51,9 @@ function normalizeTask(t) {
         : t.isFocus
           ? t.focusDate || t.updatedAt || today
           : '',
-    focusStartedAt:
-      t.isFocus && status !== 'done'
-        ? t.focusStartedAt || t.focusDate || t.createdAt || today
-        : '',
-    timeSlot: ['morning', 'afternoon', 'evening'].includes(t.timeSlot) ? t.timeSlot : '',
-    contexts: normalizeContexts(t.contexts),
-    otherCategories: Array.isArray(t.otherCategories) ? t.otherCategories : [],
-    waitingFor: t.waitingFor || '',
-    whenWhere: t.whenWhere || '',
-    planB: t.planB || '',
+    // Ältere Stände führten „Passt zu“ getrennt; in Nextcloud waren es immer Schlagwörter
+    otherCategories: [...new Set([...(t.contexts || []), ...(t.otherCategories || [])])],
     projectId: t.projectId || '',
-    deferCount: Number(t.deferCount || 0),
     hasRecurrence: Boolean(t.hasRecurrence),
     rrule: t.rrule || '',
     series: t.series || '',
@@ -81,6 +62,12 @@ function normalizeTask(t) {
     updatedAt: t.updatedAt || t.createdAt || today,
     completedAt: status === 'done' ? t.completedAt || t.updatedAt || today : ''
   };
+}
+
+/** Aufgabe aus Speicher oder Sicherung. Nur hier, nicht beim Tippen: sonst spränge die Zeile beim Schreiben weg. */
+function loadTask(t) {
+  const task = normalizeTask(t);
+  return { ...task, ...liftWhenWhere(task) };
 }
 
 /**
@@ -116,15 +103,15 @@ function readState(raw) {
     const prevSettings = parsed.settings || {};
     return {
       version: 2,
-      tasks: parsed.tasks.filter(Boolean).map(normalizeTask),
+      tasks: parsed.tasks.filter(Boolean).map(loadTask),
       events: loadEvents(parsed.events),
       settings: {
         theme: readTheme(prevSettings),
         lastBackupAt: prevSettings.lastBackupAt || '',
-        lastReviewAt: prevSettings.lastReviewAt || '',
+        // Einmal sagen, dass „Wartet auf“ und Ähnliches jetzt in der Beschreibung steht
+        fieldsMoved: Boolean(prevSettings.fieldsMoved) || parsed.tasks.filter(Boolean).some(hasOldFields),
         lastSeenDate: prevSettings.lastSeenDate || '',
         dayClosedAt: prevSettings.dayClosedAt || '',
-        reviewSnoozedAt: prevSettings.reviewSnoozedAt || '',
         backupSnoozedAt: prevSettings.backupSnoozedAt || '',
         focusDoneToday:
           prevSettings.focusDoneToday?.date === toISODate()
@@ -150,7 +137,7 @@ function loadState() {
   if (!raw) return createInitialData();
   const state = readState(raw);
   if (state) return state;
-  // Nie überschreiben, was sich nicht lesen lässt: erst beiseitelegen
+  // Nicht lesbar: aufheben statt überschreiben
   try {
     if (!localStorage.getItem(RESCUE_STORAGE_KEY)) localStorage.setItem(RESCUE_STORAGE_KEY, raw);
   } catch (err) {
@@ -386,12 +373,9 @@ export function useLocalStore() {
         originList: status === 'done' ? 'next' : status,
         dueDate: partial.dueDate || '',
         startDate: partial.startDate || '',
+        whenWhere: (partial.whenWhere || '').trim(),
         isFocus: Boolean(partial.isFocus),
         focusDate: partial.isFocus ? partial.focusDate || today : '',
-        focusStartedAt: partial.isFocus ? today : '',
-        timeSlot: partial.timeSlot || '',
-        contexts: partial.contexts || [],
-        waitingFor: partial.waitingFor || '',
         projectId: partial.projectId || '',
         hasRecurrence: Boolean(partial.rrule),
         rrule: partial.rrule || '',
@@ -413,10 +397,6 @@ export function useLocalStore() {
 
       const today = toISODate();
 
-      // „Später“ heißt ohne Tag: sonst stünde in der Aufgabe ein Plan, der nicht mehr gilt
-      if (patch.status === 'someday' && existing.status !== 'someday' && !existing.hasRecurrence) {
-        patch = { isFocus: false, startDate: '', ...patch };
-      }
       const nextStatus = patch.status !== undefined ? patch.status : existing.status;
       const nextOriginList =
         nextStatus !== 'done'
@@ -439,10 +419,6 @@ export function useLocalStore() {
             ? patch.focusDate || (patch.isFocus === true ? today : existing.focusDate || today)
             : '';
 
-      const nextFocusStartedAt = nextIsFocus
-        ? existing.focusStartedAt || existing.focusDate || today
-        : '';
-
       const nextCompletedAt =
         nextStatus === 'done'
           ? patch.completedAt || existing.completedAt || today
@@ -455,7 +431,6 @@ export function useLocalStore() {
         originList: nextOriginList,
         isFocus: nextIsFocus,
         focusDate: nextFocusDate,
-        focusStartedAt: nextFocusStartedAt,
         completedAt: nextCompletedAt,
         updatedAt: today
       });
@@ -688,7 +663,7 @@ export function useLocalStore() {
   const importBackup = useCallback(
     (jsonString) => {
       const parsed = readBackupFile(jsonString);
-      const tasks = parsed.tasks.map(normalizeTask);
+      const tasks = parsed.tasks.map(loadTask);
       const events = loadEvents(parsed.events);
       engine.dataReplaced();
       setQueue(() => []);
@@ -703,7 +678,7 @@ export function useLocalStore() {
             ...prev.settings,
             theme: readTheme(parsed.settings),
             lastBackupAt: parsed.settings?.lastBackupAt || '',
-            lastReviewAt: parsed.settings?.lastReviewAt || '',
+            fieldsMoved: parsed.tasks.some(hasOldFields),
             // Eine bestehende Verbindung bleibt; sonst gilt die aus der Sicherung (dort steht kein Passwort)
             nextcloud: own?.enabled
               ? own

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { openOnToday, movePatch, withGoalDates, plannedDay, planValue, planPatch, isActiveFocusToday, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { openOnToday, movePatch, withGoalDates, plannedDay, planValue, planPatch, isActiveFocusToday, deadlineOf, byDeadline, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays, addDays, isStaleFocus, tasksOnDay } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 
@@ -16,7 +16,7 @@ test('Heute: auf heute Gelegtes, Serien ohne Frist und Fälliges erscheinen, jed
     [
       task({ title: 'auf heute gelegt', startDate: today }),
       task({ title: 'gestern gelegt', startDate: '2026-12-21' }),
-      task({ title: 'vor Wochen gelegt', startDate: '2026-12-01' }),
+      task({ title: 'vor Wochen gelegt', startDate: '2026-11-01' }),
       task({ title: 'Serie', startDate: '2026-12-01', hasRecurrence: true, rrule: 'FREQ=MONTHLY' }),
       task({ title: 'morgen', startDate: '2026-12-23' }),
       task({ title: 'überfällig', dueDate: '2026-12-10' }),
@@ -110,6 +110,38 @@ test('Läuft eine Frist heute ab, steht die Aufgabe auf „Heute“, egal was so
   const stale = [task({ dueDate: today, isFocus: true, focusDate: '2020-01-01' })];
   assert.equal(openOnToday(stale, today).length, 0);
   assert.equal(openOnToday(stale, today, false).length, 1);
+});
+
+test('Was für einen Tag angekündigt ist, steht an dem Tag auf „Heute“ und bleibt dort, bis etwas damit passiert', () => {
+  const dates = ['', '2026-12-10', '2026-12-13', '2026-12-16'];
+  let count = 0;
+  for (const status of ['inbox', 'next', 'waiting', 'someday', 'projects'])
+    for (const dueDate of dates)
+      for (const startDate of dates)
+        for (const focusDate of dates)
+          for (const rrule of ['', 'FREQ=WEEKLY']) {
+            const t = task({ status, dueDate, startDate, isFocus: Boolean(focusDate), focusDate, hasRecurrence: Boolean(rrule), rrule });
+            const text = JSON.stringify({ status, dueDate, startDate, focusDate, rrule });
+            const onToday = (day, evening) =>
+              isActiveFocusToday(t, day) || (!evening && isStaleFocus(t, day)) || openOnToday([t], day, !evening).length === 1;
+            for (let i = 0; i < 12; i++) {
+              const day = addDays('2026-12-08', i);
+              for (const evening of [false, true]) {
+                if (tasksOnDay([t], day).length > 0) assert.ok(onToday(day, evening), `${text} fehlt am ${day}`);
+                // Danach: drei Wochen Urlaub ändern nichts
+                const last = [dueDate, startDate, focusDate].sort().at(-1);
+                const dated = dueDate || focusDate || (startDate && !['someday', 'projects'].includes(status));
+                if (dated && last) assert.ok(onToday(addDays(last, i * 2), evening), `${text} fehlt ${i * 2} Tage nach ${last}`);
+              }
+              count++;
+            }
+          }
+  assert.equal(count, 5 * 4 * 4 * 4 * 2 * 12);
+});
+
+test('Übriges vom Vortag verschieben macht keine Frist daraus', () => {
+  const t = task({ isFocus: true, focusDate: '2026-12-21' });
+  assert.deepEqual(movePatch(t, '2026-12-28', today), { isFocus: false, focusDate: '', startDate: '2026-12-28', deferCount: 1 });
 });
 
 // --- Serien ---

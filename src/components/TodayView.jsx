@@ -57,7 +57,7 @@ export default function TodayView({
   onOpenSyncSettings,
   onOpenFocusPicker,
   onOpenUpcoming,
-  onOpenDayClose, // jederzeit unten, ab 18 Uhr als Hinweis oben; danach „Ändern“
+  onOpenDayClose, // ab 18 Uhr als Hinweis oben; danach „Ändern“
   onPlanWeek,
   onSnoozeWeekPlan,
   onSnoozeBackup,
@@ -342,13 +342,6 @@ export default function TodayView({
             {pastEvents.length > 0 && <EventList events={pastEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />}
           </div>
         </Disclosure>
-      )}
-
-      {/* Wer früher fertig ist, muss nicht bis zum Hinweis um 18 Uhr warten. Hier reißt das Blatt ab */}
-      {prompt !== 'close' && tasks.length > 0 && (
-        <button type="button" onClick={onOpenDayClose} className="tear-line btn btn-ghost">
-          Tag abschließen
-        </button>
       )}
 
       {/* Nur solange die App leer ist; danach steht es in den Einstellungen */}

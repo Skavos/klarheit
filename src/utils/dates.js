@@ -192,6 +192,9 @@ export function plannedDay(task, today = toISODate()) {
   return isDeferred(task, today) ? task.startDate : '';
 }
 
+// „Später“ ist bewusst ohne Tag, ein Projekt hat nur sein Ziel
+const UNPLANNED = ['done', 'someday', 'projects'];
+
 /**
  * Aufgaben eines kommenden Tages mit Grund: wichtig → fällig → taucht ab da auf.
  * Jede Aufgabe höchstens einmal.
@@ -201,20 +204,21 @@ export function tasksOnDay(tasks, date) {
   return tasks
     .filter((t) => t.status !== 'done')
     .map((task) => {
-      if (task.isFocus && task.focusDate === date) return { task, reason: 'important' };
+      // Dieselben Regeln wie später auf „Heute“: Was hier für einen Tag steht, steht an dem Tag auch dort
+      if (task.isFocus && task.focusDate === date && !(task.startDate > date)) return { task, reason: 'important' };
       if (task.dueDate === date) return { task, reason: 'due' };
-      if (task.startDate === date) return { task, reason: 'start' };
+      if (task.startDate === date && !UNPLANNED.includes(task.status) && !(task.isFocus && task.focusDate > date)) return { task, reason: 'start' };
       return null;
     })
     .filter(Boolean)
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
 }
 
-const PLANNED_DAYS = 7;
+const PLANNED_DAYS = 30; // länger als jeder Urlaub: Vorher soll nichts still von „Heute“ verschwinden
 
-/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes geht nach einer Woche still zurück in „Zu tun“. */
+/** Auf einen Tag gelegt („Morgen“, „Datum“, Serie ohne Frist) und seitdem offen. Einzelnes steht nach 30 Tagen nur noch in seiner Liste. */
 function isPlannedOpen(task, today) {
-  if (task.status !== 'next' || !task.startDate || task.startDate > today) return false;
+  if (UNPLANNED.includes(task.status) || !task.startDate || task.startDate > today) return false;
   return Boolean(task.hasRecurrence) || task.startDate > addDays(today, -PLANNED_DAYS);
 }
 
@@ -234,7 +238,8 @@ export function openOnToday(tasks, today = toISODate(), staleShown = true) {
     )
     .map((task) => {
       if (task.dueDate && task.dueDate <= today) return { task, since: task.dueDate };
-      return isPlannedOpen(task, today) ? { task, since: task.startDate } : null;
+      if (isPlannedOpen(task, today)) return { task, since: task.startDate };
+      return isStaleFocus(task, today) ? { task, since: task.focusDate } : null;
     })
     .filter(Boolean)
     .sort((a, b) => a.since.localeCompare(b.since));
@@ -242,8 +247,11 @@ export function openOnToday(tasks, today = toISODate(), staleShown = true) {
 
 /** Verschieben: eine Frist bleibt eine Frist, bloß Geplantes bekommt keine */
 export function movePatch(task, date, today = toISODate()) {
-  const onlyPlanned = isPlannedOpen(task, today) && !(task.dueDate && task.dueDate <= today);
+  const stale = isStaleFocus(task, today);
+  const onlyPlanned = (isPlannedOpen(task, today) || stale) && !(task.dueDate && task.dueDate <= today);
   return {
+    // Der alte Tag gilt nicht mehr, sonst bliebe sie als Übriges stehen
+    ...(stale ? { isFocus: false, focusDate: '' } : {}),
     ...(onlyPlanned ? { startDate: date } : { dueDate: date }),
     // Eine Serie rückt nur dieses eine Mal
     ...(task.hasRecurrence ? { series: seriesAfterMove(task, date) } : {}),

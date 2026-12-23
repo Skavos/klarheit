@@ -13,6 +13,7 @@ import { createSync, addOp, migrateQueue, opKey } from '../utils/sync';
 const STORAGE_KEY = 'klarheit_gtd_v2';
 const LEGACY_STORAGE_KEY = 'klarheit_gtd_v1';
 const QUEUE_STORAGE_KEY = 'klarheit_sync_queue_v1';
+const RESCUE_STORAGE_KEY = 'klarheit_unlesbar';
 
 /** Nicht erreichbar, während die App offen ist: in wachsendem Abstand von selbst noch einmal */
 const RETRY_MS = [30_000, 60_000, 120_000, 300_000];
@@ -107,18 +108,15 @@ function readTheme(settings) {
   return 'auto';
 }
 
-function loadState() {
+/** Gespeicherter Stand; null, wenn er sich nicht lesen lässt */
+function readState(raw) {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return createInitialData();
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.tasks)) {
-      return createInitialData();
-    }
+    if (!parsed || !Array.isArray(parsed.tasks)) return null;
     const prevSettings = parsed.settings || {};
     return {
       version: 2,
-      tasks: parsed.tasks.map(normalizeTask),
+      tasks: parsed.tasks.filter(Boolean).map(normalizeTask),
       events: loadEvents(parsed.events),
       settings: {
         theme: readTheme(prevSettings),
@@ -143,13 +141,26 @@ function loadState() {
       }
     };
   } catch {
-    return createInitialData();
+    return null;
   }
 }
 
-function loadQueue() {
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+  if (!raw) return createInitialData();
+  const state = readState(raw);
+  if (state) return state;
+  // Nie überschreiben, was sich nicht lesen lässt: erst beiseitelegen
   try {
-    const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+    if (!localStorage.getItem(RESCUE_STORAGE_KEY)) localStorage.setItem(RESCUE_STORAGE_KEY, raw);
+  } catch (err) {
+    console.error('Kopie der unlesbaren Daten fehlgeschlagen:', err);
+  }
+  return createEmptyData();
+}
+
+function loadQueue(raw = localStorage.getItem(QUEUE_STORAGE_KEY)) {
+  try {
     const parsed = raw ? JSON.parse(raw) : [];
     return migrateQueue(parsed);
   } catch {
@@ -165,16 +176,23 @@ export function useLocalStore() {
   );
   const [syncStatus, setSyncStatus] = useState({ syncing: false, error: '' });
   const [storageFull, setStorageFull] = useState(false);
+  const [unreadable] = useState(() => {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return Boolean(raw && !readState(raw));
+  });
 
   const dataRef = useRef(data);
   const queueRef = useRef(queue);
   const pushTimerRef = useRef(null);
   const retryTimerRef = useRef(null);
   const retryCountRef = useRef(0);
+  const savedRef = useRef({}); // was zuletzt im Speicher stand; steht dort anderes, war es ein zweites Fenster
 
   const save = useCallback((key, value) => {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      const raw = JSON.stringify(value);
+      localStorage.setItem(key, raw);
+      savedRef.current[key] = raw;
       setStorageFull(false);
     } catch (err) {
       // Kein Platz mehr: das muss man sehen, sonst ist nach dem Schließen alles weg
@@ -183,27 +201,50 @@ export function useLocalStore() {
     }
   }, []);
 
+  /** Übernehmen, was ein zweites Fenster (App und Browser zugleich) oder Tresor gespeichert hat, statt es zu überschreiben */
+  const takeOver = useCallback(() => {
+    const changed = (key) => {
+      const raw = localStorage.getItem(key);
+      if (!raw || savedRef.current[key] === undefined || raw === savedRef.current[key]) return null;
+      savedRef.current[key] = raw;
+      return raw;
+    };
+    const rawData = changed(STORAGE_KEY);
+    const state = rawData && readState(rawData);
+    if (state) {
+      dataRef.current = state;
+      setData(state);
+    }
+    const rawQueue = changed(QUEUE_STORAGE_KEY);
+    if (rawQueue) {
+      queueRef.current = loadQueue(rawQueue);
+      setQueueState(queueRef.current);
+    }
+  }, []);
+
   /** Der einzige Weg, Daten zu ändern: gilt sofort (auch für den Abgleich) und ist sofort gespeichert. */
   const commit = useCallback(
     (update) => {
+      takeOver();
       const next = update(dataRef.current);
       if (next === dataRef.current) return;
       dataRef.current = next;
       setData(next);
       save(STORAGE_KEY, next);
     },
-    [save]
+    [save, takeOver]
   );
 
   const setQueue = useCallback(
     (update) => {
+      takeOver();
       const next = update(queueRef.current);
       if (next === queueRef.current) return;
       queueRef.current = next;
       setQueueState(next);
       save(QUEUE_STORAGE_KEY, next);
     },
-    [save]
+    [save, takeOver]
   );
 
   // Erster Start und Umbauten beim Laden festhalten; den Browser bitten, die Daten nie von selbst zu löschen
@@ -213,25 +254,14 @@ export function useLocalStore() {
     navigator.storage?.persist?.().catch(() => {});
   }, [save]);
 
-  // Tresor trägt das Datum der Sicherung ein, während Klarheit im Hintergrund offen ist:
-  // übernehmen, sonst überschreibt der nächste Speichervorgang es wieder.
   useEffect(() => {
-    const adopt = () => {
-      let saved = '';
-      try {
-        saved = JSON.parse(localStorage.getItem(STORAGE_KEY))?.settings?.lastBackupAt || '';
-      } catch {
-        return;
-      }
-      commit((prev) => (saved > (prev.settings.lastBackupAt || '') ? { ...prev, settings: { ...prev.settings, lastBackupAt: saved } } : prev));
-    };
-    window.addEventListener('storage', adopt);
-    document.addEventListener('visibilitychange', adopt);
+    window.addEventListener('storage', takeOver);
+    document.addEventListener('visibilitychange', takeOver);
     return () => {
-      window.removeEventListener('storage', adopt);
-      document.removeEventListener('visibilitychange', adopt);
+      window.removeEventListener('storage', takeOver);
+      document.removeEventListener('visibilitychange', takeOver);
     };
-  }, [commit]);
+  }, [takeOver]);
 
   // Darstellung anwenden; „auto“ folgt dem Handy, auch wenn es abends umschaltet
   useEffect(() => {
@@ -383,6 +413,10 @@ export function useLocalStore() {
 
       const today = toISODate();
 
+      // „Später“ heißt ohne Tag: sonst stünde in der Aufgabe ein Plan, der nicht mehr gilt
+      if (patch.status === 'someday' && existing.status !== 'someday' && !existing.hasRecurrence) {
+        patch = { isFocus: false, startDate: '', ...patch };
+      }
       const nextStatus = patch.status !== undefined ? patch.status : existing.status;
       const nextOriginList =
         nextStatus !== 'done'
@@ -704,6 +738,7 @@ export function useLocalStore() {
     syncStatus: {
       ...syncStatus,
       storageFull,
+      unreadable,
       offline: !isOnline,
       pendingCount: connected ? queue.length : 0,
       stuckTitles: stuck.map((o) => (data.tasks.find((t) => opKey('task', t.id) === o.key) || data.events.find((e) => opKey('event', e.id) === o.key))?.title || 'Gelöschtes'),

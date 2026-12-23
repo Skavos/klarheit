@@ -24,7 +24,6 @@
   --sheet-edge: #17150F; /* Heftleiste */
   --sheet-staple: #B9B6AE;
   --sheet-under: #F3F1EC; /* Blätter darunter */
-  --perforation: #46B583;
   --bg-toast: #17150F;
   --text-toast: #FFFFFF;
   --border-subtle: rgba(23, 21, 15, 0.18);
@@ -57,7 +56,6 @@
   --sheet-edge: #050607;
   --sheet-staple: #6E7276;
   --sheet-under: #17191B;
-  --perforation: #3F8A66; /* heller als der Karton, sonst nicht zu sehen */
   --bg-toast: #3B4043;
   --text-toast: #F4F3F0;
   --border-subtle: rgba(236, 234, 228, 0.16);
@@ -234,11 +232,6 @@
   /* Buttons */
   .btn {
     @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-4 text-[0.9375rem] font-semibold leading-tight transition-[opacity,background-color,color] disabled:cursor-default;
-  }
-  /* Perforation über „Tag abschließen“: Löcher, durch die der Karton scheint. Unten am Blatt, wo es abreißt */
-  .tear-line {
-    @apply -mx-4 -mb-2 mt-auto justify-start sm:-mx-8 sm:px-8;
-    border-top: 4px dotted var(--perforation);
   }
   .btn-primary {
     @apply bg-focus text-on-accent hover:opacity-90;

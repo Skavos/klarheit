@@ -621,6 +621,12 @@ function AppShell() {
             </p>
           )}
 
+          {syncStatus.unreadable && (
+            <p className="mb-5 text-sm text-danger">
+              Die gespeicherten Daten waren nicht lesbar. Eine Kopie bleibt auf diesem Gerät. Lade in den Einstellungen deine letzte Sicherung und verbinde Nextcloud neu.
+            </p>
+          )}
+
           {!syncStatus.offline && syncStatus.error && (
             <div className="strip mb-5 flex items-stretch text-sm">
               <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
@@ -697,11 +703,16 @@ function AppShell() {
       {toast && (
         <div
           className="toast pointer-events-none fixed inset-x-3 z-[90] flex justify-center sm:inset-x-auto sm:right-6 sm:justify-end"
-          style={{
-            bottom: hideBottomChrome
-              ? keyboard.inset + 12
-              : `calc(${view === 'inbox' || anySheetOpen ? '9rem' : '4.75rem'} + env(safe-area-inset-bottom))`
-          }}
+          style={
+            hideBottomChrome && anySheetOpen
+              ? // Beim Tippen im Fenster nie über „Speichern“: ein Fehltipp auf „Rückgängig“ löschte das zuletzt Eingetragene
+                { top: 'max(0.75rem, env(safe-area-inset-top))' }
+              : {
+                  bottom: hideBottomChrome
+                    ? keyboard.inset + 12
+                    : `calc(${view === 'inbox' || anySheetOpen ? '9rem' : '4.75rem'} + env(safe-area-inset-bottom))`
+                }
+          }
           role="status"
           aria-live="polite"
         >

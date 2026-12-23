@@ -166,8 +166,11 @@ const looping = {
     const raw = localStorage.getItem('looping');
     const state = raw ? JSON.parse(raw) : null;
     const best = Object.fromEntries(Object.entries(state?.best || {}).map(([k, b]) => [k, { t: b.t, s: b.s, bike: b.bike }]));
-    if (Object.keys(best).length + (state?.maps?.length || 0) === 0) return null;
-    return { content: [best, state.maps, state.design], file: { ...state, best } };
+    const ridden = Object.keys(best).length + (state?.maps?.length || 0) > 0 || state?.far > 0 || state?.total?.m > 0;
+    if (!ridden) return null;
+    // Alles zählt als Inhalt: So kommt auch mit, was das Spiel später einmal dazu speichert
+    const file = { ...state, best };
+    return { content: file, file };
   }
 };
 

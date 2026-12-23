@@ -479,3 +479,18 @@ test('Neben der App her gelesen kommt dasselbe heraus, und ohne Worker geht es a
   assert.deepEqual(await packAside(worker((w) => w.onerror({ message: '' })))(k, { now }), await pack(k, { now }));
   await assert.rejects(packAside(worker((w) => w.onmessage({ data: { failed: 'Tabelle fehlt' } })))(k, { now }), /Tabelle fehlt/);
 });
+
+test('Looping: Auch wer nur endlos fährt, wird gesichert, und jeder neue Rekord kommt an', async () => {
+  phone();
+  const set = (more) => localStorage.setItem('looping', JSON.stringify({ v: 1, best: {}, maps: [], design: {}, far: 0, total: { m: 0 }, ...more }));
+  set({});
+  const { w, backup, later } = await setUp(alone('looping'));
+  await backup.run();
+  assert.deepEqual(await w.names(), [], 'noch nie gefahren');
+  for (const far of [310, 520]) {
+    later(60_000);
+    set({ far, total: { m: far }, top: { jump: 9 } });
+    await backup.run();
+    assert.equal((await w.latest('looping')).far, far);
+  }
+});

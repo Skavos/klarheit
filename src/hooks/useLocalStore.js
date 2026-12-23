@@ -702,7 +702,7 @@ export function useLocalStore() {
     setQueue(() => []);
     commit((prev) => {
       const sample = createInitialData();
-      return { ...sample, settings: { ...sample.settings, theme: prev.settings.theme } };
+      return { ...sample, settings: { ...sample.settings, theme: prev.settings.theme, nextcloud: { ...prev.settings.nextcloud, enabled: false } } };
     });
   }, [engine, commit, setQueue]);
 

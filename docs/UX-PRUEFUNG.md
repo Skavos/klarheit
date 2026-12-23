@@ -30,6 +30,20 @@ Zwei Überarbeitungen vom selben Tag sind zusammengeführt. Begriffe und Aufbau 
 | Die Rückmeldung lag beim Tippen über „Speichern“ | Sie steht dann oben |
 | Bei sehr großer Schrift war der Inhalt im Fenster nicht erreichbar | Das ganze Fenster scrollt |
 
+Zweiter Durchgang am selben Tag, vor allem zu Eingetipptem:
+
+| Lücke | Jetzt |
+|---|---|
+| Eine neue Version lud die Seite sofort neu, auch mitten im Tippen | Sie übernimmt im Hintergrund, wenn kein Fenster offen ist, oder beim nächsten Start |
+| Angefangenes war weg, wenn Android die App beendete oder man im Eingang die Ansicht wechselte | „Neu“ und das Feld im Eingang merken sich den Entwurf |
+| Änderungen am Termin, die Wochenplanung und geteilter Text gingen beim Zutippen ohne Hinweis verloren | Rückmeldung mit „Weiterschreiben“ oder „Weiterplanen“ |
+| Getippt, aber nicht auf + getippt, dann „Fertig“, „Weiter“ oder „Schließen“ | Wird mit angelegt |
+| Titel Buchstabe für Buchstabe gelöscht und verlassen: Der letzte Buchstabe blieb als Titel | Der alte Titel gilt wieder |
+| Kam bei offener Aufgabe eine Änderung aus Nextcloud, überschrieb der nächste Buchstabe sie | Das Feld zeigt den neuen Text |
+| Eine wichtige Aufgabe wurde zum Projekt und belegte weiter einen der drei Plätze; ein Start konnte die Frist eines Projekts verstecken | Ein Projekt hat nur „Fällig“. Was wegfällt, sagt die Rückmeldung |
+| Neuer Termin in einem ausgeblendeten Kalender war sofort unsichtbar | Zur Wahl stehen nur sichtbare Kalender |
+| „Beispieldaten laden“ löschte die Nextcloud-Zugangsdaten | Nextcloud wird nur getrennt, und die Rückfrage sagt es |
+
 Geprüft im Browser, dazu 1200 zufällige Abläufe mit drei Geräten und wackeliger Verbindung. Nicht geprüft: ein echtes Handy, die eigene Nextcloud, Tasks.org, TalkBack.
 
 ## Planen und Aufräumen sind zurück (22. Dezember 2026, auf Wunsch)

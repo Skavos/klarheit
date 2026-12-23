@@ -30,7 +30,7 @@ const SHORT_LIST = 6;
  * An dem Tag ist es wichtig; „Fällig“ ändert sich nie. Höchstens drei am Tag, wie überall.
  * Wochenplanung und „Wann und wo“: siehe docs/UX-PRUEFUNG.md.
  */
-export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAddTask, onPlan }) {
+export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard, from, tasks, events, onAddTask, onPlan }) {
   const today = toISODate();
   const [step, setStep] = useState(0);
   const [picks, setPicks] = useState([]);
@@ -44,7 +44,8 @@ export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAd
   const lastDay = weekDates[weekDates.length - 1];
 
   useEffect(() => {
-    if (!open) return;
+    // Aus Versehen zugetippt und weitergeplant: alles steht noch da
+    if (!open || resume) return;
     const already = tasks.filter((t) => t.status !== 'projects' && weekDates.includes(importantDay(t, today))).map((t) => t.id);
     setStep(0);
     setPicks(already);
@@ -78,14 +79,25 @@ export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAd
   const setPlan = (id, patch) => setPlans((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   const countOn = (date) => picked.filter((t) => plans[t.id]?.date === date).length;
 
-  const add = (e) => {
-    e.preventDefault();
+  const addTyped = () => {
     const title = text.trim();
-    if (!title) return;
+    if (!title) return null;
     const created = onAddTask({ title, status: 'next' });
     setAdded((prev) => [...prev, created.id]);
     if (!full) setPicks((prev) => [...prev, created.id]);
     setText('');
+    return full ? null : created;
+  };
+
+  const add = (e) => {
+    e.preventDefault();
+    addTyped();
+  };
+
+  const planned = step === 1 || picks.length !== initial.length || picks.some((id) => !initial.includes(id));
+  const close = () => {
+    if (planned || text.trim()) onDiscard();
+    onClose();
   };
 
   const finish = () =>
@@ -95,12 +107,16 @@ export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAd
     );
 
   const next = () => {
-    if (step === 1 || picked.length === 0) return finish();
+    if (step === 1) return finish();
+    // Getippt, aber nicht auf + getippt: gehört trotzdem dazu
+    const typed = addTyped();
+    const chosen = typed ? [...picked, typed] : picked;
+    if (chosen.length === 0) return finish();
     // Schon gewählte Tage bleiben beim Vor und Zurück; der Vorschlag rechnet sie mit
-    const placed = picked.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id].date, startDate: '' } : t));
+    const placed = chosen.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id].date, startDate: '' } : t));
     const booked = Object.fromEntries(buildDays(events, weekDates[0], weekDates.length).map((d) => [d.date, d.bookedMinutes]));
     const suggested = suggestDays(placed, weekDates, { today, booked, max: MAX_IMPORTANT });
-    setPlans((prev) => Object.fromEntries(picked.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '' }])));
+    setPlans((prev) => Object.fromEntries(chosen.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '' }])));
     setStep(1);
   };
 
@@ -113,7 +129,7 @@ export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAd
     <Sheet
       key={step}
       open
-      onClose={onClose}
+      onClose={close}
       fixedHeight
       size="lg"
       eyebrow={
@@ -133,7 +149,7 @@ export default function WeekPlanSheet({ open, onClose, from, tasks, events, onAd
             <span />
           )}
           <button type="button" onClick={next} className="btn btn-primary min-w-[120px]">
-            {step === 1 ? 'Übernehmen' : picked.length === 0 ? 'Nichts einplanen' : 'Weiter'}
+            {step === 1 ? 'Übernehmen' : picked.length === 0 && !text.trim() ? 'Nichts einplanen' : 'Weiter'}
           </button>
         </div>
       }

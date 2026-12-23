@@ -169,9 +169,9 @@ export function byDate(a, b) {
  * Wird etwas daraus wichtig, ist es wieder „Zu tun“.
  */
 
-/** Startet erst noch */
+/** Startet erst noch. Ein Projekt hat nur „Fällig“ */
 export function isDeferred(task, today = toISODate()) {
-  return Boolean(task.startDate && task.startDate > today && task.status !== 'done');
+  return Boolean(task.startDate && task.startDate > today && task.status !== 'done' && task.status !== 'projects');
 }
 
 export function isActiveFocusToday(task, today = toISODate()) {
@@ -200,7 +200,7 @@ export function tasksOnDay(tasks, date) {
     .map((task) => {
       if (task.isFocus && task.focusDate === date) return { task, reason: 'important' };
       if (task.dueDate === date) return { task, reason: 'due' };
-      if (task.startDate === date) return { task, reason: 'start' };
+      if (task.startDate === date && task.status !== 'projects') return { task, reason: 'start' };
       return null;
     })
     .filter(Boolean)
@@ -384,6 +384,16 @@ export function tidyGroups(tasks, today = toISODate()) {
 /** Nach „Später“: Start und Fällig bleiben stehen, nur „wichtig“ passt dort nicht mehr. */
 export function parkPatch() {
   return { status: 'someday', isFocus: false, focusDate: '' };
+}
+
+/** Aus einer Aufgabe wird ein Projekt: Was es dort nicht gibt, bliebe sonst unsichtbar bestehen (und belegte z. B. einen Platz bei „Heute wichtig“). */
+export function projectPatch() {
+  return { status: 'projects', isFocus: false, focusDate: '', startDate: '', projectId: '', hasRecurrence: false, rrule: '', series: '' };
+}
+
+export function projectText(task) {
+  const lost = [task.startDate && 'Start', task.hasRecurrence && 'Wiederholung'].filter(Boolean);
+  return `Ist jetzt ein Projekt${lost.length > 0 ? `, ohne ${lost.join(' und ')}` : ''}`;
 }
 
 /** Wie viel Wichtiges heute schon erledigt ist */

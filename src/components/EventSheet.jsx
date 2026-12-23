@@ -34,12 +34,19 @@ function suggestedStart(date) {
 export function useEventDraft({ active, event = null, restored = null, defaultDate = '', calendars = [] }) {
   const defaultCal = getDefaultWritableCalendar(calendars);
   const [draft, setDraft] = useState({});
+  const [initial, setInitial] = useState({});
 
   useEffect(() => {
     if (!active) return;
-    if (restored) setDraft(restored);
-    else if (event) {
-      setDraft({
+    const start = (fields) => {
+      setDraft(fields);
+      setInitial(fields);
+    };
+    if (restored) {
+      setDraft(restored);
+      setInitial({});
+    } else if (event) {
+      start({
         title: event.title || '',
         description: event.description || '',
         date: event.date || toISODate(),
@@ -52,7 +59,7 @@ export function useEventDraft({ active, event = null, restored = null, defaultDa
       });
     } else {
       const { date, startTime } = suggestedStart(defaultDate);
-      setDraft({
+      start({
         title: '',
         description: '',
         date,
@@ -78,7 +85,10 @@ export function useEventDraft({ active, event = null, restored = null, defaultDa
   const setDate = (date) =>
     setDraft((prev) => ({ ...prev, date, endDate: date && prev.date ? addDays(date, Math.max(0, daysBetween(prev.date, prev.endDate || prev.date))) : date }));
 
-  const valid = Boolean(draft.title?.trim() && draft.date && (draft.allDay || (draft.startTime && draft.endTime && draft.startTime !== draft.endTime)));
+  // Ein Termin ohne Dauer aus einer anderen App bleibt bearbeitbar
+  const noLength = event?.startTime && event.startTime === event.endTime && draft.startTime === event.startTime;
+  const valid = Boolean(draft.title?.trim() && draft.date && (draft.allDay || (draft.startTime && draft.endTime && (draft.startTime !== draft.endTime || noLength))));
+  const changed = JSON.stringify(draft) !== JSON.stringify(initial);
   // Endet er an einem anderen Tag? Nur zur Anzeige; dieselbe Rechnung macht der Speicher
   const endsOn = draft.allDay || !draft.date || !draft.startTime || !draft.endTime ? draft.date : withEndDate({ ...draft }, event).endDate;
 
@@ -94,7 +104,7 @@ export function useEventDraft({ active, event = null, restored = null, defaultDa
     calendarHref: draft.calendarHref
   });
 
-  return { draft, set, setStart, setDate, endsOn, valid, payload };
+  return { draft, set, setStart, setDate, endsOn, valid, changed, payload };
 }
 
 /** Felder in realer Wichtigkeit: Titel → Datum & Ganztägig → Beginn/Ende → Ort → Beschreibung → Kalender. */
@@ -215,10 +225,10 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
 }
 
 /** Bestehenden Termin ansehen / bearbeiten. */
-export default function EventSheet({ open, event, onClose, onUpdateEvent, onDeleteEvent, calendars = [], nextcloudConnected = false }) {
+export default function EventSheet({ open, event, restored = null, onClose, onDiscard, onUpdateEvent, onDeleteEvent, calendars = [], nextcloudConnected = false }) {
   const confirm = useConfirm();
   const isReadOnly = Boolean(event && (event.isRecurring || !event.deletable));
-  const eventDraft = useEventDraft({ active: open && Boolean(event) && !isReadOnly, event, calendars });
+  const eventDraft = useEventDraft({ active: open && Boolean(event) && !isReadOnly, event, restored, calendars });
 
   if (!open || !event) return null;
 
@@ -268,7 +278,11 @@ export default function EventSheet({ open, event, onClose, onUpdateEvent, onDele
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={() => {
+        // Versehentlich zugetippt? Die Rückmeldung holt die Änderung zurück
+        if (eventDraft.changed) onDiscard?.(event, eventDraft.draft);
+        onClose();
+      }}
       title="Termin bearbeiten"
       as="form"
       formProps={{ onSubmit: handleSubmit }}

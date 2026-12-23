@@ -7,6 +7,7 @@ import DateField from './ui/DateField';
 import Chip, { ChipRow } from './ui/Chip';
 import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
 import { EventFields, useEventDraft } from './EventSheet';
+import { writeDraft } from '../hooks/useDraft';
 import { LIST_OPTIONS, WHEN_WHERE_HINT, recurrenceOptions } from './TaskSheet';
 import { toISODate, dayInWords, formatDate } from '../utils/dates';
 
@@ -45,6 +46,15 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setShowMore(Boolean(preset?.details || preset?.rrule || preset?.whenWhere));
     setPicking('');
   }, [open, preset]);
+
+  // Was noch nicht gespeichert ist. Das Vorausgefüllte zählt mit: Auch ein geteilter Text soll nicht verschwinden
+  const { title: evTitle, location, description } = eventDraft.draft;
+  const unsaved = !open
+    ? null
+    : mode === 'task'
+      ? (draft.title.trim() || draft.details.trim() || draft.whenWhere.trim()) && { ...preset, ...draft, mode, event: null }
+      : (evTitle?.trim() || location?.trim() || description?.trim()) && { ...preset, mode, event: eventDraft.draft };
+  useEffect(() => writeDraft('neu', unsaved || null));
 
   const today = toISODate();
   const { title, details, isFocus, startDate, dueDate, whenWhere, projectId, rrule } = draft;
@@ -90,8 +100,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       open={open}
       onClose={() => {
         // Versehentlich zugetippt? Der Text ist nicht weg, die Rückmeldung holt ihn zurück
-        if (mode === 'task' && title.trim() && title !== preset?.title) onDiscard?.({ ...preset, ...draft, mode, event: null });
-        if (mode === 'event' && eventDraft.draft.title?.trim()) onDiscard?.({ ...preset, mode, event: eventDraft.draft });
+        if (unsaved) onDiscard?.(unsaved);
         onClose();
       }}
       title={heading}

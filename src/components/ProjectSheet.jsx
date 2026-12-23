@@ -8,13 +8,14 @@ import Disclosure from './ui/Disclosure';
 import { Rows, DateRow } from './ui/Rows';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
+import { useLiveText } from '../hooks/useLiveText';
 import { groupTasks, toISODate } from '../utils/dates';
 
 /** Ein Projekt: Titel, Beschreibung, Fällig und seine Aufgaben, in denselben Gruppen wie in den Listen. */
-export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask }) {
+export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
   const confirm = useConfirm();
-  const [title, setTitle] = useState('');
-  const [details, setDetails] = useState('');
+  const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
+  const [details, setDetails] = useLiveText(project?.id, project?.details);
   const [text, setText] = useState('');
   const [showDone, setShowDone] = useState(false);
   const today = toISODate();
@@ -23,8 +24,6 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
 
   if (project && project.id !== loadedId) {
     setLoadedId(project.id);
-    setTitle(project.title || '');
-    setDetails(project.details || '');
     setText('');
     setShowDone(false);
   }
@@ -42,6 +41,12 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
     if (!text.trim()) return;
     onAddTask({ title: text.trim(), status: 'next', projectId: project.id });
     setText('');
+  };
+
+  // Getippt, aber nicht auf + getippt: trotzdem anlegen, mit Rückmeldung und Rückweg
+  const close = () => {
+    if (text.trim()) onAddTyped({ title: text.trim(), status: 'next', projectId: project.id });
+    onClose();
   };
 
   const handleDelete = async () => {
@@ -70,7 +75,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={close}
       title="Projekt"
       size="lg"
       footer={
@@ -79,7 +84,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
             <Trash2 className="h-4 w-4" strokeWidth={1.7} />
             Löschen
           </button>
-          <button type="button" onClick={onClose} className="btn btn-primary min-w-[96px]">
+          <button type="button" onClick={close} className="btn btn-primary min-w-[96px]">
             Schließen
           </button>
         </div>
@@ -92,10 +97,11 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
             singleLine
             value={title}
             onChange={(v) => {
-              setTitle(v);
-              if (v.trim()) save({ title: v });
+              const next = v.trim() ? v : titleBefore;
+              setTitle(v, next);
+              save({ title: next });
             }}
-            onBlur={() => !title.trim() && setTitle(project.title)}
+            onBlur={() => !title.trim() && setTitle(titleBefore)}
             onEnter={(e) => e.currentTarget.blur()}
             className="input font-semibold"
           />

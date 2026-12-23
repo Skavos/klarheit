@@ -13,6 +13,8 @@ export function closeTopSheet() {
   return true;
 }
 
+export const isSheetOpen = () => stack.length > 0;
+
 function lockScroll() {
   document.body.style.overflow = stack.length > 0 ? 'hidden' : '';
 }

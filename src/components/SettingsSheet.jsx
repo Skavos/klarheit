@@ -173,7 +173,7 @@ export default function SettingsSheet({
   const handleResetSample = async () => {
     const ok = await confirm({
       title: 'Beispieldaten laden?',
-      message: 'Sie ersetzen alle Aufgaben und Termine auf diesem Gerät. Speichere vorher eine Sicherung, wenn du sie behalten willst.',
+      message: `Sie ersetzen alle Aufgaben und Termine auf diesem Gerät${nextcloud?.enabled ? ', und Nextcloud wird getrennt' : ''}. Speichere vorher eine Sicherung, wenn du sie behalten willst.`,
       confirmLabel: 'Ersetzen'
     });
     if (!ok) return;

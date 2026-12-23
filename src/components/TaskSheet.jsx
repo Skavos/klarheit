@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Trash2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
 import TaskCheck from './ui/TaskCheck';
 import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
+import { useLiveText } from '../hooks/useLiveText';
 import { LIST_NAMES } from './TaskMeta';
 import { RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, parkPatch, startPatch } from '../utils/dates';
+import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, parkPatch, projectPatch, projectText, startPatch } from '../utils/dates';
 
 export const LIST_OPTIONS = Object.entries(LIST_NAMES).map(([value, label]) => ({ value, label }));
 
@@ -31,18 +32,9 @@ export function recurrenceOptions(current = '') {
  * Alles steht offen da und wird sofort gespeichert („Schließen“ schließt nur).
  */
 export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onMakeImportant }) {
-  const [title, setTitle] = useState('');
-  const [details, setDetails] = useState('');
-  const [whenWhere, setWhenWhere] = useState('');
-  const [loadedId, setLoadedId] = useState(null);
-
-  // Textfelder nur beim Öffnen einer anderen Aufgabe neu befüllen (kein Cursor-Springen)
-  if (task && task.id !== loadedId) {
-    setLoadedId(task.id);
-    setTitle(task.title || '');
-    setDetails(task.details || '');
-    setWhenWhere(task.whenWhere || '');
-  }
+  const [title, setTitle, titleBefore] = useLiveText(task?.id, task?.title);
+  const [details, setDetails] = useLiveText(task?.id, task?.details);
+  const [whenWhere, setWhenWhere] = useLiveText(task?.id, task?.whenWhere);
 
   if (!task) return null;
 
@@ -85,10 +77,12 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
               singleLine
               value={title}
               onChange={(v) => {
-                setTitle(v);
-                if (v.trim()) save({ title: v });
+                // Leer geht nicht: Dann gilt der Titel von vorher, nicht der letzte Buchstabe beim Löschen
+                const next = v.trim() ? v : titleBefore;
+                setTitle(v, next);
+                save({ title: next });
               }}
-              onBlur={() => !title.trim() && setTitle(task.title)}
+              onBlur={() => !title.trim() && setTitle(titleBefore)}
               onEnter={(e) => e.currentTarget.blur()}
               className="input font-semibold"
             />
@@ -152,7 +146,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
             hint={task.status === 'someday' && (task.startDate || task.dueDate) ? 'Was in „Später“ liegt, steht nicht auf „Heute“.' : ''}
             onChange={(v) => {
               // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
-              if (v === 'projects') onMove(task, { status: 'projects' }, 'Ist jetzt ein Projekt');
+              if (v === 'projects') onMove(task, projectPatch(), projectText(task));
               else save(v === 'someday' ? parkPatch() : { status: v });
             }}
           />

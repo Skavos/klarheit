@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { addDays, openOnToday, movePatch, movedText, startPatch, importantPatch, importantText, tomorrowPatch, planPatch, planWeekDays, suggestDays, importantDay, tidyGroups, restingDays, parkPatch, isDeferred, tasksOnDay, withGoalDates, isActiveFocusToday, isUpcomingFocus, wasImportant, groupTasks, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { addDays, openOnToday, movePatch, movedText, startPatch, importantPatch, importantText, tomorrowPatch, planPatch, planWeekDays, suggestDays, importantDay, tidyGroups, restingDays, parkPatch, projectPatch, projectText, isDeferred, tasksOnDay, withGoalDates, isActiveFocusToday, isUpcomingFocus, wasImportant, groupTasks, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
 import { searchTasks } from '../src/utils/search.js';
@@ -442,4 +442,17 @@ test('Zusammenführen: gleiche Stelle geändert, dann gilt das hier; wichtig und
   const base = task({ title: 'A' });
   const merged = mergeEdits(TASK_FIELDS, base, { ...base, title: 'hier', isFocus: true, focusDate: today }, { ...base, title: 'dort', details: 'dort', status: 'done', completedAt: today });
   assert.deepEqual([merged.title, merged.details, merged.isFocus, merged.focusDate, merged.status], ['hier', 'dort', true, today, 'done']);
+});
+
+test('Projekt: nimmt keine Angaben mit, die man dort nicht sieht; sein „Fällig“ gilt immer', () => {
+  const important = task({ title: 'Umzug', startDate: '2026-12-28', dueDate: today, isFocus: true, focusDate: today, hasRecurrence: true, rrule: 'FREQ=DAILY', projectId: 'p' });
+  const project = { ...important, ...projectPatch() };
+  assert.equal(isActiveFocusToday(project, today), false, 'belegt keinen Platz bei „Heute wichtig“');
+  assert.deepEqual([project.startDate, project.rrule, project.projectId, project.dueDate], ['', '', '', today]);
+  assert.equal(projectText(important), 'Ist jetzt ein Projekt, ohne Start und Wiederholung');
+  assert.equal(projectText(task({})), 'Ist jetzt ein Projekt');
+  // Aus Tasks.org kann ein Projekt trotzdem einen Start haben: Er versteckt die Frist nicht
+  const other = task({ status: 'projects', startDate: '2026-12-28', dueDate: today });
+  assert.equal(openOnToday([other], today).length, 1);
+  assert.equal(tasksOnDay([other], '2026-12-28').length, 0);
 });

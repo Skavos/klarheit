@@ -78,13 +78,20 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
     setText('');
   };
 
+  // Getippt, aber nicht auf + getippt: gehört trotzdem dazu
+  const finish = () => {
+    const title = text.trim();
+    if (title) onAddTask({ title, status: 'next', ...(full ? {} : { isFocus: true, focusDate: tomorrow }) });
+    onCloseDay(picks);
+  };
+
   return (
     <Sheet
       open
       onClose={onClose}
       title="Tag abschließen"
       footer={
-        <button type="button" onClick={() => onCloseDay(picks)} className="btn btn-primary w-full">
+        <button type="button" onClick={finish} className="btn btn-primary w-full">
           Fertig für heute
         </button>
       }

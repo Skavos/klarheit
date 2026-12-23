@@ -4,8 +4,9 @@ import TaskCheck from './ui/TaskCheck';
 import DateField from './ui/DateField';
 import LinkText from './ui/LinkText';
 import { useKeyboard } from '../hooks/useKeyboard';
+import { useDraft } from '../hooks/useDraft';
 import TaskMeta from './TaskMeta';
-import { dayInWords, parkPatch, startPatch, toISODate } from '../utils/dates';
+import { dayInWords, parkPatch, projectPatch, projectText, startPatch, toISODate } from '../utils/dates';
 
 /**
  * Dieselbe Liste im Eingang und beim Aufräumen.
@@ -106,7 +107,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                     <button type="button" onClick={() => decide(task, { status: 'waiting' }, 'In „Warten“')}>
                       Warten
                     </button>
-                    <button type="button" onClick={() => decide(task, { status: 'projects' }, 'Ist jetzt ein Projekt')}>
+                    <button type="button" onClick={() => decide(task, projectPatch(), projectText(task))}>
                       Projekt
                     </button>
                     <button type="button" onClick={() => onDeleteTask(task)} className="!text-danger">
@@ -124,7 +125,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
 }
 
 export default function InboxView({ tasks, inputRef, onAddTask, ...listProps }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('eingang');
   const ownRef = useRef(null);
   const captureRef = inputRef || ownRef;
   const keyboard = useKeyboard();

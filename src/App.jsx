@@ -4,9 +4,10 @@ import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
+import { readDraft } from './hooks/useDraft';
 import { tearOff } from './utils/tearOff';
 import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
-import { computeNextRecurrence } from './utils/caldav';
+import { computeNextRecurrence, getWritableCalendars } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
@@ -60,13 +61,14 @@ function AppShell() {
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [eventRestored, setEventRestored] = useState(null); // nicht gespeicherte Änderung, die weitergeschrieben wird
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [upcomingDay, setUpcomingDay] = useState(''); // „Nächste Tage“, aufgeschlagen bei diesem Tag
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
-  const [weekPlanOpen, setWeekPlanOpen] = useState(false);
+  const [weekPlanOpen, setWeekPlanOpen] = useState(false); // 'resume': da weiter, wo man aufgehört hat
   const [tidyOpen, setTidyOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
@@ -85,7 +87,16 @@ function AppShell() {
   );
   // Aufgaben ohne eigenes „Fällig“ zeigen das ihres Projekts
   const tasks = useMemo(() => withGoalDates(data.tasks), [data.tasks]);
-  const selectEvent = useCallback((ev) => setSelectedEvent(ev.source || ev), []);
+  const selectEvent = useCallback((ev) => {
+    setEventRestored(null);
+    setSelectedEvent(ev.source || ev);
+  }, []);
+  // Ein neuer Termin in einem ausgeblendeten Kalender wäre sofort unsichtbar
+  const calendarsForNew = useMemo(() => {
+    const all = data.settings.nextcloud?.calendars || [];
+    const visible = all.filter((c) => !hiddenCalendars.includes(c.href));
+    return getWritableCalendars(visible).length > 0 ? visible : all;
+  }, [data.settings.nextcloud?.calendars, data.settings.nextcloud?.hiddenCalendars]);
 
   // Wiedereinstieg: wie lange war die App zu? (einmal beim Start gemessen, danach auf heute gesetzt)
   const [awayDays] = useState(() =>
@@ -164,11 +175,13 @@ function AppShell() {
   }, []);
 
   // App-Verknüpfungen & Android-Teilen: ?capture=1 · ?view=inbox · ?title=…&text=…&url=…
+  const [leftover] = useState(() => readDraft('neu')); // die App ging zu, bevor es gespeichert war
   const launchHandledRef = useRef(false);
   useEffect(() => {
     if (launchHandledRef.current) return;
     launchHandledRef.current = true;
     const params = new URLSearchParams(window.location.search);
+    if (leftover && !['title', 'text', 'url'].some((k) => params.get(k))) openCapture(leftover);
     if ([...params.keys()].length === 0) return;
     const shared = [params.get('title'), params.get('text'), params.get('url')]
       .map((v) => (v || '').trim())
@@ -176,10 +189,12 @@ function AppShell() {
       .filter((v, i, all) => all.findIndex((o) => o.includes(v)) === i)
       .join(' ');
     if (params.get('view') === 'inbox') setView('inbox');
-    if (shared) openCapture({ title: shared });
-    else if (params.get('capture')) openCapture(null);
+    if (shared) {
+      openCapture({ title: shared });
+      if (leftover) showToast('Nicht gespeichert', { undoLabel: 'Weiterschreiben', undoAction: () => openCapture(leftover) });
+    } else if (params.get('capture') && !leftover) openCapture(null);
     window.history.replaceState(null, '', window.location.pathname);
-  }, [openCapture]);
+  }, [openCapture, leftover, showToast]);
 
   const openContextCapture = () => {
     // Im Eingang steht das Eingabefeld schon da: dort nur hineinspringen
@@ -398,6 +413,12 @@ function AppShell() {
     if (cur.includes(calHref)) store.syncNow();
   };
 
+  /** Weiter weg, als Termine geladen werden: sagen, ab wann er hier steht */
+  const shownLater = (ev) => {
+    const from = addDays(ev.date, -DAYS_AHEAD);
+    return from > today ? `, hier zu sehen ab ${formatDate(from)}` : '';
+  };
+
   const handleDeleteEvent = (ev) => {
     const deleted = store.deleteEvent(ev);
     if (deleted) showToast('Termin gelöscht', { undoAction: () => store.restoreEvent(deleted) });
@@ -405,7 +426,7 @@ function AppShell() {
 
   const handleUpdateEvent = (id, patch) => {
     const res = store.updateEvent(id, patch);
-    if (res) showToast('Termin aktualisiert', { undoAction: () => store.restoreEvent(res.previous) });
+    if (res) showToast(`Termin aktualisiert${shownLater(res.updated)}`, { undoAction: () => store.restoreEvent(res.previous) });
   };
 
   const handleAddTask = (partial) => {
@@ -703,16 +724,12 @@ function AppShell() {
         onDiscard={(draft) => showToast('Nicht gespeichert', { undoLabel: 'Weiterschreiben', undoAction: () => openCapture(draft) })}
         preset={capturePreset}
         projects={openProjects}
-        calendars={data.settings.nextcloud?.calendars || []}
+        calendars={calendarsForNew}
         nextcloudConnected={syncStatus.connected}
         onAddTask={handleAddTask}
         onAddEvent={(ev) => {
           const created = store.addEvent(ev);
-          const shownFrom = addDays(ev.date, -DAYS_AHEAD);
-          showToast(
-            `Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}${shownFrom > today ? `, hier zu sehen ab ${formatDate(shownFrom)}` : ''}`,
-            { undoAction: () => store.deleteEvent(created) }
-          );
+          showToast(`Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}${shownLater(ev)}`, { undoAction: () => store.deleteEvent(created) });
         }}
       />
 
@@ -738,8 +755,10 @@ function AppShell() {
       />
 
       <WeekPlanSheet
-        open={weekPlanOpen}
+        open={Boolean(weekPlanOpen)}
+        resume={weekPlanOpen === 'resume'}
         onClose={() => setWeekPlanOpen(false)}
+        onDiscard={() => showToast('Woche noch nicht geplant', { undoLabel: 'Weiterplanen', undoAction: () => setWeekPlanOpen('resume') })}
         // Abends beginnt die Planung morgen
         from={data.settings.dayClosedAt === today || new Date().getHours() >= 18 ? addDays(today, 1) : today}
         tasks={tasks}
@@ -774,7 +793,17 @@ function AppShell() {
       <EventSheet
         open={Boolean(selectedEvent)}
         event={selectedEvent}
+        restored={eventRestored}
         onClose={() => setSelectedEvent(null)}
+        onDiscard={(ev, draft) =>
+          showToast('Nicht gespeichert', {
+            undoLabel: 'Weiterschreiben',
+            undoAction: () => {
+              setEventRestored(draft);
+              setSelectedEvent(ev);
+            }
+          })
+        }
         onUpdateEvent={handleUpdateEvent}
         onDeleteEvent={handleDeleteEvent}
         calendars={data.settings.nextcloud?.calendars || []}
@@ -788,6 +817,7 @@ function AppShell() {
           onClose={() => setSelectedProjectId(null)}
           onUpdate={store.updateTask}
           onAddTask={store.addTask}
+          onAddTyped={handleAddTask}
           onToggleDone={handleToggleDone}
           onSelectTask={selectItem}
           onDeleteProject={handleDeleteProject}

@@ -8,3 +8,11 @@ export function readBackupFile(text) {
   if (!own || !Array.isArray(own.tasks)) throw new Error('Das ist keine Sicherung aus Klarheit.');
   return own;
 }
+
+/** Was in eine Sicherung kommt: alles außer dem Passwort */
+export function backupOf(data, today) {
+  return {
+    ...data,
+    settings: { ...data.settings, lastBackupAt: today, nextcloud: { ...data.settings.nextcloud, password: '' } }
+  };
+}

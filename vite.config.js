@@ -6,6 +6,7 @@ const base = process.env.BASE_PATH || '/';
 
 export default defineConfig({
   base,
+  build: { rollupOptions: { input: ['index.html', 'sichern.html'] } },
   plugins: [
     react(),
     VitePWA({
@@ -59,6 +60,8 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // Über diese Seite sichern sich die anderen Apps; statt ihrer darf nie die ganze App kommen
+        navigateFallbackDenylist: [/sichern\.html/],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', '**/{commissioner,besley}-latin-wght-*.woff2']
       }
     })

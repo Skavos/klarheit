@@ -6,6 +6,8 @@ import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { readDraft } from './hooks/useDraft';
 import { tearOff } from './utils/tearOff';
+import { useCloudBackup } from './hooks/useCloudBackup';
+import { backupTrouble } from './utils/cloudBackup';
 import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
 import { computeNextRecurrence, getWritableCalendars } from './utils/caldav';
 import { eventsByDay } from './utils/events';
@@ -53,6 +55,8 @@ export default function App() {
 function AppShell() {
   const store = useLocalStore();
   const { data, syncStatus } = store;
+  const cloudBackup = useCloudBackup(store);
+  const working = syncStatus.syncing || cloudBackup.running;
   const keyboard = useKeyboard();
   useNow();
 
@@ -147,6 +151,8 @@ function AppShell() {
     },
     today
   );
+  const snoozed = data.settings.backupSnoozedAt;
+  const cloudTrouble = data.settings.nextcloud?.enabled && !(snoozed && snoozed > addDays(today, -7)) ? backupTrouble(cloudBackup) : '';
   const anySheetOpen = Boolean(
     selectedTaskId ||
       selectedProjectId ||
@@ -464,7 +470,7 @@ function AppShell() {
         <div className="space-y-6">
           <p className="flex items-center justify-between page-title px-3 !text-on-canvas">
             Klarheit
-            {syncStatus.syncing && <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-label="Gleicht ab" />}
+            {working && <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-label="Gleicht ab" />}
           </p>
           <nav className="space-y-[3px]">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
@@ -535,10 +541,10 @@ function AppShell() {
               onClick={() => setSettingsOpen(true)}
               aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
               className={`absolute right-1 ${view === 'today' ? 'top-1' : 'top-3'} flex h-[48px] w-[48px] items-center justify-center hover:bg-elevated sm:hidden ${
-                syncStatus.syncing ? 'text-accent' : 'text-secondary'
+                working ? 'text-accent' : 'text-secondary'
               }`}
             >
-              {syncStatus.syncing ? (
+              {working ? (
                 <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} />
               ) : (
                 <Settings className="h-5 w-5" strokeWidth={1.8} />
@@ -602,7 +608,9 @@ function AppShell() {
               welcomeBack={awayDays >= 3}
               dayClosed={dayClosed}
               fieldsMoved={Boolean(data.settings.fieldsMoved)}
-              backupDue={backupDue}
+              backupDue={backupDue || Boolean(cloudTrouble)}
+              cloudTrouble={cloudTrouble}
+              onOpenSettings={() => setSettingsOpen(true)}
               savedBefore={Boolean(data.settings.lastBackupAt)}
               onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
             />
@@ -895,6 +903,7 @@ function AppShell() {
         nextcloud={data.settings.nextcloud}
         syncStatus={syncStatus}
         lastBackupAt={data.settings.lastBackupAt}
+        cloudBackup={cloudBackup}
         onSaveNextcloud={store.updateNextcloudSettings}
         onToggleCalendarVisibility={handleToggleCalendarVisibility}
         onSyncNow={store.syncNow}

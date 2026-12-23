@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Download, Upload, Check } from 'lucide-react';
+import { RefreshCw, Download, Upload, Check, CloudUpload } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import Segmented from './ui/Segmented';
@@ -7,6 +7,8 @@ import Chip, { ChipRow } from './ui/Chip';
 import Disclosure from './ui/Disclosure';
 import { useConfirm } from './ui/ConfirmDialog';
 import { discoverCollections, autoMapTaskLists, describeSyncError } from '../utils/caldav';
+import { OTHER_APPS } from '../utils/apps';
+import { FOLDER, problemText } from '../utils/cloudBackup';
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
 const GTD_LIST_SLOTS = [
@@ -17,6 +19,8 @@ const GTD_LIST_SLOTS = [
   { key: 'someday', label: 'Später' }
 ];
 
+const APP_NAMES = Object.fromEntries([...OTHER_APPS.map((a) => [a.id, a.name]), ['klarheit', 'Klarheit']]);
+
 export default function SettingsSheet({
   open,
   toConnection = false, // gleich beim Nextcloud-Zugang öffnen
@@ -26,6 +30,7 @@ export default function SettingsSheet({
   nextcloud,
   syncStatus,
   lastBackupAt,
+  cloudBackup,
   onSaveNextcloud,
   onToggleCalendarVisibility,
   onSyncNow,
@@ -49,6 +54,7 @@ export default function SettingsSheet({
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   const [showConnectionForm, setShowConnectionForm] = useState(false);
   const [showLocalTools, setShowLocalTools] = useState(false);
+  const [showApps, setShowApps] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -140,7 +146,7 @@ export default function SettingsSheet({
   const handleDisconnect = async () => {
     const ok = await confirm({
       title: 'Nextcloud trennen?',
-      message: 'Es wird nichts mehr abgeglichen. Die Daten hier und in Nextcloud bleiben erhalten.',
+      message: 'Es wird nichts mehr abgeglichen, und deine Apps werden dort nicht mehr gesichert. Die Daten hier und in Nextcloud bleiben erhalten.',
       confirmLabel: 'Trennen'
     });
     if (!ok) return;
@@ -219,6 +225,15 @@ export default function SettingsSheet({
         ? `Zuletzt abgeglichen ${formatRelativeTime(nextcloud.lastSyncAt)}`
         : 'Verbunden';
 
+  const savedApps = Object.entries(cloudBackup.apps).map(([id, a]) => ({ ...a, id, name: APP_NAMES[id] || id }));
+  const backupLine = cloudBackup.running
+    ? 'Sichert'
+    : cloudBackup.problem
+      ? problemText(cloudBackup.problem)
+      : cloudBackup.okAt
+        ? `Zuletzt ${formatRelativeTime(cloudBackup.okAt)}`
+        : 'Startet gleich';
+
   const errorText = feedback.type === 'error' ? feedback.text : syncStatus.error;
   const errorDetail = feedback.type === 'error' ? feedback.detail : syncStatus.errorDetail;
 
@@ -253,6 +268,44 @@ export default function SettingsSheet({
             <RefreshCw className={`h-4 w-4 ${syncStatus.syncing ? 'animate-spin text-accent' : ''}`} strokeWidth={1.7} />
             Abgleichen
           </button>
+        </div>
+      )}
+
+      {nextcloud?.enabled && (
+        <div>
+          <div className="flex items-center justify-between gap-3 strip py-3.5">
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-primary">Sicherung aller Apps</p>
+              <p className="mt-0.5 text-sm leading-snug tabular-nums text-secondary" role="status">{backupLine}</p>
+            </div>
+            <button
+              type="button"
+              disabled={cloudBackup.running || syncStatus.offline}
+              onClick={() => cloudBackup.saveNow({ force: true })}
+              className="btn btn-secondary shrink-0"
+            >
+              <CloudUpload className="h-4 w-4" strokeWidth={1.7} />
+              Sichern
+            </button>
+          </div>
+          {savedApps.length > 0 && (
+            <Disclosure open={showApps} onToggle={() => setShowApps((v) => !v)} label="Was in Nextcloud liegt" summary={savedApps.map((a) => a.name).join(', ')}>
+              <ul className="pb-2">
+                {savedApps.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
+                    <span className="text-base text-primary">{a.name}</span>
+                    <span className="text-sm tabular-nums text-secondary">
+                      {a.at ? formatRelativeTime(a.at) : 'noch nicht'}
+                      {a.problem ? ', gerade nicht lesbar' : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="pb-3 text-sm leading-relaxed text-secondary">
+                Die Dateien liegen im Ordner „{FOLDER}“. Von selbst wird nie etwas geladen. Brauchst du eine, wähle in der App „Sicherung laden“ und die neueste Datei mit ihrem Namen.
+              </p>
+            </Disclosure>
+          )}
         </div>
       )}
 

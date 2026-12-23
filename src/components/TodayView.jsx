@@ -68,6 +68,8 @@ export default function TodayView({
   dayClosed = false,
   fieldsMoved = false,
   backupDue = false,
+  cloudTrouble = '', // Sicherung in Nextcloud klappt nicht: der Grund
+  onOpenSettings,
   savedBefore = false
 }) {
   const [showDone, setShowDone] = useState(false);
@@ -267,9 +269,9 @@ export default function TodayView({
       {/* Eilt nie: steht deshalb unten und nicht vor den Aufgaben */}
       {prompt === 'backup' && (
         <Prompt
-          action="Alles sichern"
-          text={savedBefore ? 'Letzte Sicherung vor über einem Monat' : 'Deine Aufgaben liegen nur auf diesem Handy'}
-          onAction={() => window.open('/Tresor/', '_blank', 'noopener')}
+          action="Sicherung ansehen"
+          text={cloudTrouble || (savedBefore ? 'Letzte Sicherung vor über einem Monat' : 'Deine Aufgaben liegen nur auf diesem Handy')}
+          onAction={onOpenSettings}
           onDismiss={onSnoozeBackup}
           dismissLabel="Später sichern"
         />

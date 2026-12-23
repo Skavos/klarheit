@@ -7,10 +7,10 @@ import {
 import { toISODate } from '../utils/dates';
 import { foldOldFields, liftWhenWhere, getDefaultWritableCalendar, getWritableCalendars, hasOldFields, parseVevents } from '../utils/caldav';
 import { withEndDate } from '../utils/events';
-import { readBackupFile } from '../utils/backup';
+import { backupOf, readBackupFile } from '../utils/backup';
 import { createSync, addOp, migrateQueue, opKey } from '../utils/sync';
+import { STORAGE_KEY } from '../utils/storageKeys';
 
-const STORAGE_KEY = 'klarheit_gtd_v2';
 const LEGACY_STORAGE_KEY = 'klarheit_gtd_v1';
 const QUEUE_STORAGE_KEY = 'klarheit_sync_queue_v1';
 const RESCUE_STORAGE_KEY = `${STORAGE_KEY}_unlesbar`;
@@ -630,18 +630,7 @@ export function useLocalStore() {
 
   const exportBackup = useCallback(() => {
     const today = toISODate();
-    // Strip Nextcloud password from exported JSON for safety
-    const safeData = {
-      ...dataRef.current,
-      settings: {
-        ...dataRef.current.settings,
-        lastBackupAt: today,
-        nextcloud: {
-          ...dataRef.current.settings.nextcloud,
-          password: ''
-        }
-      }
-    };
+    const safeData = backupOf(dataRef.current, today);
     commit((prev) => ({
       ...prev,
       settings: { ...prev.settings, lastBackupAt: today }

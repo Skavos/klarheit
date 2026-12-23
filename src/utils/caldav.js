@@ -151,7 +151,7 @@ const withSlash = (href) => (href.endsWith('/') ? href : `${href}/`);
  * Sends a WebDAV/CalDAV request through the Cloudflare Worker proxy.
  * Uses POST + X-HTTP-Method-Override so Cloudflare Free Tier never drops PROPFIND/REPORT.
  */
-export async function davRequest(config, path, { method = 'GET', depth, contentType, body, ifMatch } = {}) {
+export async function davRequest(config, path, { method = 'GET', depth, contentType, body, ifMatch, timeoutMs = 15000 } = {}) {
   const proxyBase = normalizeBaseUrl(config.proxyUrl);
   if (!proxyBase) {
     throw new SyncError('Die Verbindung zu Nextcloud ist nicht fertig eingerichtet.', {
@@ -171,7 +171,7 @@ export async function davRequest(config, path, { method = 'GET', depth, contentT
   if (ifMatch) headers['If-Match'] = ifMatch;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   let res;
   try {
@@ -183,7 +183,7 @@ export async function davRequest(config, path, { method = 'GET', depth, contentT
     });
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new SyncError(UNREACHABLE, { detail: 'Keine Antwort nach 15 Sekunden.' });
+      throw new SyncError(UNREACHABLE, { detail: `Keine Antwort nach ${Math.round(timeoutMs / 1000)} Sekunden.` });
     }
     throw new SyncError(UNREACHABLE, {
       detail: 'Der Cloudflare Worker antwortet nicht. Bleibt das so, prüfe seine Adresse und ob er diese App zulässt.'

@@ -8,7 +8,7 @@ import Chip, { ChipRow } from './ui/Chip';
 import { EventFields, useEventDraft } from './EventSheet';
 import { LIST_OPTIONS } from './TaskSheet';
 import { toISODate, addDays, formatDate } from '../utils/dates';
-import { CONTEXT_TAGS } from '../utils/caldav';
+import { CONTEXT_TAGS, RECURRENCE_OPTIONS } from '../utils/caldav';
 
 const MODES = [
   { value: 'task', label: 'Aufgabe' },
@@ -37,6 +37,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
   const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [waitingFor, setWaitingFor] = useState('');
+  const [details, setDetails] = useState('');
+  const [rrule, setRrule] = useState('');
 
   const eventDraft = useEventDraft({ active: open, restored: preset?.event || null, defaultDate: preset?.eventDate || '', calendars });
 
@@ -51,13 +53,15 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setStartDate(preset?.startDate || '');
     setDueDate(preset?.dueDate || '');
     setWaitingFor(preset?.waitingFor || '');
+    setDetails(preset?.details || '');
+    setRrule(preset?.rrule || '');
     setShowMore(preset?.status === 'waiting');
   }, [open, preset]);
 
   const today = toISODate();
   const canPlan = ['inbox', 'next'].includes(status);
   const isFutureStart = Boolean(canPlan && startDate && startDate > today);
-  const effectiveStatus = (isFutureStart || forToday) && status === 'inbox' ? 'next' : status;
+  const effectiveStatus = (isFutureStart || forToday || rrule) && status === 'inbox' ? 'next' : status;
   const tomorrow = addDays(today, 1);
   const destKey = effectiveStatus === 'next' && isFutureStart ? 'planned' : effectiveStatus;
   const isProject = status === 'projects';
@@ -103,8 +107,11 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       projectId: isProject ? '' : projectId,
       isFocus: forToday && canPlan,
       contexts: isProject ? [] : contexts,
-      startDate: canPlan ? startDate : '',
+      // Eine Serie braucht einen Tag, von dem aus sie weiterläuft
+      startDate: canPlan ? startDate || (rrule && !dueDate ? today : '') : '',
       dueDate,
+      details: details.trim(),
+      rrule: canPlan ? rrule : '',
       waitingFor: effectiveStatus === 'waiting' ? waitingFor.trim() : ''
     });
     onClose();
@@ -118,7 +125,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       onClose={() => {
         // Versehentlich zugetippt? Der Text ist nicht weg, die Snackbar holt ihn zurück
         if (mode === 'task' && title.trim() && title !== preset?.title)
-          onDiscard?.({ ...preset, mode, event: null, title, status, projectId, isFocus: forToday, startDate, dueDate, contexts, waitingFor });
+          onDiscard?.({ ...preset, mode, event: null, title, status, projectId, isFocus: forToday, startDate, dueDate, contexts, waitingFor, details, rrule });
         if (mode === 'event' && eventDraft.draft.title?.trim()) onDiscard?.({ ...preset, mode, event: eventDraft.draft });
         onClose();
       }}
@@ -208,6 +215,26 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                       enterKeyHint="done"
                       className="input"
                     />
+                  )}
+                </Field>
+              )}
+
+              <Field label="Notizen">
+                {(id) => (
+                  <AutoTextarea id={id} minRows={2} value={details} onChange={setDetails} placeholder="Links, Details, Teilschritte" className="input leading-relaxed" />
+                )}
+              </Field>
+
+              {canPlan && (
+                <Field label="Wiederholung">
+                  {(id) => (
+                    <select id={id} value={rrule} onChange={(e) => setRrule(e.target.value)} className="input">
+                      {RECURRENCE_OPTIONS.map((opt) => (
+                        <option key={opt.value || 'none'} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </Field>
               )}

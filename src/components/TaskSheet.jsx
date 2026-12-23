@@ -147,7 +147,8 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         </Field>
       )}
 
-      {!isDone && task.planB && (
+      {/* Wie im Wochenplan: erst wenn der eigentliche Plan steht */}
+      {!isDone && (task.planB || (askWhen && whenWhere.trim())) && (
         <Field label="Falls etwas dazwischenkommt">
           {(id) => (
             <input

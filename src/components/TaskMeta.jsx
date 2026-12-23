@@ -15,6 +15,8 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
   const waiting = variant === 'waiting';
   const soon = addDays(today, 7);
 
+  const dueNow = Boolean(task.dueDate && task.dueDate <= today);
+
   // heute, morgen, Do., 24. Dez.; der Wochentag hilft nur in den nächsten sieben Tagen
   const inWords = (date) =>
     formatDate(date, { relative: true, weekday: date > today && date <= soon }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
@@ -29,7 +31,8 @@ export default function TaskMeta({ task, variant = 'task', projectName = '', sho
     if (planned && planned !== forDay) when.push(plannedGroup ? inWords(planned).replace(/^morgen$/, 'Morgen') : `geplant für ${inWords(planned)}`);
     if (matters(task.dueDate)) {
       // Neben einem geplanten Tag zählt die Frist nur, wenn sie vorher abläuft
-      if (!planned || task.dueDate < planned) when.push(`fällig ${task.dueDate < today ? 'seit ' : ''}${inWords(task.dueDate)}`);
+      // und steht dann vorn, falls die Zeile gekürzt wird
+      if (!planned || task.dueDate < planned) when[dueNow ? 'unshift' : 'push'](`fällig ${task.dueDate < today ? 'seit ' : ''}${inWords(task.dueDate)}`);
     } else if (!planned && matters(task.goalDate)) when.push(`Ziel ${inWords(task.goalDate)}`);
     // Auf heute oder früher gelegt: sagen, warum es dasteht
     if (showPlanned && !task.dueDate && task.startDate && (task.startDate === today || (task.startDate < today && !task.hasRecurrence)))

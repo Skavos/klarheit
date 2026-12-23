@@ -39,7 +39,8 @@ export default function ProjectSheet({
   onToggleDone,
   onSelectTask,
   onDeleteProject,
-  onCompleteProject
+  onCompleteProject,
+  onMakeTask
 }) {
   const confirm = useConfirm();
   const [title, setTitle] = useState('');
@@ -242,6 +243,13 @@ export default function ProjectSheet({
         <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.8} />
         Projekt abschließen
       </button>
+
+      {/* Ein Vertipper bei „Liste“ in der Aufgabe lässt sich auch später noch zurücknehmen */}
+      {linked.length === 0 && (
+        <button type="button" onClick={() => onMakeTask(project)} className="btn btn-ghost w-full">
+          Doch nur eine Aufgabe
+        </button>
+      )}
     </Sheet>
   );
 }

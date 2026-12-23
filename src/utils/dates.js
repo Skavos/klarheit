@@ -220,17 +220,17 @@ function isPlannedOpen(task, today) {
 
 /**
  * „Steht auch an“: [{ task, since }], Ältestes zuerst. Fällig bis heute oder auf heute gelegt;
- * ohne das Wichtige, das hat seinen eigenen Abschnitt.
+ * ohne das Wichtige, das hat seinen eigenen Abschnitt. Läuft eine Frist genau heute ab, steht die Aufgabe
+ * immer da, auch wenn sie für später geplant ist. `staleShown`: Übriges von gestern hat gerade einen Abschnitt.
  */
-export function openOnToday(tasks, today = toISODate()) {
+export function openOnToday(tasks, today = toISODate(), staleShown = true) {
   return tasks
     .filter(
       (t) =>
         t.status !== 'done' &&
-        !isDeferred(t, today) &&
         !isActiveFocusToday(t, today) &&
-        !isUpcomingFocus(t, today) &&
-        !isStaleFocus(t, today)
+        !(staleShown && isStaleFocus(t, today)) &&
+        (t.dueDate === today || !(isDeferred(t, today) || isUpcomingFocus(t, today)))
     )
     .map((task) => {
       if (task.dueDate && task.dueDate <= today) return { task, since: task.dueDate };
@@ -427,6 +427,9 @@ export function buildDays(events, fromIso, count) {
   }
   return days;
 }
+
+// So weit reichen die geladenen Termine vollständig (Nextcloud liefert 14 Tage, der letzte nur angefangen)
+export const DAYS_AHEAD = 13;
 
 /**
  * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }]

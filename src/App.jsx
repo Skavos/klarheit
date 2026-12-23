@@ -5,7 +5,7 @@ import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { tearOff } from './utils/tearOff';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount } from './utils/dates';
+import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, isActiveFocusToday, isStaleTask, isBackupDue, isWeekPlanDue, withGoalDates, planPatch, importantDoneCount, DAYS_AHEAD } from './utils/dates';
 import { computeNextRecurrence, findProjectSteps } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -104,7 +104,6 @@ function AppShell() {
   const inboxCount = useMemo(() => data.tasks.filter((t) => t.status === 'inbox').length, [data.tasks]);
   const activeFocusTasks = useMemo(() => data.tasks.filter((t) => isActiveFocusToday(t, today)), [data.tasks, today]);
   const importantDone = importantDoneCount(tasks, data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : [], today);
-  const freeSlots = Math.max(0, MAX_IMPORTANT - activeFocusTasks.length - importantDone);
   const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
   const selectedTask = useMemo(() => tasks.find((t) => t.id === selectedTaskId) || null, [tasks, selectedTaskId]);
   const selectedProject = useMemo(
@@ -265,7 +264,12 @@ function AppShell() {
     const parentProject = !isProject && task.projectId ? openProjects.find((p) => p.id === task.projectId) : null;
 
     let needsNext = false;
-    let toastText = isProject ? 'Projekt abgeschlossen' : 'Erledigt';
+    const left = isProject ? data.tasks.filter((t) => t.projectId === task.id && t.status !== 'done').length : 0;
+    let toastText = !isProject
+      ? 'Erledigt'
+      : left > 0
+        ? `Projekt abgeschlossen. ${left === 1 ? 'Eine Aufgabe daraus ist' : `${left} Aufgaben daraus sind`} noch offen.`
+        : 'Projekt abgeschlossen';
     if (parentProject) {
       const remaining = data.tasks.map((t) => (t.id === task.id ? { ...t, status: 'done' } : t));
       if (!findProjectSteps(parentProject, remaining, today).hasAnyStep) {
@@ -344,9 +348,17 @@ function AppShell() {
     else store.updateTask(task.id, planPatch(task, date, today));
   };
 
-  const handleApplyFocus = (ids) => {
+  const handleApplyFocus = (ids, removedIds) => {
     setFocusPickerOpen(false);
-    for (const t of data.tasks) if (ids.includes(t.id)) setFocus(t);
+    const previous = [];
+    for (const t of data.tasks) {
+      let res = null;
+      if (removedIds.includes(t.id)) res = store.updateTask(t.id, planPatch(t, '', today));
+      else if (ids.includes(t.id) && !isActiveFocusToday(t, today)) res = setFocus(t);
+      if (res) previous.push(res.previous);
+    }
+    if (removedIds.length > 0)
+      showToast('„Heute wichtig“ geändert', { undoAction: () => previous.forEach((t) => store.restoreTask(t)) });
   };
 
   // Tagesabschluss: Ausgesuchtes gilt morgen als wichtig, der Rest von heute geht zurück in „Zu tun“
@@ -354,6 +366,7 @@ function AppShell() {
     const tomorrow = addDays(today, 1);
     const picked = new Set(ids);
     const previous = [];
+    const closedBefore = data.settings.dayClosedAt;
     for (const t of data.tasks) {
       if (t.status === 'done' || t.status === 'projects') continue;
       const wasPicked = t.isFocus && (t.focusDate || today) <= tomorrow;
@@ -366,13 +379,13 @@ function AppShell() {
       if (res) previous.push(res.previous);
     }
     window.scrollTo(0, 0);
-    if (view === 'today') tearOff(pageRef.current);
+    if (view === 'today' && !dayClosed) tearOff(pageRef.current);
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
-    showToast('Tag abgeschlossen. Schönen Abend.', {
+    showToast(dayClosed ? '„Morgen wichtig“ geändert' : 'Tag abgeschlossen. Schönen Abend.', {
       undoAction: () => {
-        store.updateSettings({ dayClosedAt: '' });
+        store.updateSettings({ dayClosedAt: closedBefore });
         previous.forEach((t) => store.restoreTask(t));
       }
     });
@@ -484,6 +497,12 @@ function AppShell() {
   };
 
   const handleAddTask = (partial) => {
+    // Sind heute schon drei wichtig, steht sie erst einmal unter „Steht auch an“, und die App fragt nach
+    if (partial.isFocus && activeFocusTasks.length >= MAX_IMPORTANT) {
+      const waitingTask = store.addTask({ ...partial, status: 'next', isFocus: false, startDate: today });
+      setFocusNudgeTask(waitingTask);
+      return waitingTask;
+    }
     const created = store.addTask(partial);
     let where = 'In der Inbox';
     if (created.status === 'projects') where = 'Projekt angelegt';
@@ -617,7 +636,6 @@ function AppShell() {
               events={events}
               nextcloud={data.settings.nextcloud}
               importantDone={importantDone}
-              freeSlots={freeSlots}
               onOpenSyncSettings={() => setSettingsOpen(true)}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onOpenUpcoming={setUpcomingDay}
@@ -663,7 +681,8 @@ function AppShell() {
               tab={listsTab}
               onTabChange={setListsTab}
               onToggleDone={handleToggleDone}
-              freeSlots={dayClosed ? 0 : freeSlots}
+              canPick={!dayClosed}
+              importantDone={importantDone}
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
               onSpawnNextAction={handleSpawnNextAction}
@@ -757,8 +776,12 @@ function AppShell() {
         nextcloudConnected={syncStatus.connected}
         onAddTask={handleAddTask}
         onAddEvent={(ev) => {
-          store.addEvent(ev);
-          showToast(`Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}`);
+          const created = store.addEvent(ev);
+          const shownFrom = addDays(ev.date, -DAYS_AHEAD);
+          showToast(
+            `Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}${shownFrom > today ? `, hier zu sehen ab ${formatDate(shownFrom)}` : ''}`,
+            { undoAction: () => store.deleteEvent(created) }
+          );
         }}
       />
 
@@ -767,7 +790,6 @@ function AppShell() {
         onClose={() => setFocusPickerOpen(false)}
         tasks={tasks}
         projects={openProjects}
-        takenSlots={activeFocusTasks.length}
         onApply={handleApplyFocus}
         onCreateNew={() => openCapture({ status: 'next', isFocus: true })}
       />
@@ -836,6 +858,7 @@ function AppShell() {
           onSelectTask={selectItem}
           onDeleteProject={handleDeleteProject}
           onCompleteProject={handleCompleteProject}
+          onMakeTask={(p) => handleMove(p, { status: 'next' }, 'Aufgabe in „Zu tun“')}
         />
       )}
 

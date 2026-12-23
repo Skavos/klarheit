@@ -54,6 +54,10 @@ SEEV sagt voraus, wohin jemand schaut: Auffälligkeit (Salience), Mühe (Effort)
 | **„Geplant“ als eigene Gruppe:** alles, was für einen kommenden Tag ausgesucht oder darauf gelegt ist, mit Tag, die nächsten drei und „N weitere“. | Was entschieden ist, steht nicht mehr zwischen dem, was noch offen ist. |
 | **Kein Stern mehr.** „Heute wichtig“ hat auf den Listen dieselbe Aktion wie auf „Heute“: „Aussuchen“. | Ein Stern heißt anderswo Favorit; was er hier tut, erfuhr man nur durch Ausprobieren. |
 | **Ein Feld „Geplant für“** in der Aufgabe und beim Anlegen. Es ersetzt den Stern-Knopf und „Erst zeigen ab“ und zeigt auch den Tag aus „Woche planen“ und „Tag abschließen“ (`planValue`, `planPatch`). Heute heißt „Heute wichtig“. „Fällig am“ bleibt getrennt: bis wann es fertig sein muss. | Vorher stand „wichtig Do.“ in der Zeile, in der Aufgabe selbst war der Tag nirgends zu sehen oder zu ändern. |
+| **Aktionen verschwinden nicht mehr.** „Heute wichtig“ und „Morgen wichtig“ haben immer „Aussuchen“ oder „Ändern“: Ausgesuchtes ist angehakt, abwählen und tauschen geht dort auch. „Tag abschließen“ steht jederzeit unten auf „Heute“. | Vorher fehlte „Aussuchen“, sobald drei Aufgaben feststanden, und vor 18 Uhr ließ sich der Tag nicht abschließen. |
+| **Nichts ist unauffindbar.** Heute Fälliges steht immer auf „Heute“, auch wenn es für später geplant ist. Geplantes lässt sich auf heute vorziehen, ältere Erledigte lassen sich nachladen, „Nächste Tage“ reicht so weit wie die geladenen Termine, und bei späteren steht beim Speichern, ab wann sie zu sehen sind. | Was man eingetragen hat, muss man wiederfinden, sonst traut man der App nicht. |
+| **Beim Anlegen geht dasselbe wie beim Bearbeiten:** Notizen und Wiederholung. Ein Projekt ohne Schritte lässt sich zurück in eine Aufgabe verwandeln. Wer eine vierte Aufgabe für heute anlegt, wird gefragt wie sonst auch. | Kein Umweg über Anlegen, Suchen und Öffnen. |
+| **Bei sehr großer Schrift** (200 % auf 360 × 640) scrollt das ganze Fenster, wenn Kopf und Knöpfe es sonst füllen. | „Übernehmen“ lag unter dem Bildschirmrand. |
 | **Wörter statt Symbole:** „Verschieben“, „Weglegen“, „Mehr“. „geplant“ statt „wichtig“ bei kommenden Tagen. „Woche planen“ sagt dazu, dass die Tage ein Vorschlag sind. | Man sieht, was ein Knopf tut und woher ein Tag kommt. |
 
 ### Verlässlichkeit: Abgleich, Termine, Serien (22. Dezember 2026)
@@ -73,6 +77,7 @@ Der Abgleich ist neu geschrieben (`src/utils/sync.js`, Regeln stehen oben in der
 | Nach einem Ausfall gab es keinen neuen Versuch, solange die App offen blieb | Nach 30 Sekunden, dann seltener |
 | Beim Umschalten von Aufgabe auf Termin war der Titel weg | Zieht mit um |
 | *Uhrzeiten aus Tasks.org gingen beim Bearbeiten verloren* | Bleiben |
+| Brach das erste Hochladen ab und wurde die Aufgabe danach geändert, galt am nächsten Tag wieder die alte Fassung | Der eigene abgebrochene Versuch überschreibt nichts mehr |
 | *Serien: „2. Montag“, der 31., „noch 3-mal“ und Verschieben wurden falsch gerechnet* | Richtig; einmal verschieben ändert nur dieses eine Mal |
 
 Dazu ein Zufallstest: drei Geräte, abreißende Verbindungen, alles durcheinander. Am Ende muss überall dasselbe stehen, nichts fehlen und nichts doppelt sein (`tests/syncChaos.test.js`).

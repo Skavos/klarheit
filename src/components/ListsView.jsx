@@ -24,6 +24,7 @@ const EMPTY_TEXT = {
 
 // Filter lohnt sich erst, wenn die Liste länger als ein Bildschirm ist
 const FILTER_FROM = 8;
+const DONE_STEP = 20;
 const SHOWN_PLANNED = 3; // wie „Steht auch an“ auf „Heute“: die nächsten drei, der Rest auf Tippen
 
 export function matchesTab(t, tabId, today) {
@@ -38,7 +39,8 @@ export default function ListsView({
   tab,
   onTabChange,
   onToggleDone,
-  freeSlots = 0,
+  canPick = false, // nicht mehr, wenn der Tag abgeschlossen ist
+  importantDone = 0,
   onOpenFocusPicker,
   onSelectTask,
   onSpawnNextAction,
@@ -46,6 +48,7 @@ export default function ListsView({
 }) {
   const [contextFilter, setContextFilter] = useState('');
   const [showDone, setShowDone] = useState(false);
+  const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
   const [showPlanned, setShowPlanned] = useState(false);
 
@@ -82,6 +85,7 @@ export default function ListsView({
   const handleSelectTab = (nextTab) => {
     onTabChange(nextTab);
     setShowDone(false);
+    setDoneLimit(DONE_STEP);
     setContextFilter('');
   };
 
@@ -94,8 +98,7 @@ export default function ListsView({
     () =>
       tasks
         .filter((t) => t.status === 'done' && (t.originList || 'next') === tab)
-        .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
-        .slice(0, 20),
+        .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || '')),
     [tasks, tab]
   );
 
@@ -201,16 +204,15 @@ export default function ListsView({
 
     // „Zu tun“ in Gruppen, immer mit Überschrift
     if (tab === 'next') {
-      const canPick = freeSlots > 0 && !contextFilter;
       const groups = [
-        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today)), canPick],
+        ['Heute wichtig', filteredTasks.filter((t) => isActiveFocusToday(t, today)), canPick && !contextFilter],
         ['Mit Frist', filteredTasks.filter((t) => deadlineOf(t) && !isActiveFocusToday(t, today))],
         ['Ohne Frist', filteredTasks.filter((t) => !deadlineOf(t) && !isActiveFocusToday(t, today))]
       ].filter(([, list, pick]) => list.length > 0 || pick);
       return groups.map(([title, list, pick]) => (
         // „Aussuchen“ wie auf „Heute“: dieselbe Überschrift, dieselbe Aktion
-        <Section key={title} title={title} action={pick && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
-          {list.length > 0 ? rows(list) : <p className="row-text">Noch nichts ausgesucht, höchstens drei.</p>}
+        <Section key={title} title={title} action={pick && (list.length > 0 ? 'Ändern' : 'Aussuchen')} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': list.length > 0 ? 'Heute wichtig ändern' : 'Aufgabe für heute aussuchen' }}>
+          {list.length > 0 ? rows(list) : <p className="row-text">{importantDone > 0 ? 'Das Wichtige für heute ist erledigt.' : 'Noch nichts ausgesucht, höchstens drei.'}</p>}
         </Section>
       ));
     }
@@ -267,10 +269,13 @@ export default function ListsView({
         {doneTasks.length > 0 && (
           <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label="Erledigte">
             <div className="rack">
-              {doneTasks.map((task) => (
+              {doneTasks.slice(0, doneLimit).map((task) => (
                 <TaskRow key={task.id} task={task} onToggleDone={onToggleDone} onSelect={onSelectTask} />
               ))}
             </div>
+            {doneTasks.length > doneLimit && (
+              <Disclosure open={false} onToggle={() => setDoneLimit((n) => n + DONE_STEP)} label="Ältere zeigen" />
+            )}
           </Disclosure>
         )}
       </div>

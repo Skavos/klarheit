@@ -20,14 +20,14 @@ test('Heute: auf heute Gelegtes, Serien ohne Frist und Fälliges erscheinen, jed
       task({ title: 'Serie', startDate: '2026-12-01', hasRecurrence: true, rrule: 'FREQ=MONTHLY' }),
       task({ title: 'morgen', startDate: '2026-12-23' }),
       task({ title: 'überfällig', dueDate: '2026-12-10' }),
-      task({ title: 'fällig, aber erst morgen zeigen', dueDate: today, startDate: '2026-12-23' }),
+      task({ title: 'heute fällig, für morgen geplant', dueDate: today, startDate: '2026-12-23' }),
       task({ title: 'fällig und wichtig', dueDate: today, isFocus: true, focusDate: today }),
       task({ title: 'erledigt', dueDate: today, status: 'done' }),
       task({ title: 'ohne Datum' })
     ],
     today
   ).map((x) => x.task.title);
-  assert.deepEqual(titles, ['Serie', 'überfällig', 'gestern gelegt', 'auf heute gelegt']);
+  assert.deepEqual(titles, ['Serie', 'überfällig', 'gestern gelegt', 'auf heute gelegt', 'heute fällig, für morgen geplant']);
 });
 
 test('Verschieben: eine Frist bleibt Frist, Geplantes wird keine', () => {
@@ -96,6 +96,20 @@ test('„Geplant für“: setzen, verlegen und leeren stimmt immer mit der Anzei
   assert.equal(planPatch(serie, later, today).series, `2026-01-31/${later}`, 'einmal verlegt, die Serie bleibt am alten Tag');
   assert.equal(planPatch(task(starts.wochenplan), later2, today).isFocus, true, 'Ausgesuchtes bleibt beim Verlegen ausgesucht');
   assert.equal(planPatch(task({}), later, today).isFocus, false);
+});
+
+test('Läuft eine Frist heute ab, steht die Aufgabe auf „Heute“, egal was sonst eingestellt ist', () => {
+  const later = '2099-01-05';
+  const plans = [{}, { startDate: later }, { isFocus: true, focusDate: later }, { startDate: '2020-01-01' }];
+  for (const status of ['inbox', 'next', 'waiting', 'someday', 'projects'])
+    for (const plan of plans)
+      assert.equal(openOnToday([task({ status, dueDate: today, ...plan })], today).length, 1, `${status} ${JSON.stringify(plan)}`);
+  // Überfälliges, für das schon ein späterer Tag feststeht, drängelt nicht
+  assert.equal(openOnToday([task({ dueDate: '2020-01-01', isFocus: true, focusDate: later })], today).length, 0);
+  // Übriges von gestern hat morgens einen eigenen Abschnitt, abends nicht
+  const stale = [task({ dueDate: today, isFocus: true, focusDate: '2020-01-01' })];
+  assert.equal(openOnToday(stale, today).length, 0);
+  assert.equal(openOnToday(stale, today, false).length, 1);
 });
 
 // --- Serien ---

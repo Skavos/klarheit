@@ -114,8 +114,10 @@ export function createSync({ store, normalizeTask, onStatus = () => {}, now = ()
 
     const mergeWith = (remote) => {
       const theirs = parseTask(nc, remote);
-      // Ohne gemeinsamen Stand gilt das Neuere, bei gleichem Tag das hier
-      const base = work.rawIcs ? parseTask(nc, { ics: work.rawIcs, href: href || remote.href }) : theirs.updatedAt > work.updatedAt ? work : theirs;
+      // Ohne gemeinsamen Stand gilt das Neuere, bei gleichem Tag das hier. Liegt dort unser eigener abgebrochener
+      // Versuch, gilt immer das hier: Das Datum darin ist nur der Zeitpunkt des Hochladens
+      const newerThere = theirs.updatedAt > work.updatedAt && !op.sent?.includes(remote.href);
+      const base = work.rawIcs ? parseTask(nc, { ics: work.rawIcs, href: href || remote.href }) : newerThere ? work : theirs;
       work = normalizeTask({ ...mergeEdits(TASK_FIELDS, base, work, theirs), rawIcs: remote.ics });
       href = remote.href;
       etag = remote.etag;

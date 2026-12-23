@@ -54,11 +54,10 @@ export default function TodayView({
   events,
   nextcloud,
   importantDone = 0,
-  freeSlots = 0,
   onOpenSyncSettings,
   onOpenFocusPicker,
   onOpenUpcoming,
-  onOpenDayClose,
+  onOpenDayClose, // jederzeit unten, ab 18 Uhr als Hinweis oben; danach „Ändern“
   onPlanWeek,
   onSnoozeWeekPlan,
   onSnoozeBackup,
@@ -105,7 +104,8 @@ export default function TodayView({
   const stale = useMemo(() => tasks.filter((t) => isStaleFocus(t, today)), [tasks, today]);
 
   // Steht auch an: Fälliges und auf heute Gelegtes, Ältestes zuerst
-  const open = useMemo(() => openOnToday(tasks, today), [tasks, today]);
+  const evening = new Date().getHours() >= 18;
+  const open = useMemo(() => openOnToday(tasks, today, !evening), [tasks, today, evening]);
   const late = useMemo(() => open.filter(({ task, since }) => since < today && task.status !== 'projects').map(({ task }) => task), [open, today]);
   // Was heute schon oben steht, muss unter „Nächste Tage“ nicht noch einmal kommen
   const laterTasks = useMemo(() => tasks.filter((t) => !isActiveFocusToday(t, today)), [tasks, today]);
@@ -118,7 +118,7 @@ export default function TodayView({
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
 
   const prompt = pickPrompt({
-    evening: new Date().getHours() >= 18,
+    evening,
     dayClosed,
     hasTasks: tasks.length > 0,
     staleCount: stale.length,
@@ -173,7 +173,7 @@ export default function TodayView({
     return (
       <div className="flex flex-1 flex-col gap-4">
         {eventsSection}
-        <Section title="Morgen wichtig">
+        <Section title="Morgen wichtig" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose}>
           {important.length === 0 ? (
             <p className="row-text">Noch nichts ausgesucht. Das geht auch morgen früh.</p>
           ) : (
@@ -264,7 +264,7 @@ export default function TodayView({
         </Section>
       )}
 
-      <Section title="Heute wichtig" action={freeSlots > 0 && 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Aufgabe für heute aussuchen' }}>
+      <Section title="Heute wichtig" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Heute wichtig ändern' : 'Aufgabe für heute aussuchen' }}>
         {important.length > 0 && (
           <div className="rack">
             {important.map((task) => (
@@ -342,6 +342,13 @@ export default function TodayView({
             {pastEvents.length > 0 && <EventList events={pastEvents} onSelectEvent={onSelectEvent} showCalendarName={showCalendarName} />}
           </div>
         </Disclosure>
+      )}
+
+      {/* Wer früher fertig ist, muss nicht bis zum Hinweis um 18 Uhr warten */}
+      {prompt !== 'close' && tasks.length > 0 && (
+        <button type="button" onClick={onOpenDayClose} className="btn btn-ghost -mt-2 self-start -ml-3">
+          Tag abschließen
+        </button>
       )}
 
       {/* Nur solange die App leer ist; danach steht es in den Einstellungen */}

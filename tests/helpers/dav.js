@@ -1,4 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom';
+import { toISODate } from '../../src/utils/dates.js';
 import { createSync, addOp } from '../../src/utils/sync.js';
 import { discoverCollections, autoMapTaskLists } from '../../src/utils/caldav.js';
 
@@ -156,7 +157,7 @@ function device(config, { nextcloud = {}, tasks = [], events = [] } = {}) {
   const api = (kind) => ({
     add(item) {
       const id = item.id || `id-${Math.random().toString(36).slice(2)}`;
-      const full = kind === 'task' ? normalize({ status: 'inbox', originList: item.status || 'inbox', updatedAt: '2026-12-22', createdAt: '2026-12-22', ...item, id }) : { uid: id, href: '', rawIcs: '', endDate: item.date, isRecurring: false, deletable: true, description: '', location: '', ...item, id };
+      const full = kind === 'task' ? normalize({ status: 'inbox', originList: item.status || 'inbox', updatedAt: toISODate(), createdAt: toISODate(), ...item, id }) : { uid: id, href: '', rawIcs: '', endDate: item.date, isRecurring: false, deletable: true, description: '', location: '', ...item, id };
       data = { ...data, [collection(kind)]: [full, ...data[collection(kind)]] };
       queue = addOp(queue, { kind, id, action: 'put' });
       return id;

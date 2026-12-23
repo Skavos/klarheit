@@ -106,7 +106,8 @@ test('Anderswo gelöscht, hier inzwischen bearbeitet: die Bearbeitung geht nicht
 test('Verbindung bricht nach dem Anlegen ab: beim nächsten Mal nicht doppelt', async () => {
   const w = await world();
   const a = w.device();
-  a.task.add({ title: 'Einmal' });
+  // Vor Tagen angelegt, erst heute hochgeladen: Trotzdem zählt, was hier danach geändert wurde
+  a.task.add({ title: 'Einmal', updatedAt: '2020-01-01' });
   w.rules.push({ method: 'PUT', dropAfter: true });
   assert.equal(await a.sync(), false);
   assert.match(a.status.error, /nicht erreichbar/);

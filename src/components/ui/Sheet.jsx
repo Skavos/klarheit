@@ -94,7 +94,8 @@ export default function Sheet({
           SIZES[size]
         } ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >
-        <Tag {...(Tag === 'form' ? formProps : {})} className="flex min-h-0 flex-1 flex-col">
+        <Tag {...(Tag === 'form' ? formProps : {})} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          {/* Sonst scrollt nur der Inhalt. Bei großer Schrift, wenn Kopf und Fuß allein schon füllen, das ganze Fenster */}
           {/* Heftleiste wie am Kalenderblatt */}
           <div className="flex h-[18px] shrink-0 items-center justify-center bg-[var(--sheet-edge)]" aria-hidden="true">
             <span className="h-[3px] w-9 bg-[var(--sheet-staple)]" />
@@ -122,7 +123,7 @@ export default function Sheet({
             </header>
           )}
 
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 ${bodyClassName}`}>
+          <div className={`min-h-[5rem] flex-1 overflow-y-auto px-5 pb-5 ${bodyClassName}`}>
             {children}
           </div>
 

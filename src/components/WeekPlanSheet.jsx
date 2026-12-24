@@ -28,7 +28,7 @@ const SHORT_LIST = 6;
 /**
  * Woche planen: aussuchen, was fertig werden soll, dann jedem einen Tag geben. Die Termine stehen beim Tag dabei.
  * An dem Tag ist es wichtig; „Fällig“ ändert sich nie. Höchstens drei am Tag, wie überall.
- * Wochenplanung und „Wann und wo“: siehe docs/UX-PRUEFUNG.md.
+ * Wochenplanung und „Wann und wo“: siehe docs/ENTSCHEIDUNGEN.md.
  */
 export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard, from, tasks, events, onAddTask, onPlan }) {
   const today = toISODate();

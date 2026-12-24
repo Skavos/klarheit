@@ -10,7 +10,7 @@ import { toISODate, addDays, isActiveFocusToday, wasImportant, isDeferred, sortE
 /**
  * Tagesabschluss: sehen, was geschafft ist, und festlegen, was morgen zählt.
  * Offenes von heute ist vorausgewählt; ein konkreter Plan für Unerledigtes entlastet den Kopf
- * (Masicampo & Baumeister 2011, Smit 2016, siehe docs/UX-PRUEFUNG.md).
+ * (Masicampo & Baumeister 2011, Smit 2016, siehe docs/ENTSCHEIDUNGEN.md).
  */
 export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask, onCloseDay }) {
   const today = toISODate();

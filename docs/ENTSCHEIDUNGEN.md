@@ -1,0 +1,95 @@
+# Entscheidungen
+
+Was entschieden wurde und warum. Es gilt immer nur, was hier steht, ältere Fassungen sind eingearbeitet. Regeln stehen in [AGENTS.md](../AGENTS.md), Geprüftes in [UX-PRUEFUNG.md](UX-PRUEFUNG.md).
+„Nutzer“ heißt: ausdrücklich so gewünscht. Alles stammt aus Dezember 2026.
+
+## Wie es dazu kam
+
+Klarheit war zuerst zu voll und hatte zu viele Begriffe (Fokus, geplant für, Zieldatum, erst zeigen ab, Wochencheck). Dann wurde es zu stark gekürzt: „Woche planen“, „Aufräumen“ und „Wann und wo“ fielen weg und fehlten.
+Das Ergebnis der Rückmeldung: **Gestört hatten getrennte Begriffe, langes Suchen und volle Seiten, nicht die Funktionen selbst.** Tasks.org ist Anregung, nicht Ziel.
+
+## Aufgaben und Planen
+
+| Entscheidung | Grund |
+| :--- | :--- |
+| Nur zwei Tage: Start und Fällig | Nutzer: „Geplant für“, „Nachfragen am“, „Erst zeigen ab“, „Zieldatum“ waren nicht auseinanderzuhalten. Tasks.org hat auch nur diese zwei. |
+| „Verschieben“ ändert nur den Start | Es überschrieb früher die echte Frist. |
+| Begonnenes bleibt auf „Heute“, bis es erledigt oder verschoben ist | Nutzer: Es verschwand nach sieben Tagen, darauf kann man sich nicht verlassen. |
+| Höchstens drei „Heute wichtig“, die vierte fragt nach | Drei ist eine Faustregel, keine gemessene Zahl. Die Grenze soll man sehen, nicht als Fehler erleben. |
+| „Ändern“ steht immer da, auch bei drei | Nutzer: Der Knopf war weg, sobald drei ausgesucht waren. |
+| „Steht auch an“ zeigt drei Zeilen und „weitere“ | Wertvoll, aber nicht so wichtig wie das Ausgesuchte. |
+| „Später“ nie auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
+| Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
+| Ein Projekt hat nur „Fällig“ | Mit „wichtig“ belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
+| Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, „Fällig“ bleibt. Kein eigener Hinweis. |
+| Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Zu tun und Projekte 14 Tage, Warten 7, Später 30 (`RESTING`). |
+| „Wann und wo“ freiwillig, ein eigenes Feld | Nutzer: hat gefehlt. Steht in Nextcloud als Zeile in der Beschreibung und kommt von dort zurück. |
+| Tag abschließen ab 18 Uhr, nach dem letzten Termin, spätestens 21 Uhr | Nutzer mag es sehr. Ein Knopf, der den ganzen Tag dasteht, wurde ausprobiert und wieder entfernt. |
+| Suche über alle Listen | Etwas wiederzufinden hieß vorher, jede Liste zu öffnen. |
+| „Nächste Tage“ in Worten, 13 Tage weit | So weit werden Termine geladen. Liegt ein neuer Termin später, sagt es die Rückmeldung. |
+
+## Oberfläche
+
+| Entscheidung | Grund |
+| :--- | :--- |
+| Ein Abschnitt sieht überall gleich aus: kräftige Linie, Überschrift, höchstens eine Aktion rechts | Unübersichtlich war es, weil Abschnitte und Zeilen dieselbe feine Linie hatten und dieselbe Aktion mal hier, mal dort stand (SEEV). |
+| „Heute“ passt auf einen Bildschirm | Nutzer: scrollen wegen ein paar Punkten ist unbefriedigend. |
+| Wörter statt Symbole, Navigation nur mit Wörtern | Ein Stern heißt anderswo Favorit. Was er hier tat, erfuhr man nur durch Ausprobieren. |
+| Alle Angaben offen als Zeilen, nichts hinter „Weitere Details“ | Gelernt wird nur einmal, beim Anlegen und Bearbeiten gleich. |
+| „Schließen“ statt „Fertig“ im Aufgabenfenster | „Fertig“ klang nach erledigt. |
+| Rückgängig bleibt 7 Sekunden | In allen eigenen Apps gleich. |
+| Die Tastatur gilt nur als offen, wenn ein Textfeld aktiv ist | Eine falsche Messung der Bildhöhe blendete die Navigation bis zum nächsten Start aus. |
+| Aussehen „Abreißkalender“ | Nutzer: Das alte (Creme, Terrakotta, Serifen, Inter) sah nach KI aus. Ein Kalenderblatt ist vertraut und sagt ohne Erklärung, dass es um heute geht. |
+
+## Verlässlichkeit: Fehler, die nicht wiederkommen dürfen
+
+Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `tests/`.
+
+- **Abgleich:** Eine Änderung aus Tasks.org ging verloren, wenn dieselbe Aufgabe hier geändert wurde. Schnell Einsortiertes lag doppelt in Nextcloud. Eine abgelehnte Änderung hielt alles an. Das erste Verbinden löschte, was es nur auf dem Handy gab.
+  Eine geladene Sicherung wurde sofort überschrieben. Der eigene abgebrochene Versuch galt als neuer und schlug eine neuere Änderung.
+- **Termine:** Mehrtägige schrumpften beim Bearbeiten auf einen Tag. Rückgängig wirkte nur in Nextcloud. Anlegen ging in ausgeblendete Kalender.
+- **Serien:** „2. Montag“, der 31., „noch 3-mal“ und einmaliges Verschieben wurden falsch gerechnet. Uhrzeiten aus Tasks.org gingen verloren.
+- **Tippen:** Eine neue Version lud die Seite mitten im Satz neu. Entwürfe waren weg, wenn Android die App beendete. Getipptes ohne „+“ verschwand bei „Fertig“. Eine Änderung aus Nextcloud wurde vom nächsten Buchstaben überschrieben.
+- **Speicher:** Zwei offene Fenster überschrieben sich. Unlesbare Daten wurden durch Beispiele ersetzt. „Beispieldaten laden“ löschte den Nextcloud-Zugang.
+- **Tageswechsel:** Nach einer Nacht im Hintergrund stand noch gestern oben.
+
+## Sicherung aller Apps
+
+| Entscheidung | Grund |
+| :--- | :--- |
+| Jede App bettet `sichern.html` ein | Das Passwort bleibt in Klarheit, die Regeln stehen an einem Ort, keine andere App spricht mit einem Server. Klarheit muss nicht offen sein. |
+| Nur in eine Richtung, laden nur von Hand | Nutzer: Ein alter Stand darf nie einen neuen auf dem Handy ersetzen, auch nicht nach langer Zeit offline. |
+| Jede Sicherung ist eine neue Datei, zurückgelesen und verglichen | Eine Sicherung, die man nicht lesen kann, ist keine. |
+| Aufheben: je Tag 14 Tage, je Monat 12 Monate, jeweils die neueste und die größte | Auch ein versehentlich geleerter Stand verdrängt so den guten nicht. |
+| Der Ordner `App-Sicherungen` wird einmal von Hand angelegt | Der Worker lässt keine neuen Ordner zu, und ihn zu ändern hieße neu einfügen. |
+| Calm Launcher ist nicht dabei | Er hat absichtlich kein Internet. |
+
+## Verworfen, nicht wieder vorschlagen
+
+- **Zeitfenster, Modus und Filter** („Deep“, „Leicht“, „Unterwegs“): ein Feld mehr, kein Nutzen im Alltag.
+- **Ausweichplan** („Falls etwas dazwischenkommt“): zu viel auf einmal, gehört bei Bedarf in die Beschreibung.
+- **„N-mal verschoben“ und „Kleiner machen“:** wirkt wie ein Vorwurf.
+- **Geratene Projektschritte** über Stichwörter: rieten falsch, und das merkt man nicht.
+- **Wochencheck und Hinweis auf die Wochenplanung:** überladen und drängend.
+- **Gezeichneter Wochenstreifen:** Uhrzeiten waren nicht zu lesen.
+- **Stern bei „Heute wichtig“, Zahlen an den Listen, leere Balken als freie Plätze.**
+- **Hervorgehobenes Datumsfeld** nach „Morgen“ oder „Montag“: wirkte wie doppelt ausgewählt.
+- **Streifen der Fluglotsen** als Aussehen: Das Vorbild war nicht zu erkennen.
+- **APK statt PWA:** Der Worker lässt nur die Web-Adresse zu, die App würde leer starten, und Updates kämen nicht mehr von selbst.
+- **Strengere CSP nachrüsten:** vom Nutzer als zu viel Aufwand abgelehnt.
+- **Eigene Notizen und Erinnerungen:** machen Obsidian und Tasks.org.
+
+## Studien und wofür sie stehen
+
+Gelesen wurden meist nur Zusammenfassungen und Auszüge.
+
+- **Abends für morgen planen** nimmt störende Gedanken an Unerledigtes ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/)) und hilft beim Abschalten ([Smit 2015](https://bps.org.uk/research-digest/heres-simple-way-improve-your-worklife-boundaries), 103 Beschäftigte). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). Steht für „Tag abschließen“.
+- **Zu Wochenbeginn planen** verringerte in einem Feldexperiment Unerledigtes und Grübeln ([Uhlig u. a. 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10952538/), 208 Beschäftigte). Für das bloße Durchsehen aller Listen gibt es so einen Beleg nicht. Steht für „Woche planen“.
+- **Ein breiterer Blick auf kommende Tage** macht Pläne besser: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 % ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). Pläne mit Blick auf Störungen halten besser ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). Steht für „Nächste Tage“ mit Terminen und Aufgaben zusammen.
+- **Wenn-dann-Pläne wirken** ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). Steht für „Wann und wo“, freiwillig und nur wo es passt.
+- **Wiederholtes Verschieben** spricht eher für bestehende Absicht als für Aufgeben ([24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Steht dafür, nichts daraus zu machen.
+- **Vertraut und wenig Unruhe** gefällt in Sekundenbruchteilen am besten ([Tuch u. a. 2012](https://research.google/pubs/pub38315/)). Steht für das eine Kalenderblatt.
+- **Papier wegwerfen** ließ Gedanken weniger nachwirken ([Briñol u. a. 2012](https://www.psychologicalscience.org/news/releases/bothered-by-negative-unwanted-thoughts-just-throw-them-away.html)). Dass das auch für ein gezeichnetes Blatt gilt, ist nicht belegt.
+- **Humanistische Schriften** sind auf einen Blick etwas besser lesbar ([kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)). Steht für Commissioner.
+- **Auswahl:** Zu viel davon schadet nicht immer ([Scheibehenne 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf)). Weniger Listen und Filter hier vor allem wegen des Platzes.
+- **GTD als Ganzes ist nicht belegt**, gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/). Belegt sind Teile: aufschreiben, konkret planen. Planen hängt stärker mit Wohlbefinden als mit Leistung zusammen ([158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)).

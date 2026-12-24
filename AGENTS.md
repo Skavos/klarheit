@@ -1,0 +1,83 @@
+# AGENTS.md – Klarheit
+
+Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud und damit auch mit Tasks.org. Oberfläche und Kommentare deutsch.
+
+## Leitidee
+**Morgens sehen, was heute zählt, und sich darauf verlassen können.** Klarheit muss sich gegenüber Tasks.org lohnen: alles übersichtlich planen, im Zweifel schnell nachsehen und neu ordnen. „Heute“ steht im Mittelpunkt, die Listen sind Vorrat. Grundlage ist GTD, aber nur, soweit es im Alltag hilft.
+
+## Zusammenarbeit (in allen Apps gleich)
+- **Vor jeder Änderung: lohnt sie sich?** Gilt auch, wenn der Nutzer sie selbst vorschlägt, und für eigene Vorschläge. „Never change a running system“: Was läuft, bleibt, wenn der Nutzen nicht klar größer ist.
+  1. **Zweck:** Hilft sie dem, wofür die App da ist, oder schadet sie ihm?
+  2. **Risiko:** Was könnte dabei kaputtgehen (Daten, Bedienung, Offline, Updates)?
+  3. **Aufwand:** Lohnt sie sich, obwohl die App dadurch komplexer wird? Geht es einfacher oder ganz ohne?
+
+  Spricht etwas dagegen: erst kurz und ehrlich sagen und eine Empfehlung geben, dann den Nutzer entscheiden lassen. Spricht nichts dagegen: einfach machen, ohne Rückfrage.
+- **Eigenes Urteil:** Nicht sofort zustimmen. Bei einem Einwand neu prüfen und begründen, auch wenn das Ergebnis „bleibt so“ heißt.
+- **Belege vor Gefühl:** Studien und Messungen entscheiden, mit Quelle und ehrlicher Grenze. Vorher in `docs/ENTSCHEIDUNGEN.md` nachsehen: Verworfenes nicht wieder vorschlagen.
+- **Nichts ungefragt entfernen:** Funktionen und gewohnte Abläufe erst nach Rückfrage streichen. Geht es um Logik oder Bedienung, bleibt das Aussehen.
+- **Verlass geht vor:** Daten gehen nie verloren, alte Sicherungen bleiben lesbar, alles läuft offline. Speicherformate nur erweitern.
+- **Diktierte Nachrichten:** Namen und Fachwörter kommen oft falsch an. Sinngemäß verstehen, die Deutung kurz nennen, nur bei echter Unklarheit fragen.
+- **Antworten an den Nutzer:** deutsch, kurz, einfache Wörter. Immer sagen, was geprüft ist und was nicht (das echte Handy meist nicht).
+- **Sichtbare Änderungen** erst als Bild zeigen (hell, dunkel, kleines Handy), wenn sie mehr als eine Kleinigkeit sind.
+- **Git:** Oft arbeiten mehrere Chats gleichzeitig. Vor dem Anfangen und vor jedem Push `git fetch` und `origin/main` zusammenführen, nie überschreiben, nie force-push. Ein Push auf `main` geht sofort aufs Handy: nur, wenn der Nutzer es in diesem Chat erlaubt hat. Danach den Lauf in GitHub Actions abwarten und Bescheid sagen, wenn es online ist. Commits deutsch: was sich ändert und warum.
+- **Öffentliches Repo:** nie echte Daten, Namen, Adressen (auch nicht von Nextcloud oder Worker), Schlüssel oder Persönliches aus Chats in Code, Tests, Bildern oder Doku.
+- **Doku mitziehen:** Ändert sich eine Regel, hier den alten Satz ersetzen, keinen zweiten anhängen. Gründe und Verworfenes gehören nach `docs/ENTSCHEIDUNGEN.md`. Diese Datei bleibt unter 200 Zeilen.
+
+## Aussehen und Texte (in allen Apps gleich)
+- **Kein KI-Look, der wichtigste Wunsch:** keine Floskeln, keine Erklärtexte zur Oberfläche, keine Verläufe, Schatten, Pillen, Kästen um alles oder farbigen Balken links, keine Allerweltsschrift, kein Creme mit Terrakotta, kein Lila. Das Aussehen kommt aus der Sache der App: eigen, aber schlicht und ruhig.
+- **Gleiches gleich, Verschiedenes verschieden**, im Aussehen und in den Wörtern. Jede Funktion hat genau einen Platz und einen Namen.
+- **SEEV** (Salience, Effort, Expectancy, Value): Häufiges und Wichtiges auffällig und nah am Daumen, Seltenes weiter weg oder zugeklappt, alles dort, wo man es erwartet. **CRAP** (Contrast, Repetition, Alignment, Proximity) für die Anordnung.
+- **Nicht überladen:** eine gefüllte Hauptaktion je Seite, höchstens ein Hinweis, nichts zweimal sagen, kein Scrollen wegen ein paar Punkten. Aber nie etwas verstecken, das der Nutzer geplant oder eingetragen hat.
+- **Nichts ändert sich still:** Ein Knopf tut nur, was darauf steht. Ändert sich noch etwas mit, steht es am Knopf oder in der Rückmeldung. „Rückgängig“ statt Rückfrage.
+- **Belohnen statt bestrafen:** keine Tages-Serien, keine Münzen, kein Schuldgefühl, nie Rot für Versäumtes. Nichts beschönigen und nichts behaupten, was nicht stimmt.
+- **Texte:** kurz, alltägliches Deutsch, keine halben Übersetzungen, kein Zuspruch. Wörter statt Zeichen: keine „→“, „…“, „·“, „✓“ und keine Gedankenstriche in der Oberfläche.
+
+## Klarheit: Begriffe und Regeln
+Der Nutzer hat diese Begriffe selbst festgelegt. Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
+- **Eine Aufgabe** hat Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Bei Bedarf Wann und wo, Projekt, Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten.
+- **Start:** ab dann steht sie auf „Heute“, bis sie erledigt oder verschoben ist. Nichts verschwindet von selbst.
+- **Fällig:** eine echte Frist. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. „Verschieben“ ändert immer nur den Start, bei Serien nur dieses eine Mal.
+- **Heute wichtig:** höchstens drei, gilt einen Tag, lässt sich immer ändern, auch wenn drei ausgesucht sind.
+- **Steht auch an:** alles, was begonnen hat, fällig ist oder früher wichtig war, und nicht bei „Heute wichtig“ steht.
+- **Später** ist Someday/Maybe: steht nie auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas wichtig, kommt es nach „Zu tun“.
+- **Projekt:** hat nur „Fällig“. Seine Aufgaben ohne eigene Frist zeigen das Datum des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
+- **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen wichtig ist. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
+- **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Listen“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
+- **Höchstens ein Hinweis** auf „Heute“ (`pickPrompt`): Tag abschließen, Angaben umgezogen, Willkommen zurück, Sicherung. Sonst keine Anstöße.
+- Weitere Wörter: Eingang (nicht Inbox), Zu tun, Warten, Nächste Tage, Suchen, Sicherung, Abgleichen, Darstellung.
+
+## Bedienung
+- „Heute“ passt an einem normalen Tag auf einen Bildschirm (412 × 830). Ein Scrollen um ein paar Punkte stört, lieber eine Zeile weniger. Volle Tage und große Schrift scrollen, statt etwas zu verstecken.
+- Feste Reihenfolge auf „Heute“: Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. Die Navigation unten ist immer da.
+- Aktionen stehen als Wort da, nicht als Symbol zum Raten. Kein Stern. Eine Aktion, die es einmal gibt, darf nicht je nach Zustand verschwinden.
+- Höchstens eine Zusatzzeile je Aufgabe. Uhrzeiten von Terminen müssen lesbar sein.
+- **Eingetipptes geht nie verloren:** Entwürfe bleiben über Schließen und Neuladen, Zutippen lässt sich zurücknehmen, neue Versionen übernehmen nie mitten im Tippen (`main.jsx`).
+- Notizen gehören nach Obsidian, Erinnerungen macht Tasks.org. Beides nicht nachbauen.
+
+## Gestaltung „Abreißkalender“
+Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
+- Ein weißes Blatt pro Tag auf grünem Karton, nur Linien statt Kästen. Kräftige Linie = Abschnitt, feine = Zeile. „Tag abschließen“ reißt das Blatt ab, sonst bewegt sich nichts von selbst.
+- Schwarz druckt und ist die Hauptaktion. Grün ist alles, was man antippen kann. Rot ist nur die Zahl am Sonntag, nie eine Aufgabe.
+- Besley nur für Datum und Überschriften, Commissioner für alles, was man liest. Keine Rundungen.
+- Dunkel passt zum Launcher Calm, nichts blitzt beim Wechseln hell auf.
+- Haupttext ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse ≥ 3:1 (Test). Tippziele ≥ 44 px, bedienbar bei 200 % Schrift.
+
+## Technik
+- React 18, JavaScript (kein TypeScript), Vite, Tailwind 3, vite-plugin-pwa. Tests mit `node --test`. Neue Abhängigkeiten nur mit Grund.
+- **Abgleich** (`src/utils/sync.js`): Die sechs Regeln oben in der Datei gelten. Kurz: Die Warteschlange merkt sich nur, was hinaus muss, nie den Inhalt. Alles nacheinander. Schreiben nur mit If-Match. Änderungen von beiden Seiten werden zusammengeführt (`merge.js`). Was nie oben war, löscht das Laden nie.
+- **Tasks.org muss weiter passen:** Listennamen (`Inbox`, `Next Actions`, `Projekte`, `Waiting for`, `Someday/Maybe`) und das Schlagwort `Fokus` in Nextcloud nie ändern. Lesen allein lädt nichts hoch. Unbekannte Angaben bleiben erhalten.
+- **Nie ändern:** `klarheit_gtd_v2` (`STORAGE_KEY`), `klarheit_sync_queue_v1`, `nextcloud-sicherung` mit seinen Feldern, `App-Sicherungen`. Unlesbarer Speicher wird beiseitegelegt, nie überschrieben.
+- Zwei offene Fenster dürfen sich nicht überschreiben: vor dem Speichern übernehmen, was das andere geschrieben hat.
+- **Der Worker** (`cloudflare-worker/worker.js`) läuft beim Nutzer und wird von Hand eingefügt. Änderungen daran vermeiden und vorher ansagen. Er kann keine Ordner anlegen.
+- **Sicherung aller Apps** (`sichern.html`, `src/utils/cloudBackup.js`, Formate in `src/utils/apps.js`): nur in eine Richtung, nie etwas überschreiben, jede Datei zurücklesen. Neue App oder neue Pflichttabelle: in `apps.js` eintragen und im Test. Nie eine fremde Datenbank anlegen.
+- Keine Adresse, kein Passwort und kein Nutzername im Code. Zugangsdaten liegen nur im Speicher des Browsers und nie in einer Sicherung.
+
+## Prüfen
+- Vor jedem Commit: `npm test`, `npm run build`.
+- Änderungen am Abgleich zusätzlich mit `tests/syncChaos.test.js` (drei Geräte, abreißende Verbindung) und gegen einen echten CalDAV-Server (`KLARHEIT_DAV`, siehe `tests/helpers/dav.js`).
+- Änderungen an „Heute“: hell, dunkel, 360 × 640, 412 × 830, 200 % Schrift, Tastatur offen und zu, Zurück-Geste.
+
+## Wo steht was
+- `README.md`: was die App kann, Einrichtung, Sicherung aller Apps
+- `docs/ENTSCHEIDUNGEN.md`: Entscheidungen, Verworfenes, Studien. **Vor einer Änderung den Abschnitt zum Bereich lesen.**
+- `docs/UX-PRUEFUNG.md`: was geprüft ist, was nicht, Plan für Tests mit Menschen

@@ -12,7 +12,7 @@ import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus,
 
 export const LIST_OPTIONS = Object.entries(LIST_NAMES).map(([value, label]) => ({ value, label }));
 
-/** Kein Muss: Wer sich Zeit und Ort vornimmt, macht es eher (docs/UX-PRUEFUNG.md) */
+/** Kein Muss: Wer sich Zeit und Ort vornimmt, macht es eher (docs/ENTSCHEIDUNGEN.md) */
 export const WHEN_WHERE_HINT = 'z. B. nach dem Essen';
 
 /** Beschriftung des Schalters: sagt den Tag dazu, wenn es nicht um heute geht. */

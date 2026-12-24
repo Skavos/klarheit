@@ -514,6 +514,25 @@ test('Beckenrand: genau der Spielstand, den das Spiel wieder laden kann, und ers
   assert.deepEqual(await w.names(), before, 'ohne neues Duell keine neue Datei');
 });
 
+test('Am Zug: genau der Spielstand, den das Spiel wieder laden kann, und erst nach der ersten Aufgabe oder Partie', async () => {
+  phone();
+  const set = (more) => localStorage.setItem('amzug', JSON.stringify({ format: 'amzug-spielstand', v: 1, tasks: 0, games: [], sound: true, ...more }));
+  set({});
+  const { w, backup, later } = await setUp(alone('amzug'));
+  await backup.run();
+  assert.deepEqual(await w.names(), [], 'noch nichts gespielt');
+  for (const more of [{ tasks: 1 }, { tasks: 0, games: [{ id: 1 }] }, { tasks: 9, games: [{ id: 1 }] }]) {
+    later(60_000);
+    set(more);
+    await backup.run();
+    assert.deepEqual(await w.latest('amzug'), JSON.parse(localStorage.getItem('amzug')));
+  }
+  const before = await w.names();
+  later(60_000);
+  await backup.run();
+  assert.deepEqual(await w.names(), before, 'ohne neue Aufgabe keine neue Datei');
+});
+
 test('Man sieht, welche App gerade dran ist, und am Ende nie eine hängende Anzeige', async () => {
   phone();
   await Promise.all([kilo(), recall(), bjj()]);

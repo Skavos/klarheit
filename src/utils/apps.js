@@ -185,4 +185,15 @@ const beckenrand = {
   }
 };
 
-export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand];
+/** Wie „Kopieren“ im Spiel. Vor der ersten Aufgabe und der ersten Partie gibt es nichts zu sichern. */
+const amzug = {
+  id: 'amzug',
+  name: 'Am Zug',
+  async read() {
+    const raw = localStorage.getItem('amzug');
+    const file = raw ? JSON.parse(raw) : null;
+    return file?.tasks > 0 || file?.games?.length > 0 ? { content: file, file } : null;
+  }
+};
+
+export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand, amzug];

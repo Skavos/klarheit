@@ -4,6 +4,7 @@ import '@fontsource-variable/commissioner/wght.css';
 import App from './App.jsx';
 import './index.css';
 import { isSheetOpen } from './components/ui/Sheet';
+import { setUpPress } from './utils/press';
 import { registerSW } from 'virtual:pwa-register';
 
 // Updates holen: beim Öffnen, beim Zurückkehren und stündlich. Eine neue Version wartet, bis die App im
@@ -31,6 +32,7 @@ function updateIfQuiet() {
 }
 document.addEventListener('visibilitychange', updateIfQuiet);
 
+setUpPress();
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />

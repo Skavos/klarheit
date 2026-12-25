@@ -54,6 +54,9 @@ Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit D
 | Rückgängig bleibt 7 Sekunden | In allen eigenen Apps gleich. |
 | Die Tastatur gilt nur als offen, wenn ein Textfeld aktiv ist | Eine falsche Messung der Bildhöhe blendete die Navigation bis zum nächsten Start aus. |
 | Aussehen „Sehtafel“ in Schwarz, Weiß und Orange | Nutzer hat es aus drei Entwürfen und mehreren Farben gewählt. Das Kalenderblatt davor war ihm nicht aufgeräumt genug, das erste Aussehen (Creme, Terrakotta) sah nach KI aus. Auf einer Sehtafel sagt die Größe, was zuerst kommt, und Klarheit heißt scharf sehen. |
+| Ist alles Ausgesuchte erledigt, wird der Satz dazu scharf | Der beste Moment des Tages stand vorher einfach da. Es ist dieselbe Bewegung wie beim Tagesabschluss und passt zum Namen. Belohnt wird, dass man fertig ist, nicht jeder Haken. Sofortige Belohnungen halten eher bei einem Vorhaben als ferne ([Woolley und Fishbach](https://www.chicagobooth.edu/media-relations-and-communications/press-releases/implement-immediate-rewards-as-you-pursue-that-long-term-goal), fünf Untersuchungen, keine zu Apps). |
+| Was der Finger trifft, antwortet sofort | Gemessen mit einem Tipp von 60 ms: Vorher war nichts zu sehen. Am besten wirkt eine Antwort nach 30 bis 85 ms ([Kaaresoja 2016](https://theses.gla.ac.uk/7075/)). |
+| Kein Ton beim Abhaken | Abgehakt wird auch in der Vorlesung, und Töne aus dem Browser achten nicht auf „lautlos“. |
 
 ## Verlässlichkeit: Fehler, die nicht wiederkommen dürfen
 

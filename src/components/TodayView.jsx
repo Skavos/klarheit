@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { X, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import DayEvents from './DayEvents';
@@ -104,6 +104,9 @@ export default function TodayView({
     () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))).sort(byDate),
     [tasks, dayClosed, day, today]
   );
+  // „Erledigt, was heute zählt.“ wird nur scharf, wenn eben noch etwas offen war, nicht bei jedem Öffnen
+  const wasOpen = useRef(false);
+  if (important.length > 0) wasOpen.current = true;
   // Darunter, ohne Aussuchen: Frist an diesem Tag, fester Tag, Wiederholung
   const fixed = useMemo(() => fixedTasks(tasks, day), [tasks, day]);
   const list = useMemo(() => suggestions(tasks, today, since), [tasks, today, since]);
@@ -218,7 +221,7 @@ export default function TodayView({
             </div>
           )}
           {important.length === 0 && importantDone === 0 && <p className="row-text">Nichts ausgesucht.</p>}
-          {important.length === 0 && importantDone > 0 && <p className="task-big pb-3">Erledigt, was heute zählt.</p>}
+          {important.length === 0 && importantDone > 0 && <p className={`task-big pb-3 ${wasOpen.current ? 'sharpen' : ''}`}>Erledigt, was heute zählt.</p>}
         </Section>
       )}
       <div className="chart-line" />

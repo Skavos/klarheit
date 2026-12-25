@@ -69,7 +69,7 @@ export default function TaskCheck({ done = false, onToggle, label, big = false, 
       onClick={handleClick}
       aria-label={label || (done ? 'Als offen markieren' : 'Abhaken')}
       aria-pressed={shownDone}
-      className={`relative z-10 flex min-h-[48px] w-[44px] shrink-0 items-start justify-start self-stretch ${big ? 'pt-[11px]' : 'pt-[12px]'} ${className}`}
+      className={`check relative z-10 flex min-h-[48px] w-[44px] shrink-0 items-start justify-start self-stretch ${big ? 'pt-[11px]' : 'pt-[12px]'} ${className}`}
     >
       <Ring done={shownDone} size={big ? 27 : 22} />
     </button>

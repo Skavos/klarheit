@@ -67,7 +67,7 @@ Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
 - Unter dem Ausgesuchten liegt eine einzige orange Linie, wie auf der Tafel beim Augenarzt. Sonst trennt nur Abstand, keine Linien zwischen Zeilen, keine Kästen.
 - Schwarz ist Text und Hauptaktion. Orange ist die Linie und alles, was man antippen kann, nie etwas Versäumtes. Rot nur für Löschen und Störungen.
 - Eine Schrift: Commissioner. Rund ist nur, was man abhakt oder aussucht, und das Plus.
-- „Tag abschließen“ stellt scharf: Heute verschwimmt, morgen wird klar (`refocus.js`). Sonst bewegt sich nichts von selbst.
+- Scharf stellen ist die eine Bewegung: beim „Tag abschließen“ verschwimmt heute und morgen wird klar (`refocus.js`), und nach dem letzten Ausgesuchten wird „Erledigt, was heute zählt.“ scharf. Sonst bewegt sich nichts von selbst. Was der Finger trifft, antwortet sofort (`press.js`). Kein Ton.
 - Dunkel passt zum Launcher Calm, nichts blitzt beim Wechseln hell auf.
 - Haupttext ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse ≥ 3:1 (Test). Tippziele ≥ 44 px, bedienbar bei 200 % Schrift.
 

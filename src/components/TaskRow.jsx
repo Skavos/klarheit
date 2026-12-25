@@ -71,7 +71,7 @@ export default function TaskRow({
           className="absolute inset-0"
         />
 
-        <div className={`pointer-events-none flex min-w-0 flex-1 ${big ? 'flex-col py-2' : 'flex-wrap items-baseline gap-x-3 py-[11px]'}`}>
+        <div className={`pointer-events-none relative flex min-w-0 flex-1 ${big ? 'flex-col py-2' : 'flex-wrap items-baseline gap-x-3 py-[11px]'}`}>
           <p className={`strike min-w-0 break-words ${big ? 'task-big' : 'flex-[1_1_9rem] text-[1.0625rem] leading-snug'} ${isDone ? 'text-muted line-through' : 'text-primary'}`}>
             <LinkText text={task.title} />
             {task.hasRecurrence && <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />}

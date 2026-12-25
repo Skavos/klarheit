@@ -12,7 +12,9 @@
  *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
  *   - Eine Schrift: Commissioner.
  *   - Rund ist nur, was abgehakt oder ausgesucht wird, und das Plus. Alles andere ist eckig oder nur Text.
- *   - „Tag abschließen“ stellt scharf: Heute verschwimmt, morgen wird klar. Sonst bewegt sich nichts von selbst.
+ *   - Scharf stellen ist die eine Bewegung: „Tag abschließen“ lässt heute verschwimmen und morgen klar werden, und ist
+ *     das letzte Ausgesuchte abgehakt, wird „Erledigt, was heute zählt.“ scharf. Sonst bewegt sich nichts von selbst.
+ *   - Was der Finger trifft, antwortet sofort (press.js): Zeilen werden hinterlegt, Wörter blasser, Knöpfe geben nach.
  *   - Keine Schatten, keine Verläufe.
  *
  * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse und Linie ≥ 3:1.
@@ -294,6 +296,57 @@
     overflow: hidden;
     transition: height 200ms ease, opacity 160ms ease;
   }
+  .sharpen {
+    animation: sharpen 700ms ease-out;
+  }
+}
+@keyframes sharpen {
+  from {
+    filter: blur(11px);
+  }
+}
+
+/* Unter dem Finger: sofort da, nur der Rückweg braucht einen Moment */
+button,
+label {
+  transition: opacity 120ms ease-out;
+}
+.btn {
+  transition: scale 130ms ease-out, opacity 120ms ease-out;
+}
+.plus > span {
+  transition: scale 130ms ease-out;
+}
+[data-down] {
+  opacity: 0.5;
+  transition-duration: 0ms;
+}
+.btn[data-down],
+.plus[data-down],
+.check[data-down] {
+  opacity: 1;
+}
+.btn[data-down] {
+  scale: 0.97;
+}
+.btn[data-down]:not(.btn-primary, .btn-danger-solid) {
+  background-color: var(--bg-surface-elevated);
+}
+.plus[data-down] > span {
+  scale: 0.9;
+  transition-duration: 0ms;
+}
+/* Der Kreis fängt an sich zu füllen, noch bevor der Finger wieder weg ist */
+.check[data-down] .tick:not(.tick-done) .fill {
+  transform: scale(0.45);
+  transition-duration: 60ms;
+}
+/* Zeilen: hinterlegt bis an den Rand wie die aufgeklappte (kein Schatten, nur breiter als die Zeile) */
+button.w-full[data-down]:not(.btn),
+.strip > div > button[data-down]:not(.check) {
+  opacity: 1;
+  background-color: var(--bg-surface-elevated);
+  box-shadow: -20px 0 var(--bg-surface-elevated), 20px 0 var(--bg-surface-elevated);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -301,6 +354,14 @@
   .tick path,
   .row-out {
     transition: none;
+  }
+  .sharpen {
+    animation: none;
+  }
+  .btn[data-down],
+  .plus[data-down] > span {
+    scale: 1;
+    opacity: 0.75;
   }
 }
 

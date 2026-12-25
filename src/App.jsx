@@ -682,7 +682,7 @@ function AppShell() {
               type="button"
               onClick={() => openCapture(null)}
               aria-label="Neu"
-              className="ml-auto flex w-14 items-center justify-end active:opacity-70"
+              className="plus ml-auto flex w-14 items-center justify-end"
             >
               <span className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-focus text-on-accent">
                 <Plus className="h-6 w-6" strokeWidth={2.2} />

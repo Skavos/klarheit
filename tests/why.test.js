@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedText, rowNote, whyHere } from '../src/utils/why.js';
+import { addedText, rowNote, whereNow, whyHere } from '../src/utils/why.js';
 import { computeNextRecurrence } from '../src/utils/caldav.js';
 import { addDays, importantText, isActiveFocusToday, planPatch } from '../src/utils/dates.js';
 import { groupOf, nextOnToday, onDay } from '../src/utils/today.js';
@@ -119,6 +119,16 @@ test('Nach „Tag abschließen“ geht es überall um morgen', () => {
   assert.equal(groupOf(task(planPatch(task(), tomorrow, today)), tomorrow), 'today');
   assert.equal(rowNote(task({ startDate: tomorrow }), { today, forDay: tomorrow, search: true }).text, 'morgen');
   assert.equal(rowNote(task({ startDate: '2026-12-16' }), { today, forDay: tomorrow, group: 'comes' }).text, 'Mi.');
+});
+
+test('Unter einem Projekt ohne Zeile in der Liste steht, wo das Nächste ist', () => {
+  const says = (fields, day = today) => whereNow(task(fields), today, day);
+  assert.equal(says({ isFocus: true, focusDate: today }), 'steht auf „Heute“');
+  assert.equal(says({ startDate: '2026-12-15' }), 'kommt morgen');
+  assert.equal(says({ startDate: '2026-12-15' }, '2026-12-15'), 'kommt morgen');
+  assert.equal(says({ startDate: '2026-12-16' }), 'kommt am Mi., 16. Dez.');
+  assert.equal(says({ status: 'waiting' }), 'liegt in „Warten“');
+  assert.equal(says({ status: 'someday', dueDate: '2026-12-16' }), 'liegt in „Irgendwann“');
 });
 
 test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', () => {

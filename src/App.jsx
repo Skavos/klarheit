@@ -291,7 +291,7 @@ function AppShell() {
 
   // Aus „Irgendwann“ heraus: Mit einem Tag gehört sie wieder in die Liste, sonst käme sie nie auf „Heute“
   const wake = (task) => (task.status === 'someday' ? { status: 'next' } : {});
-  const handleWake = (task) => handleMove(task, { status: 'next' }, inList('next'));
+  const handleWake = (task) => handleMove(task, { status: 'next' }, addedText({ ...task, status: 'next' }, today, shownDay));
   const handlePark = (task) => handleMove(task, parkPatch(), inList('someday'));
 
   // Ausgesucht wird für den Tag, den die erste Seite zeigt. Sonst läge es nach dem Abschließen auf einer Seite, die man nicht mehr sieht

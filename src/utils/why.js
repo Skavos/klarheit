@@ -1,5 +1,5 @@
 import { formatDate, dayInWords, addDays, isActiveFocusToday, toISODate } from './dates.js';
-import { fixedOn, groupOf, inList, nextOnToday } from './today.js';
+import { LIST_NAMES, fixedOn, groupOf, inList, nextOnToday } from './today.js';
 
 /*
  * `day` ist überall der Tag, den die erste Seite zeigt: heute, nach „Tag abschließen“ morgen.
@@ -47,6 +47,14 @@ export function addedText(task, today = toISODate(), day = today) {
   const next = task.status === 'someday' ? '' : nextOnToday(task, day);
   if (next && next === day) return day === today ? 'Steht auf „Heute“' : isActiveFocusToday(task, day) ? 'Für morgen ausgesucht' : 'Kommt morgen auf „Heute“';
   return `${inList(task.status)}${next ? `, kommt ${on(next, today)} auf „Heute“` : ''}`;
+}
+
+/** Unter einem Projekt, von dem gerade nichts in der Liste liegt: wo das Nächste steht */
+export function whereNow(task, today = toISODate(), day = today) {
+  const next = nextOnToday(task, day);
+  if (next && next === day && day === today) return 'steht auf „Heute“';
+  if (next && groupOf(task, day) !== 'waiting') return `kommt ${on(next, today)}`;
+  return `liegt in „${LIST_NAMES[task.status]}“`;
 }
 
 const SOON = 7;

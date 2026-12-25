@@ -152,6 +152,35 @@ export function groupTasks(tasks, today = toISODate()) {
   return LIST_GROUPS.map((g) => ({ ...g, tasks: tasks.filter((t) => groupOf(t, today) === g.id).sort(order[g.id]) })).filter((g) => g.tasks.length > 0);
 }
 
+/**
+ * Die Liste, wie sie dasteht: { due, free, comes, waiting, someday }. In `due` und `free` ist jede Zeile entweder
+ * { task } oder { project, steps, next }: Was zu einem Projekt gehört, steht zusammen, das Datum nur einmal.
+ * Ein Projekt steht dort, wo seine früheste Frist hingehört, auch wenn die nur eine seiner Aufgaben hat.
+ *   next   das Nächste, wenn von einem Projekt gerade nichts in der Liste liegt, sonst null
+ */
+export function listByProject(tasks, day = toISODate()) {
+  const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'projects');
+  const groups = Object.fromEntries(groupTasks(open, day).map((g) => [g.id, g.tasks]));
+  const steps = new Map(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, []]));
+  const rows = (id) =>
+    (groups[id] || []).flatMap((task) => {
+      if (!steps.has(task.projectId)) return [{ task, date: deadlineOf(task) }];
+      steps.get(task.projectId).push(task);
+      return [];
+    });
+  const due = rows('due');
+  const free = rows('free');
+  const projects = tasks.filter((t) => steps.has(t.id)).sort(newestFirst);
+  for (const project of projects) {
+    const own = steps.get(project.id);
+    const date = [project.dueDate, ...own.map((t) => t.dueDate)].filter(Boolean).sort()[0] || '';
+    const next = own.length > 0 ? null : groupTasks(open.filter((t) => t.projectId === project.id), day)[0]?.tasks[0] || null;
+    (date ? due : free).push({ project, steps: own, next, date });
+  }
+  due.sort((a, b) => a.date.localeCompare(b.date));
+  return { due, free, comes: groups.comes || [], waiting: groups.waiting || [], someday: groups.someday || [] };
+}
+
 /** Der letzte Tag in [since, day), an dem sie auf „Heute“ stand und offen blieb, sonst '' */
 export function leftFrom(task, day, since = dayBefore(day)) {
   const first = [since, addDays(day, -KEEP_SKIPS)].sort().pop();

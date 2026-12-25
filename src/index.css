@@ -122,6 +122,13 @@
   .strip-open {
     @apply mx-[-20px] bg-elevated px-[20px] sm:mx-[-12px] sm:px-[12px];
   }
+  /* Aufgaben unter ihrem Projekt: eingerückt, die angetippte trotzdem über die ganze Breite */
+  .steps > .strip {
+    padding-left: 16px;
+  }
+  .steps > .strip-open {
+    @apply pl-[36px] sm:pl-[28px];
+  }
   .row-text {
     @apply pb-3 text-[0.9375rem] leading-snug text-secondary;
   }

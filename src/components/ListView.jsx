@@ -1,15 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { MetaRow, MetaItem } from './ui/Meta';
+import Sheet from './ui/Sheet';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { toISODate, byDate } from '../utils/dates';
-import { LIST_NAMES, groupTasks } from '../utils/today';
-import { rowNote } from '../utils/why';
+import { toISODate } from '../utils/dates';
+import { LIST_NAMES, listByProject } from '../utils/today';
+import { rowNote, whereNow } from '../utils/why';
 import { searchTasks } from '../utils/search';
 
-const SHOWN = 5; // so viele je Gruppe auf einen Blick, der Rest auf Tippen
 const DONE_STEP = 20;
 const MAX_RESULTS = 40;
 
@@ -47,122 +46,126 @@ function Search({ tasks, rowProps, onClose }) {
   );
 }
 
-function ProjectRow({ project, tasks, today, onSelect, onAdd }) {
-  const steps = tasks.filter((t) => t.projectId === project.id && t.status !== 'done');
-  const first = groupTasks(steps, today)[0]?.tasks[0];
-  const note = rowNote(project, { today });
+/** Ein Projekt mit dem, was davon in der Liste liegt. Der Name öffnet das Projekt, die Frist steht nur hier. */
+function ProjectBlock({ project, steps, next, today, forDay, rowProps, onSelect, onAdd }) {
+  const note = rowNote(project, { today, forDay, group: 'due' });
   return (
-    <div className="strip flex items-stretch">
-      <button type="button" onClick={() => onSelect(project)} className="min-w-0 flex-1 py-[11px] text-left hover:bg-elevated">
-        <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 break-words text-[1.0625rem] leading-snug text-primary">{project.title}</span>
-          {note.text && <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-primary">{note.text}</span>}
-        </span>
-        <MetaRow className="!text-[0.9375rem]">
-          <MetaItem>{steps.length === 0 ? 'Keine offenen Aufgaben' : steps.length === 1 ? '1 Aufgabe offen' : `${steps.length} Aufgaben offen`}</MetaItem>
-          {first && <MetaItem className="text-muted">{first.title}</MetaItem>}
-        </MetaRow>
+    <div className="py-2">
+      <button type="button" onClick={() => onSelect(project)} aria-label={`${project.title}, Projekt öffnen`} className="flex min-h-[44px] w-full flex-wrap items-baseline gap-x-3 py-[11px] text-left hover:bg-elevated">
+        <span className="min-w-0 flex-[1_1_9rem] break-words text-[1.0625rem] font-bold leading-snug text-primary">{project.title}</span>
+        {note.text && <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-primary">{note.text}</span>}
       </button>
-      {steps.length === 0 && (
-        <button type="button" onClick={() => onAdd(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="text-btn">
-          Neue Aufgabe
-        </button>
+      {steps.length > 0 ? (
+        <div className="rack steps">
+          {steps.map((task) => (
+            // Eine eigene Frist steht an der Aufgabe, die vom Projekt nur oben
+            <TaskRow key={task.id} {...rowProps(task)} projectName="" group={task.dueDate ? 'due' : 'free'} />
+          ))}
+        </div>
+      ) : (
+        <div className="-mt-1.5 flex flex-wrap items-center justify-between gap-x-3 pl-4">
+          <p className="py-1 text-[0.9375rem] leading-snug text-muted">{next ? `${next.title}, ${whereNow(next, today, forDay || today)}` : 'Keine offenen Aufgaben'}</p>
+          {!next && (
+            <button type="button" onClick={() => onAdd(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="word tap -mr-2.5 ml-auto">
+              Neue Aufgabe
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
+/** Seltenes am Ende: Name und was darin liegt, wie bei „Nächste Tage“. Ein Tipp öffnet es als Fenster. */
+function Drawer({ label, tasks, onOpen }) {
+  return (
+    <button type="button" onClick={onOpen} aria-label={`${label} öffnen`} className="flex min-h-[44px] w-full items-baseline gap-3 py-[11px] text-left text-[0.9375rem] leading-snug hover:bg-elevated">
+      <span className="w-[8.25rem] shrink-0 font-semibold text-primary">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-muted">
+        {tasks
+          .slice(0, 5)
+          .map((t) => t.title)
+          .join(', ')}
+      </span>
+    </button>
+  );
+}
+
+const DRAWERS = [
+  { id: 'waiting', label: LIST_NAMES.waiting },
+  { id: 'comes', label: 'Kommt von selbst' },
+  { id: 'someday', label: LIST_NAMES.someday },
+  { id: 'done', label: 'Erledigte' }
+];
+
 /**
- * Die Liste: alles, was nicht auf „Heute“ steht. Fristen oben, der Rest darunter, beides kurz gehalten.
- * Was man selten braucht, liegt zugeklappt am Ende. Eingang und „Next Actions“ aus Nextcloud stehen hier zusammen.
+ * Die Liste: alles, was nicht auf der ersten Seite steht. Fristen oben, der Rest darunter, alles offen, Projekte mit
+ * ihren Aufgaben zusammen. Seltenes liegt am Ende hinter je einer Zeile. Eingang und „Next Actions“ aus Nextcloud
+ * stehen hier zusammen.
  */
 export default function ListView({ tasks, projectNames, searching, onCloseSearch, onSelectTask, onAddToProject, onNewProject, rowActions }) {
-  const [open, setOpen] = useState({}); // Gruppe → aufgeklappt
+  const [drawer, setDrawer] = useState(''); // was gerade als Fenster offen ist
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
   // Nach „Tag abschließen“ zeigt die erste Seite morgen: Was heute offen blieb, liegt dann schon hier
-  const day = rowActions.forDay || today;
+  const { forDay } = rowActions;
 
-  const projects = useMemo(() => tasks.filter((t) => t.status === 'projects').sort(byDate), [tasks]);
-  const done = useMemo(() => tasks.filter((t) => t.status === 'done').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || '')), [tasks]);
-  const groups = useMemo(() => Object.fromEntries(groupTasks(tasks.filter((t) => t.status !== 'done' && t.status !== 'projects'), day).map((g) => [g.id, g])), [tasks, day]);
+  const lists = useMemo(
+    () => ({
+      ...listByProject(tasks, forDay || today),
+      done: tasks.filter((t) => t.status === 'done').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+    }),
+    [tasks, forDay, today]
+  );
 
   const rowProps = (task) => ({ task, projectName: projectNames[task.projectId] || '', onSelect: onSelectTask, ...rowActions });
-  const toggle = (id) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }));
 
   if (searching) return <Search tasks={tasks} rowProps={rowProps} onClose={onCloseSearch} />;
 
-  const visible = (g) => {
-    // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
-    const shown = open[g.id] || g.tasks.length <= SHOWN + 1 ? g.tasks : g.tasks.slice(0, SHOWN);
-    return (
-      <Section key={g.id} title={g.label}>
+  const section = (id, title) =>
+    lists[id].length > 0 && (
+      <Section title={title}>
         <div className="rack">
-          {shown.map((task) => (
-            <TaskRow key={task.id} {...rowProps(task)} group={g.id} />
-          ))}
+          {lists[id].map(({ task, project, steps, next }) =>
+            project ? (
+              <ProjectBlock key={project.id} {...{ project, steps, next, today, forDay, rowProps }} onSelect={onSelectTask} onAdd={onAddToProject} />
+            ) : (
+              <TaskRow key={task.id} {...rowProps(task)} group={id} />
+            )
+          )}
         </div>
-        {shown.length < g.tasks.length && <Disclosure open={false} onToggle={() => toggle(g.id)} label={`${g.tasks.length - shown.length} weitere`} />}
       </Section>
     );
-  };
 
-  const folded = (id, label, content) => (
-    <Disclosure key={id} open={Boolean(open[id])} onToggle={() => toggle(id)} label={label}>
-      {content}
-    </Disclosure>
-  );
-  const foldedGroup = (id) =>
-    groups[id] &&
-    folded(
-      id,
-      groups[id].label,
-      <div className="rack">
-        {groups[id].tasks.map((task) => (
-          <TaskRow key={task.id} {...rowProps(task)} group={id} />
-        ))}
-      </div>
-    );
+  const opened = DRAWERS.find((d) => d.id === drawer);
+  const inside = opened ? lists[drawer].slice(0, drawer === 'done' ? doneLimit : undefined) : [];
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {!groups.due && !groups.free && <p className="text-[0.9375rem] leading-relaxed text-secondary">Hier ist gerade nichts. Mit + schreibst du etwas auf.</p>}
-      {groups.due && visible(groups.due)}
-      {groups.free && visible(groups.free)}
+      {lists.due.length === 0 && lists.free.length === 0 && (
+        <p className="text-[0.9375rem] leading-relaxed text-secondary">Hier ist gerade nichts. Mit + schreibst du etwas auf.</p>
+      )}
+      {section('due', 'Mit Frist')}
+      {section('free', 'Ohne Frist')}
+      <button type="button" onClick={onNewProject} className="word -ml-2.5 -mt-2 self-start">
+        Neues Projekt
+      </button>
 
       <div>
-        {projects.length > 0 &&
-          folded(
-            'projects',
-            LIST_NAMES.projects,
-            <>
-              <div className="rack">
-                {projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} tasks={tasks} today={today} onSelect={onSelectTask} onAdd={onAddToProject} />
-                ))}
-              </div>
-              <button type="button" onClick={onNewProject} className="word -ml-2.5">
-                Neues Projekt
-              </button>
-            </>
-          )}
-        {foldedGroup('waiting')}
-        {foldedGroup('comes')}
-        {foldedGroup('someday')}
-        {done.length > 0 &&
-          folded(
-            'done',
-            'Erledigte',
-            <>
-              <div className="rack">
-                {done.slice(0, doneLimit).map((task) => (
-                  <TaskRow key={task.id} {...rowProps(task)} />
-                ))}
-              </div>
-              {done.length > doneLimit && <Disclosure open={false} onToggle={() => setDoneLimit((n) => n + DONE_STEP)} label="Ältere zeigen" />}
-            </>
-          )}
+        {DRAWERS.filter((d) => lists[d.id].length > 0).map((d) => (
+          <Drawer key={d.id} label={d.label} tasks={lists[d.id]} onOpen={() => setDrawer(d.id)} />
+        ))}
       </div>
+
+      <Sheet open={Boolean(opened)} onClose={() => setDrawer('')} title={opened?.label} size="lg">
+        {inside.length === 0 && <p className="pb-4 text-[0.9375rem] text-secondary">Hier ist gerade nichts.</p>}
+        <div className="rack">
+          {inside.map((task) => (
+            <TaskRow key={task.id} {...rowProps(task)} group={drawer === 'done' ? '' : drawer} />
+          ))}
+        </div>
+        {drawer === 'done' && lists.done.length > doneLimit && <Disclosure open={false} onToggle={() => setDoneLimit((n) => n + DONE_STEP)} label="Ältere zeigen" />}
+      </Sheet>
     </div>
   );
 }

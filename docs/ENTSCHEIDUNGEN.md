@@ -22,6 +22,8 @@ Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit D
 | Nur zwei Angaben zur Zeit: Frist und fester Tag | Nutzer: Bei Start und Fällig war unklar, welche Frist gilt, und ob ein Startdatum überhaupt sinnvoll ist. In Nextcloud bleiben es DTSTART und DUE, Tasks.org merkt nichts. |
 | „Anderer Tag“ ändert nur den festen Tag und öffnet gleich den Kalender des Handys | „Verschieben“ überschrieb früher die echte Frist. Der Nutzer plant fast nie Tage voraus, darum gibt es keine Knöpfe „Morgen“ und „Montag“ mehr. |
 | Eine Liste statt Eingang und fünf Reiter | Nutzer. Einsortieren war Arbeit ohne Nutzen. In Nextcloud bleiben alle Listen, wie sie sind; Neues geht dort nach `Next Actions` statt in die `Inbox`. |
+| In der Liste steht alles offen, Projekte mit ihren Aufgaben zusammen | Nutzer, aus drei Entwürfen. Vorher gab es bis zu sieben Stellen zum Aufklappen, alle orange: Das Seltene fiel mehr auf als die Aufgaben, und „6 weitere“ versteckte welche. Bei Aufgaben mit der Frist vom Projekt stand dreimal dasselbe Datum und nie, wozu sie gehören. Nachteil: Die Liste ist länger. |
+| Seltenes am Ende der Liste zeigt eine Vorschau und öffnet sich als Fenster | Man sieht ohne Tippen, ob es sich lohnt, hineinzuschauen, und beim Schließen ist man wieder genau dort, wo man war. Sieht aus wie „Nächste Tage“, weil es dasselbe tut. |
 | Sind drei ausgesucht, fragt die vierte nach; „Ändern“ steht immer da | Die Grenze soll man sehen, nicht als Fehler erleben. Der Knopf war einmal weg, sobald drei ausgesucht waren. |
 | „Irgendwann“ nie von selbst auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
 | Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
@@ -87,6 +89,7 @@ Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `
 - **Stern, Zahlen an den Listen, leere Balken als freie Plätze.**
 - **Alles Offene bleibt auf „Heute“ stehen, bis es verschoben ist,** und die Gruppen „Mit Datum“, „Startet später“, „Steht auch an“: Das war die Verwaltung, die gestört hat.
 - **„Dann mach es morgen“** als Antwort auf „heute nicht“: verschiebt den Druck nur um einen Tag.
+- **Andere Formen der Liste:** alles einfach nach Datum (man sieht nicht, was zusammengehört), Projekte als eine Zeile (Aufgaben erst nach einem Tipp), Fristen und feste Tage gemischt nach Tagen (eng, und die beiden waren schwer zu unterscheiden), fünf je Gruppe und der Rest unter „weitere“.
 - **Nach Bereichen ordnen** (Uni, Haushalt) und **eine feste Tagesliste, die abends zugeht**, als Grundlage: beide vorgestellt, nicht gewählt. Bereiche wären wieder Einsortieren.
 - **Sammelaktion „Älteres verschieben“ nach einer Pause:** nicht mehr nötig, es staut sich nichts an.
 - **Streifen der Fluglotsen** als Aussehen: Das Vorbild war nicht zu erkennen.

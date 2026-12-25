@@ -1,7 +1,7 @@
 import React from 'react';
 import { quickDates, toISODate } from '../../utils/dates';
 
-/** Tage als Wörter zum Antippen: Heute, Morgen, Montag, Datum. „Datum“ öffnet den Kalender des Handys. */
+/** Tage als Wörter zum Antippen: Heute, Morgen, Montag, Anderer Tag. Der letzte öffnet den Kalender des Handys. */
 export default function DateWords({ label, value = '', skipToday = false, onChange }) {
   const quick = quickDates(toISODate()).filter((q) => !(skipToday && q.id === 'today'));
   return (
@@ -12,7 +12,7 @@ export default function DateWords({ label, value = '', skipToday = false, onChan
         </button>
       ))}
       <span className="word relative">
-        Datum
+        Anderer Tag
         <input
           type="date"
           aria-label={`${label}: Datum im Kalender wählen`}

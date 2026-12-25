@@ -8,7 +8,7 @@ import { MetaRow, MetaItem } from './ui/Meta';
 import { useReveal } from '../hooks/useReveal';
 import { useOpenRow } from '../hooks/useOpenRow';
 import { formatDate, isActiveFocusToday, toISODate } from '../utils/dates';
-import { rowNote, whyHere } from '../utils/why';
+import { groupOf, rowNote, whyHere } from '../utils/why';
 
 /**
  * Eine Zeile, überall gleich: Kreis, Titel, rechts höchstens eine Angabe.
@@ -40,14 +40,17 @@ export default function TaskRow({
   const list = showList && task.status !== 'next' ? LIST_NAMES[isDone ? task.originList : task.status] : '';
   const note = rowNote(task, { today, forDay, onToday, list, projectName });
 
+  // Hat sie schon einen Tag, wird verschoben, sonst bekommt sie einen
+  const planned = groupOf(task, today) !== 'undated';
+
   const act = (fn) => {
     setOpened(false);
     fn();
   };
   // Alles Weitere, was eingetragen ist und in der Zeile nicht steht
   const facts = [
-    task.dueDate && `Fällig ${formatDate(task.dueDate, { weekday: true, today })}`,
-    !task.dueDate && task.goalDate && `Projekt fällig ${formatDate(task.goalDate, { today })}`,
+    task.dueDate && `Frist ${formatDate(task.dueDate, { weekday: true, today })}`,
+    !task.dueDate && task.goalDate && `Frist vom Projekt ${formatDate(task.goalDate, { today })}`,
     task.whenWhere?.trim(),
     projectName,
     list
@@ -102,9 +105,9 @@ export default function TaskRow({
               <LinkText text={task.details.trim()} />
             </p>
           )}
-          <p className="mt-3 text-sm text-muted">{['Start', task.hasRecurrence && 'nur dieses Mal', asleep && 'kommt dann in „Zu tun“'].filter(Boolean).join(', ')}</p>
+          <p className="mt-3 text-sm text-muted">{[planned ? 'Verschieben auf' : 'Tag', task.hasRecurrence && 'nur dieses Mal', asleep && 'kommt dann in „Zu tun“'].filter(Boolean).join(', ')}</p>
           <div className="words -mt-1">
-            <DateWords skipToday={onToday || isActiveFocusToday(task, today)} label="Start" value={task.startDate} onChange={(d) => act(() => onMoveTask(task, d))} />
+            <DateWords skipToday={onToday || isActiveFocusToday(task, today)} label="Tag" value={task.startDate} onChange={(d) => act(() => onMoveTask(task, d))} />
           </div>
           <div className="words -mt-1">
             <button type="button" onClick={() => onSelect(task)} className="word">

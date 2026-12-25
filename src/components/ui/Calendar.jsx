@@ -59,7 +59,7 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
   );
 }
 
-const REASON = { important: 'wichtig', due: 'fällig', start: 'Start' };
+const REASON = { important: 'wichtig', due: 'Frist', start: '' };
 
 /**
  * Kommende Tage mit Terminen UND Aufgaben („Nächste Tage“). `onAdd`: für diesen Tag etwas Neues.

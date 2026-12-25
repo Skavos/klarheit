@@ -70,7 +70,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                     Zu tun
                   </button>
                   <button type="button" className="word" aria-expanded={panel === 'date'} onClick={() => setPanel(panel === 'date' ? '' : 'date')}>
-                    Datum
+                    Tag oder Frist
                   </button>
                   <button type="button" className="word" onClick={() => decide(task, parkPatch(), `In „${LIST_NAMES.someday}“`)}>
                     {LIST_NAMES.someday}
@@ -82,8 +82,8 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
 
                 {panel === 'date' &&
                   [
-                    { label: 'Start', key: 'startDate', patch: (d) => startPatch(task, d, today), text: (d) => `Start ${dayInWords(d, today)}` },
-                    { label: 'Fällig', key: 'dueDate', patch: (d) => ({ dueDate: d }), text: (d) => `fällig ${dayInWords(d, today)}` }
+                    { label: 'Tag', key: 'startDate', patch: (d) => startPatch(task, d, today), text: (d) => `für ${dayInWords(d, today)}` },
+                    { label: 'Frist', key: 'dueDate', patch: (d) => ({ dueDate: d }), text: (d) => `Frist ${dayInWords(d, today)}` }
                   ].map(({ label, key, patch, text }) => (
                     <div key={key} role="group" aria-label={label}>
                       <p className="mt-1 text-sm text-muted">{label}</p>

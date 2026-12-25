@@ -189,10 +189,10 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
             const deadline = deadlineOf(t);
             const notes = [
               inWords[date] && `Termine: ${inWords[date]}`,
-              changes && isDeferred(t, date) && `Start rückt von ${dayInWords(t.startDate, today)} auf diesen Tag.`,
+              changes && isDeferred(t, date) && `Rückt von ${dayInWords(t.startDate, today)} auf diesen Tag.`,
               deadline && deadline < date && (t.dueDate
-                ? `Fällig ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
-                : `Projekt fällig ${dayInWords(deadline, today)}.`)
+                ? `Die Frist ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
+                : `Die Frist vom Projekt ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`)
             ].filter(Boolean);
             return (
               <section key={t.id} className="space-y-2 pt-1">

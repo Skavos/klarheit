@@ -9,9 +9,10 @@ import { Rows, DateRow } from './ui/Rows';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { useLiveText } from '../hooks/useLiveText';
-import { groupTasks, toISODate } from '../utils/dates';
+import { toISODate } from '../utils/dates';
+import { groupTasks } from '../utils/why';
 
-/** Ein Projekt: Titel, Beschreibung, Fällig und seine Aufgaben, in denselben Gruppen wie in den Listen. */
+/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, in denselben Gruppen wie in den Listen. */
 export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
   const confirm = useConfirm();
   const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
@@ -124,7 +125,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
       </Field>
 
       <Rows>
-        <DateRow label="Fällig" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
+        <DateRow label="Frist" empty="Keine Frist" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
       </Rows>
 
       <div className="space-y-3">

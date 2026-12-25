@@ -71,7 +71,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setMode(next);
   };
 
-  // „Heute wichtig“ und ein Start, der erst kommt, schließen sich aus: das zuletzt Gewählte gilt
+  // „Heute wichtig“ und ein Tag, der erst kommt, schließen sich aus: das zuletzt Gewählte gilt
   const setStart = (value) => set({ startDate: value, ...(value > today ? { isFocus: false } : {}) });
   const setImportant = (on) => set({ isFocus: on, ...(on && startDate > today ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
 
@@ -91,7 +91,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
   const dateChip = (key, label, value) => (
     <Chip active={Boolean(value)} aria-expanded={picking === key} aria-pressed={undefined} onClick={() => setPicking(picking === key ? '' : key)}>
-      {value ? `${label} ${dayInWords(value, today)}` : label}
+      {value ? `${label}: ${dayInWords(value, today)}` : label}
     </Chip>
   );
 
@@ -150,8 +150,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
               </Field>
               <Rows>
                 {!isProject && <SwitchRow label="Heute wichtig" checked={isFocus} onChange={setImportant} />}
-                {!isProject && <DateRow label="Start" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
-                <DateRow label="Fällig" value={dueDate} empty={goalDate ? `Projekt: ${formatDate(goalDate)}` : undefined} onChange={(v) => set({ dueDate: v })} />
+                {!isProject && <DateRow label="Tag" empty="Kein Tag" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
+                <DateRow label="Frist" value={dueDate} empty={goalDate ? `Vom Projekt: ${formatDate(goalDate)}` : 'Keine Frist'} onChange={(v) => set({ dueDate: v })} />
                 {!isProject && <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => set({ whenWhere: v })} />}
                 <SelectRow label="Liste" value={status} options={LIST_OPTIONS} onChange={(v) => set({ status: v, ...(v === 'someday' ? { isFocus: false } : {}) })} />
                 {!isProject && projects.length > 0 && (
@@ -180,14 +180,14 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                     Heute wichtig
                   </Chip>
                 )}
-                {!isProject && dateChip('startDate', 'Start', startDate)}
-                {dateChip('dueDate', 'Fällig', dueDate)}
+                {!isProject && dateChip('startDate', 'Tag', startDate)}
+                {dateChip('dueDate', 'Frist', dueDate)}
               </ChipRow>
               {picking && (
                 <DateField
                   key={picking}
                   mode="pick"
-                  label={picking === 'startDate' ? 'Start' : 'Fällig'}
+                  label={picking === 'startDate' ? 'Tag' : 'Frist'}
                   value={draft[picking]}
                   onChange={(d) => {
                     if (!d) return;

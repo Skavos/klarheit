@@ -6,7 +6,7 @@ export const LIST_NAMES = { inbox: 'Eingang', next: 'Zu tun', projects: 'Projekt
 
 /**
  * Zusatz unter dem Titel, überall gleich: EINE Zeile. Erst die Tage (dunkel), dann „Wann und wo“, Liste,
- * Projekt und der Anfang der Beschreibung (grau). Die Tage heißen wie in der Aufgabe: Start, fällig, wichtig.
+ * Projekt und der Anfang der Beschreibung (grau). Ein Tag steht allein da („morgen“), eine Frist heißt immer „Frist“.
  */
 export default function TaskMeta({ task, projectName = '', showList = false, forDay = '', className = '' }) {
   const today = toISODate();
@@ -22,9 +22,9 @@ export default function TaskMeta({ task, projectName = '', showList = false, for
     if (important && focusDate !== forDay) when.push(`${/^\D*$/.test(inWords(focusDate)) ? '' : 'am '}${inWords(focusDate)} wichtig`);
     // Ein vergangener Start hilft nur, wenn sonst nichts erklärt, warum die Aufgabe dasteht
     const explained = Boolean(dueDate) || important || isActiveFocusToday(task, today);
-    if (startDate && startDate !== forDay && !(important && startDate === focusDate) && (startDate > today || !explained)) when.push(`Start ${inWords(startDate)}`);
-    if (dueDate && dueDate !== forDay) when.push(`fällig ${dueDate < today ? 'seit ' : ''}${inWords(dueDate)}`);
-    else if (!dueDate && task.goalDate) when.push(`Projekt fällig ${inWords(task.goalDate)}`);
+    if (startDate && startDate !== forDay && !(important && startDate === focusDate) && (startDate > today || !explained)) when.push(startDate < today ? `seit ${inWords(startDate)}` : inWords(startDate));
+    if (dueDate && dueDate !== forDay) when.push(`Frist ${dueDate < today ? 'war ' : ''}${inWords(dueDate)}`);
+    else if (!dueDate && task.goalDate) when.push(`Frist ${task.goalDate < today ? 'war ' : ''}${inWords(task.goalDate)}`);
   }
   const list = showList && task.status !== 'next' ? LIST_NAMES[task.status === 'done' ? task.originList : task.status] : '';
   const text = (task.details || '').split('\n').map((l) => l.trim()).find(Boolean);

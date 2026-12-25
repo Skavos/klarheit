@@ -5,8 +5,8 @@ import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import { LIST_NAMES } from './TaskMeta';
-import { toISODate, groupTasks, byDate } from '../utils/dates';
-import { rowNote } from '../utils/why';
+import { toISODate, byDate } from '../utils/dates';
+import { groupTasks, rowNote } from '../utils/why';
 import { searchTasks } from '../utils/search';
 
 const TABS = ['next', 'projects', 'waiting', 'someday'];
@@ -18,7 +18,7 @@ const EMPTY_TEXT = {
   someday: 'Platz für Ideen, die noch keinen Termin brauchen.'
 };
 
-const SHOWN_LATER = 3; // „Startet später“: die nächsten drei, der Rest auf Tippen
+const SHOWN_LATER = 3; // „Geplant“: die nächsten drei, der Rest auf Tippen
 const MAX_RESULTS = 40;
 
 /** Suche über alle Listen, auch Erledigtes. */
@@ -57,7 +57,7 @@ function Search({ tasks, rowProps, onClose }) {
 
 const DONE_STEP = 20;
 
-export default function ListsView({ tasks, tab, onTabChange, searching, onCloseSearch, onToggleDone, canPick = false, onOpenFocusPicker, onSelectTask, onAddToProject, onMoveTask, onPark, onWake, onDeleteTask }) {
+export default function ListsView({ tasks, tab, onTabChange, searching, onCloseSearch, onToggleDone, onSelectTask, onAddToProject, onMoveTask, onPark, onWake, onDeleteTask }) {
   const [showDone, setShowDone] = useState(false);
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const [showLater, setShowLater] = useState(false);
@@ -65,7 +65,7 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
 
   const open = useMemo(() => tasks.filter((t) => t.status === tab), [tasks, tab]);
   const groups = useMemo(() => (tab === 'projects' ? [] : groupTasks(open, today)), [open, tab, today]);
-  const later = groups.find((g) => g.id === 'later')?.tasks || [];
+  const later = groups.find((g) => g.id === 'planned')?.tasks || [];
 
   const projectMap = useMemo(() => Object.fromEntries(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])), [tasks]);
 
@@ -143,19 +143,18 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
     </div>
   );
 
-  // Gibt es nur Aufgaben ohne Datum, sagt die Überschrift nichts
+  // Gibt es nur Aufgaben ohne Tag, sagt die Überschrift nichts
   const plain = tab !== 'next' && groups.length === 1 && groups[0].id === 'undated';
   const renderGroups = () =>
     groups.map((g) => {
       if (plain) return <div key={g.id} className="rack">{g.tasks.map((task) => <TaskRow key={task.id} {...rowProps(task)} />)}</div>;
-      const isLater = g.id === 'later';
+      const isLater = g.id === 'planned';
       const shown = isLater && folded ? g.tasks.slice(0, SHOWN_LATER - (cut || 0)) : g.tasks;
-      const pick = tab === 'next' && g.id === 'today' && canPick;
       return (
-        <Section key={g.id} title={g.label} action={pick && 'Ändern'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': 'Heute wichtig ändern' }}>
+        <Section key={g.id} title={g.label}>
           <div ref={isLater ? laterRef : undefined} className="rack">
             {shown.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} />
+              <TaskRow key={task.id} {...rowProps(task)} onToday={g.id === 'today'} />
             ))}
           </div>
           {shown.length < g.tasks.length && <Disclosure open={false} onToggle={() => setShowLater(true)} label={`${g.tasks.length - shown.length} weitere`} />}

@@ -308,7 +308,7 @@ function AppShell() {
   const handleMoveTask = (task, date) => {
     const wakes = task.status === 'someday';
     const text = movedText(task, date, today);
-    handleMove(task, { ...movePatch(task, date, today), ...(wakes ? { status: 'next' } : {}) }, wakes ? `In „Zu tun“, ${text}` : text);
+    handleMove(task, { ...movePatch(task, date, today), ...(wakes ? { status: 'next' } : {}) }, wakes ? `In „Zu tun“, ${text.replace('Verschoben auf', 'für')}` : text);
   };
   const handleWake = (task) => handleMove(task, { status: 'next' }, 'In „Zu tun“');
 
@@ -318,7 +318,7 @@ function AppShell() {
       .filter(Boolean)
       .map((r) => r.previous);
     if (previous.length > 0) {
-      showToast(`${previous.length} Aufgaben: Start ${dayInWords(date, today)}${list.some((t) => t.dueDate) ? ', Fällig bleibt' : ''}`, {
+      showToast(`${previous.length} Aufgaben verschoben auf ${dayInWords(date, today)}${list.some((t) => t.dueDate) ? ', Fristen bleiben' : ''}`, {
         undoAction: () => previous.forEach((p) => store.restoreTask(p))
       });
     }
@@ -351,7 +351,7 @@ function AppShell() {
     if (previous.length > 0) showToast('„Heute wichtig“ geändert', { undoAction: () => previous.forEach((t) => store.restoreTask(t)) });
   };
 
-  // Tag abschließen: Ausgesuchtes ist morgen wichtig. Was offen bleibt, steht morgen unter „Steht auch an“
+  // Tag abschließen: Ausgesuchtes ist morgen wichtig. Was offen bleibt, steht morgen unter „Außerdem“
   const handleCloseDay = (ids, created) => {
     const tomorrow = addDays(today, 1);
     const previous = [];
@@ -445,7 +445,7 @@ function AppShell() {
   };
 
   const handleAddTask = (partial) => {
-    // Sind heute schon drei wichtig, steht sie erst einmal unter „Steht auch an“, und die App fragt nach
+    // Sind heute schon drei wichtig, steht sie erst einmal unter „Außerdem“, und die App fragt nach
     if (partial.isFocus && activeFocusTasks.length >= MAX_IMPORTANT) {
       const task = store.addTask({ ...partial, isFocus: false, startDate: partial.startDate || today });
       setFocusNudge({ task });
@@ -458,8 +458,8 @@ function AppShell() {
         : [
             created.status === 'inbox' ? 'Im Eingang' : `In „${LIST_NAMES[created.status]}“`,
             created.isFocus && 'heute wichtig',
-            created.startDate && `Start ${dayInWords(created.startDate, today)}`,
-            created.dueDate && `fällig ${dayInWords(created.dueDate, today)}`
+            created.startDate && `für ${dayInWords(created.startDate, today)}`,
+            created.dueDate && `Frist ${dayInWords(created.dueDate, today)}`
           ]
             .filter(Boolean)
             .join(', ');
@@ -625,8 +625,6 @@ function AppShell() {
               tab={listsTab}
               onTabChange={setListsTab}
               onToggleDone={handleToggleDone}
-              canPick={!dayClosed}
-              onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
               onAddToProject={handleAddToProject}
               onMoveTask={handleMoveTask}

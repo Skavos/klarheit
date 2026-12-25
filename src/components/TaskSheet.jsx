@@ -28,7 +28,7 @@ export function recurrenceOptions(current = '') {
 }
 
 /**
- * Eine Aufgabe: Titel, Beschreibung, heute wichtig, Start, Fällig, Wann und wo, Liste, Projekt, Wiederholung.
+ * Eine Aufgabe: Titel, Beschreibung, heute wichtig, Tag, Frist, Wann und wo, Liste, Projekt, Wiederholung.
  * Alles steht offen da und wird sofort gespeichert („Schließen“ schließt nur).
  */
 export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onMakeImportant }) {
@@ -114,17 +114,18 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
           />
         )}
         <DateRow
-          label="Start"
+          label="Tag"
+          empty="Kein Tag"
           value={task.startDate}
           clearable={!serialStart}
           onChange={(v) => save(startPatch(task, v, today))}
-          hint={task.startDate && task.dueDate && task.startDate > task.dueDate ? 'Der Start liegt nach „Fällig“.' : ''}
+          hint={task.startDate && task.dueDate && task.startDate > task.dueDate ? 'Der Tag liegt nach der Frist.' : ''}
         />
         <DateRow
-          label="Fällig"
+          label="Frist"
           value={task.dueDate}
           clearable={!(task.hasRecurrence && !task.startDate)}
-          empty={task.goalDate ? `Projekt: ${formatDate(task.goalDate)}` : undefined}
+          empty={task.goalDate ? `Vom Projekt: ${formatDate(task.goalDate)}` : 'Keine Frist'}
           onChange={(v) => save({ dueDate: v })}
         />
         {(!isDone || whenWhere) && (

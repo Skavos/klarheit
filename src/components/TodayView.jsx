@@ -97,7 +97,7 @@ export default function TodayView({
     [tasks, dayClosed, day, today]
   );
 
-  // Steht auch an: alles Fällige, Begonnene und früher Wichtige, Ältestes zuerst
+  // Außerdem: alles Fällige, Begonnene und früher Wichtige, Ältestes zuerst
   const open = useMemo(() => openOnToday(tasks, today), [tasks, today]);
   const late = useMemo(() => open.filter(({ task, since }) => since < today && task.status !== 'projects').map(({ task }) => task), [open, today]);
   // Was heute schon oben steht, muss unter „Nächste Tage“ nicht noch einmal kommen
@@ -188,7 +188,7 @@ export default function TodayView({
         </Section>
         <div className="chart-line" />
         {alsoTomorrow.length > 0 && (
-          <Section title="Steht auch an">
+          <Section title="Außerdem">
             <div className="rack">
               {alsoTomorrow.map(({ task }) => (
                 <TaskRow key={task.id} {...rowProps(task)} forDay={day} />
@@ -220,7 +220,7 @@ export default function TodayView({
       {prompt === 'moved' && (
         <section className="notice flex items-stretch">
           <p className="min-w-0 flex-1 py-3 text-sm leading-snug text-primary">
-            „Wartet auf“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Tage gibt es nur noch zwei: Start und Fällig.
+            „Wartet auf“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Zeitangaben gibt es nur noch zwei: Tag und Frist.
           </p>
           <button type="button" onClick={onDismissMoved} aria-label="Hinweis schließen" className="edge-btn hover:bg-transparent !text-primary">
             <X className="h-[18px] w-[18px]" strokeWidth={2} />
@@ -259,7 +259,7 @@ export default function TodayView({
 
       {open.length > 0 && (
         <Section
-          title="Steht auch an"
+          title="Außerdem"
           action={canBulk && 'Älteres verschieben'}
           onAction={() => setBulkOpen((v) => !v)}
           actionProps={{ 'aria-expanded': bulkOpen }}
@@ -274,7 +274,7 @@ export default function TodayView({
             <Disclosure
               open={false}
               onToggle={() => setShowAllOpen(true)}
-              label={dueToday ? `${hidden.length} weitere, davon ${dueToday} heute fällig` : `${hidden.length} weitere`}
+              label={dueToday ? `${hidden.length} weitere, ${dueToday} mit Frist heute` : `${hidden.length} weitere`}
             />
           )}
         </Section>

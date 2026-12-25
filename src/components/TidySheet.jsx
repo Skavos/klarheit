@@ -183,11 +183,11 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
               panel={
                 openId === t.id && (
                   <>
-                    <p className="text-sm text-muted">{t.hasRecurrence ? 'Start, nur dieses Mal' : 'Start'}</p>
+                    <p className="text-sm text-muted">{t.hasRecurrence ? 'Verschieben auf, nur dieses Mal' : 'Verschieben auf'}</p>
                     <div className="words -mt-1">
                       <DateWords
                         skipToday
-                        label="Start"
+                        label="Tag"
                         value={t.startDate}
                         onChange={(d) => {
                           setOpenId('');
@@ -215,7 +215,7 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
                 checkLabel={`Projekt „${p.title}“ abschließen`}
                 meta={
                   <MetaRow>
-                    {late && <MetaItem strong>fällig seit {formatDate(p.dueDate)}</MetaItem>}
+                    {late && <MetaItem strong>Frist war {formatDate(p.dueDate)}</MetaItem>}
                     <MetaItem strong={!late}>{count === 0 ? 'Keine offenen Aufgaben' : count === 1 ? '1 Aufgabe offen' : `${count} Aufgaben offen`}</MetaItem>
                     {count > 0 && !late && <MetaItem>{unchanged(rest)}</MetaItem>}
                   </MetaRow>

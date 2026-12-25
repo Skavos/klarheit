@@ -17,11 +17,11 @@ Das Ergebnis der Rückmeldung: **Gestört hatten getrennte Begriffe, langes Such
 | Begonnenes bleibt auf „Heute“, bis es erledigt oder verschoben ist | Nutzer: Es verschwand nach sieben Tagen, darauf kann man sich nicht verlassen. |
 | Höchstens drei „Heute wichtig“, die vierte fragt nach | Drei ist eine Faustregel, keine gemessene Zahl. Die Grenze soll man sehen, nicht als Fehler erleben. |
 | „Ändern“ steht immer da, auch bei drei | Nutzer: Der Knopf war weg, sobald drei ausgesucht waren. |
-| „Steht auch an“ zeigt drei Zeilen und „weitere“ | Wertvoll, aber nicht so wichtig wie das Ausgesuchte. |
+| „Steht auch an“ zeigt drei Zeilen und „weitere“ | Wertvoll, aber nicht so wichtig wie das Ausgesuchte. Die Zeile nennt auch die Zahl der darin heute fälligen Einträge, damit keine heutige Frist unbemerkt bleibt. |
 | „Später“ nie auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
 | Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
 | Ein Projekt hat nur „Fällig“ | Mit „wichtig“ belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
-| Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, „Fällig“ bleibt. Kein eigener Hinweis. |
+| Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, „Fällig“ bleibt. Bei gleicher Frist hat der spätere Start Vorrang, damit bewegliche Aufgaben keine knappen Plätze belegen. Auch eine überschrittene Projektfrist steht beim Tagesvorschlag. Kein eigener Hinweis. |
 | Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Zu tun und Projekte 14 Tage, Warten 7, Später 30 (`RESTING`). |
 | „Wann und wo“ freiwillig, ein eigenes Feld | Nutzer: hat gefehlt. Steht in Nextcloud als Zeile in der Beschreibung und kommt von dort zurück. |
 | Tag abschließen ab 18 Uhr, nach dem letzten Termin, spätestens 21 Uhr | Nutzer mag es sehr. Ein Knopf, der den ganzen Tag dasteht, wurde ausprobiert und wieder entfernt. |

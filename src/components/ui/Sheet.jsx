@@ -49,7 +49,7 @@ export default function Sheet({
   bodyClassName = 'space-y-5'
 }) {
   const titleId = useId();
-  const tokenRef = useRef(null);
+  const dialogRef = useRef(null);
   const [z, setZ] = useState(50);
   const { inset } = useKeyboard();
   const onCloseRef = useRef(onClose);
@@ -58,15 +58,29 @@ export default function Sheet({
   useEffect(() => {
     if (!open) return undefined;
     const token = { close: () => onCloseRef.current?.() };
-    tokenRef.current = token;
+    const dialog = dialogRef.current;
+    const previous = document.activeElement;
+    // Ein automatisch gewähltes Eingabefeld behält den Fokus.
+    if (!dialog.contains(previous)) dialog.focus({ preventScroll: true });
     stack.push(token);
     setZ(50 + stack.length * 2);
     lockScroll();
 
     const onKey = (e) => {
-      if (e.key === 'Escape' && stack[stack.length - 1] === token) {
+      if (stack[stack.length - 1] !== token || e.defaultPrevented) return;
+      if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current?.();
+      }
+      if (e.key !== 'Tab') return;
+      // Am Rand im obersten Fenster bleiben, auch nach einem Schrittwechsel.
+      const fields = [...dialog.querySelectorAll('button, input, textarea, select, a[href], [tabindex]')]
+        .filter((el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+      const active = document.activeElement;
+      if (!fields.includes(active) || active === (e.shiftKey ? fields[0] : fields.at(-1))) {
+        e.preventDefault();
+        const next = e.shiftKey ? fields.at(-1) : fields[0];
+        (next || dialog).focus();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -75,6 +89,9 @@ export default function Sheet({
       const idx = stack.indexOf(token);
       if (idx >= 0) stack.splice(idx, 1);
       lockScroll();
+      if (previous?.isConnected && (document.activeElement === document.body || dialog.contains(document.activeElement))) {
+        previous.focus({ preventScroll: true });
+      }
     };
   }, [open]);
 
@@ -88,6 +105,8 @@ export default function Sheet({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role={role}
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}

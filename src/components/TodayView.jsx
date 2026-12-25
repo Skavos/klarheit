@@ -192,6 +192,8 @@ export default function TodayView({
   const canBulk = late.length >= 2 && prompt !== 'welcome';
   // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
   const shownOpen = showAllOpen || open.length <= SHOWN_OPEN + 1 ? open : open.slice(0, SHOWN_OPEN);
+  const hidden = open.slice(shownOpen.length);
+  const dueToday = hidden.filter(({ task }) => task.dueDate === today).length;
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -260,7 +262,13 @@ export default function TodayView({
               />
             ))}
           </div>
-          {shownOpen.length < open.length && <Disclosure open={false} onToggle={() => setShowAllOpen(true)} label={`${open.length - shownOpen.length} weitere`} />}
+          {hidden.length > 0 && (
+            <Disclosure
+              open={false}
+              onToggle={() => setShowAllOpen(true)}
+              label={dueToday ? `${hidden.length} weitere, davon ${dueToday} heute fällig` : `${hidden.length} weitere`}
+            />
+          )}
         </Section>
       )}
 

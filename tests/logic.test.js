@@ -202,6 +202,17 @@ test('„Wann und wo“: eigenes Feld, hin und zurück, und aus der Beschreibung
   assert.deepEqual(searchTasks([back], 'kuche').length, 1);
 });
 
+test('Woche planen: bei gleicher Frist den einzigen möglichen Tag freihalten', () => {
+  const mo = '2026-12-21';
+  const di = '2026-12-22';
+  const fixed = ['a', 'b', 'c'].map((id) => task({ id, startDate: di, dueDate: di }));
+  for (const date of [{ dueDate: di }, { goalDate: di }]) {
+    const flexible = task({ id: 'frei', ...date });
+    const plan = suggestDays([flexible, ...fixed], planWeekDays(mo), { today: mo, booked: { [mo]: 60 } });
+    assert.deepEqual(plan, { frei: mo, a: di, b: di, c: di });
+  }
+});
+
 test('Woche planen: Tage, Vorschlag und Grenze von drei am Tag', () => {
   assert.deepEqual([planWeekDays(today)[0], planWeekDays(today).at(-1)], [today, '2026-12-27']);
   for (const weekend of ['2026-12-26', '2026-12-27']) assert.deepEqual([planWeekDays(weekend)[0], planWeekDays(weekend).length], ['2026-12-28', 7]);

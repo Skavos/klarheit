@@ -325,7 +325,13 @@ export function suggestDays(picked, weekDates, { today = toISODate(), booked = {
     load[day] += 1;
   }
   // Was am frühesten fällig ist, zuerst: sonst belegt anderes den letzten Tag vor der Frist
-  const open = picked.filter((t) => !result[t.id]).sort((a, b) => (deadlineOf(a) || '9999').localeCompare(deadlineOf(b) || '9999'));
+  // Bei gleicher Frist zuerst die Aufgaben, für die weniger Tage infrage kommen.
+  const open = picked
+    .filter((t) => !result[t.id])
+    .sort((a, b) =>
+      (deadlineOf(a) || '9999').localeCompare(deadlineOf(b) || '9999') ||
+      (b.startDate || '').localeCompare(a.startDate || '')
+    );
   for (const t of open) {
     const free = (dates) => dates.filter((d) => load[d] < max);
     const fits = free(weekDates.filter((d) => d >= (t.startDate || '') && (!deadlineOf(t) || d <= deadlineOf(t))));

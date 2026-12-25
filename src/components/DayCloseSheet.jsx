@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
+import { useDraft } from '../hooks/useDraft';
 import PickRow from './ui/PickRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
@@ -16,13 +17,12 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const [picks, setPicks] = useState([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('tagesabschluss');
   const [showMore, setShowMore] = useState(false);
   const [added, setAdded] = useState([]);
 
   useEffect(() => {
     if (!open) return;
-    setText('');
     setShowMore(false);
     setAdded([]);
     setPicks(
@@ -81,8 +81,10 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
   // Getippt, aber nicht auf + getippt: gehört trotzdem dazu
   const finish = () => {
     const title = text.trim();
-    if (title) onAddTask({ title, status: 'next', ...(full ? {} : { isFocus: true, focusDate: tomorrow }) });
-    onCloseDay(picks);
+    const created = title ? onAddTask({ title, status: 'next' }) : null;
+    setText('');
+    // Wie beim Plus bleibt die Aufgabe nach „Rückgängig“ in „Zu tun“.
+    onCloseDay(picks, full ? null : created);
   };
 
   return (

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
+import { useDraft } from '../hooks/useDraft';
 import PickRow from './ui/PickRow';
 import Disclosure from './ui/Disclosure';
 import { Rows, TextRow } from './ui/Rows';
@@ -37,7 +38,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
   const [initial, setInitial] = useState([]);
   const [plans, setPlans] = useState({}); // id → { date, whenWhere }
   const [added, setAdded] = useState([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('wochenplanung');
   const [showAll, setShowAll] = useState(false);
 
   const weekDates = useMemo(() => planWeekDays(from), [from]);
@@ -52,7 +53,6 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
     setInitial(already);
     setPlans({});
     setAdded([]);
-    setText('');
     setShowAll(false);
     // Nur beim Öffnen vorbelegen
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,10 +186,13 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
             const { date, whenWhere = '' } = plans[t.id] || {};
             // Steht der Tag schon, ändert sich nichts und es gibt nichts dazuzusagen
             const changes = importantDay(t, today) !== date;
+            const deadline = deadlineOf(t);
             const notes = [
               inWords[date] && `Termine: ${inWords[date]}`,
               changes && isDeferred(t, date) && `Start rückt von ${dayInWords(t.startDate, today)} auf diesen Tag.`,
-              t.dueDate && t.dueDate < date && `Fällig ${t.dueDate < today ? 'war' : 'ist'} schon ${dayInWords(t.dueDate, today)}.`
+              deadline && deadline < date && (t.dueDate
+                ? `Fällig ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
+                : `Projekt fällig ${dayInWords(deadline, today)}.`)
             ].filter(Boolean);
             return (
               <section key={t.id} className="section space-y-2.5 pt-3">

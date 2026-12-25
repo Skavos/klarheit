@@ -344,12 +344,13 @@ function AppShell() {
   };
 
   // Tag abschließen: Ausgesuchtes ist morgen wichtig. Was offen bleibt, steht morgen unter „Steht auch an“
-  const handleCloseDay = (ids) => {
+  const handleCloseDay = (ids, created) => {
     const tomorrow = addDays(today, 1);
     const previous = [];
     const closedBefore = data.settings.dayClosedAt;
-    for (const t of data.tasks) {
-      const picked = ids.includes(t.id);
+    // Eine soeben angelegte Aufgabe steht erst beim nächsten Rendern in data.tasks.
+    for (const t of created ? [...data.tasks, created] : data.tasks) {
+      const picked = ids.includes(t.id) || t.id === created?.id;
       if (!picked && !(t.isFocus && t.focusDate === tomorrow)) continue;
       const res = store.updateTask(t.id, picked ? tomorrowPatch(t, today) : { isFocus: false, focusDate: '' });
       if (res) previous.push(res.previous);

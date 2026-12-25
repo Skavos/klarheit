@@ -3,7 +3,6 @@ import { Trash2, Plus, CheckCircle2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import AutoTextarea from './ui/AutoTextarea';
-import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import { Rows, DateRow } from './ui/Rows';
 import TaskRow from './TaskRow';
@@ -12,7 +11,7 @@ import { useLiveText } from '../hooks/useLiveText';
 import { toISODate } from '../utils/dates';
 import { groupTasks } from '../utils/today';
 
-/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, in denselben Gruppen wie in der Liste. */
+/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, was zuerst dran ist oben. */
 export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
   const confirm = useConfirm();
   const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
@@ -65,10 +64,11 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
     onDeleteProject(project, linked);
   };
 
-  const rows = (list, group = '') => (
+  // Eine Reihe ohne Überschriften: Rechts steht wie beim Suchen, wann oder wo. Die Frist vom Projekt steht schon oben
+  const rows = (list) => (
     <div className="rack">
       {list.map((t) => (
-        <TaskRow key={t.id} task={t} group={group} onToggleDone={onToggleDone} onSelect={onSelectTask} />
+        <TaskRow key={t.id} task={t} search showList above={project.dueDate} onToggleDone={onToggleDone} onSelect={onSelectTask} />
       ))}
     </div>
   );
@@ -145,11 +145,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
         </form>
 
         {open.length === 0 && <p className="text-sm text-secondary">Keine offenen Aufgaben.</p>}
-        {groupTasks(open, today).map((g) => (
-          <Section key={g.id} as="h3" title={g.label}>
-            {rows(g.tasks, g.id)}
-          </Section>
-        ))}
+        {open.length > 0 && rows(groupTasks(open, today).flatMap((g) => g.tasks))}
         {done.length > 0 && (
           <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label={`${done.length} erledigt`}>
             {rows(done)}

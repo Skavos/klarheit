@@ -210,10 +210,11 @@ export function suggestions(tasks, day = toISODate(), since = dayBefore(day)) {
   const groups = { left: [], near: [], fresh: [], rest: [] };
   for (const task of tasks) {
     if (!['inbox', 'next', 'waiting'].includes(task.status) || onDay(task, day) || task.skipped?.includes(day)) continue;
-    if (isUpcomingFocus(task, day) || isDeferred(task, day)) continue;
+    if (isUpcomingFocus(task, day)) continue;
     // Eine Wiederholung kommt von selbst wieder; vorgeschlagen wird nur eine, die noch offen ist
     const soon = (near(task.dueDate) && (!task.hasRecurrence || task.dueDate < day)) || (task.goalDate >= day && near(task.goalDate));
     const left = leftFrom(task, day, since);
+    if (!left && isDeferred(task, day)) continue; // kommt an ihrem festen Tag von selbst
     if (left) groups.left.push({ task, left });
     else if (soon) groups.near.push({ task, left });
     else if (task.status === 'waiting' || task.hasRecurrence) continue;

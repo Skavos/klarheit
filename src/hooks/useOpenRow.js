@@ -16,3 +16,9 @@ export function useOpenRow(id) {
   const open = ctx?.id === id;
   return [open, (on) => ctx?.setId(on ? id : '')];
 }
+
+/** Alles zuklappen, etwa bevor sich ein Fenster mit Aufgaben öffnet */
+export function useCloseRow() {
+  const ctx = useContext(OpenRow);
+  return () => ctx?.setId('');
+}

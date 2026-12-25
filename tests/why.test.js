@@ -111,7 +111,7 @@ test('Nach „Tag abschließen“ geht es überall um morgen', () => {
   assert.equal(added({ dueDate: today }), 'In der Liste', 'nicht auf „Heute“, denn die Seite zeigt schon morgen');
   assert.equal(added({}), 'In der Liste');
   assert.equal(importantText(task(), today, tomorrow), 'Für morgen ausgesucht');
-  assert.equal(importantText(task({ startDate: '2026-12-16' }), today, tomorrow), 'Für morgen ausgesucht, statt Mi., 16. Dez.');
+  assert.equal(importantText(task({ startDate: '2026-12-16' }), today, tomorrow), 'Für morgen ausgesucht');
   // Offenes von heute steht in der Liste, was morgen dran ist, auf der ersten Seite
   assert.equal(groupOf(task({ isFocus: true, focusDate: today }), tomorrow), 'free');
   assert.equal(groupOf(task({ dueDate: today }), tomorrow), 'due');
@@ -150,6 +150,11 @@ test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', ()
   assert.equal(note({ startDate: '2026-12-16' }, { search: true }), 'Mi.');
   assert.equal(note({ status: 'waiting' }, { list: 'Warten' }), 'Warten');
   assert.equal(note({ goalDate: '2027-01-07', projectId: 'p' }, { projectName: 'Umzug' }), 'Frist 7. Jan.');
+  assert.equal(note({ goalDate: '2027-01-07' }, { left: today }), 'Frist 7. Jan.', 'bis wann ist wichtiger als seit wann');
+  // Eigene Frist und die vom Projekt sehen gleich aus; steht sie schon darüber, fehlt sie
+  assert.deepEqual(rowNote(task({ goalDate: '2027-01-07' }), { today }), rowNote(task({ dueDate: '2027-01-07' }), { today }));
+  for (const f of ['goalDate', 'dueDate']) assert.equal(note({ [f]: '2027-01-07' }, { group: 'due', above: '2027-01-07' }), '');
+  assert.equal(note({ dueDate: '2027-01-05' }, { group: 'due', above: '2027-01-07' }), '5. Jan.');
   assert.equal(note({ projectId: 'p' }, { projectName: 'Umzug' }), 'Umzug');
   assert.equal(note({ status: 'done', dueDate: today }), '');
   assert.equal(isActiveFocusToday(task({ isFocus: true, focusDate: addDays(today, -1) }), today), false);

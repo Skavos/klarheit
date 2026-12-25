@@ -38,7 +38,7 @@ Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufga
 ## Klarheit: Begriffe und Regeln
 Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hieß „Später“, siehe `docs/ENTSCHEIDUNGEN.md`). Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
 - **Eine Aufgabe** hat Titel, Beschreibung, **Für heute ausgesucht**, **Frist**, **Fester Tag**, Wann und wo, Liegt in, bei Bedarf Projekt und Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten. Mehr Zeitwörter gibt es nicht.
-- **Ausgesucht:** höchstens drei, gilt genau einen Tag. Offenes geht über Nacht von selbst in die Liste und wird am nächsten Tag **einmal** wieder vorgeschlagen, danach nicht mehr eigens.
+- **Ausgesucht:** höchstens drei, gilt genau einen Tag und ändert weder Frist noch festen Tag. Offenes geht über Nacht von selbst in die Liste und wird am nächsten Tag **einmal** wieder vorgeschlagen, danach nicht mehr eigens.
 - **Von selbst auf „Heute“** („Außerdem“, klein darunter) steht nur, was an genau diesem Tag seine Frist, seinen festen Tag oder seine Wiederholung hat. Alles andere liegt in der Liste (`today.js`).
 - **Frist:** bis wann es wirklich fertig sein muss. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. **Fester Tag:** nur, wenn es an genau diesem Tag dran ist.
 - **Heute nicht:** ein Tipp, keine Frage nach einem anderen Tag. **Anderer Tag** ändert immer nur den festen Tag, bei Serien nur dieses eine Mal.
@@ -56,7 +56,7 @@ Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hie�
 - **Man muss der Logik trauen können** (auf Wunsch): Ein Tipp auf eine Aufgabe klappt sie auf und sagt in einem Satz, warum sie auf „Heute“ steht oder wann sie kommt (`whyHere` in `why.js`, Tag für Tag nachgerechnet). Oben steht auf jeder Seite, wann zuletzt abgeglichen wurde oder wie viele Änderungen noch warten (`syncLine.js`), nie „Abgeglichen“, solange etwas aussteht.
 - Feste Reihenfolge auf „Heute“: Hinweis, Termine, Ausgesuchtes (oder die Frage „Was zählt heute?“), Außerdem, Nächste Tage. Die Navigation unten ist immer da.
 - Aktionen stehen als Wort da, nicht als Symbol zum Raten. Kein Stern. Eine Aktion, die es einmal gibt, darf nicht je nach Zustand verschwinden.
-- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor. Alles Weitere, auch „Heute nicht“, „Anderer Tag“, Bearbeiten und Löschen, steht in der aufgeklappten Zeile. Der Kreis links heißt immer „erledigt“, der rechts „ausgesucht“. Es ist immer nur eine offen.
+- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor, die eigene und die vom Projekt sehen gleich aus. Alles Weitere steht in der aufgeklappten Zeile, dazu drei Aktionen: „Heute“ oder „Heute nicht“, „Anderer Tag“ (in „Irgendwann“ stattdessen „In die Liste“), „Bearbeiten“. Seltenes (nach „Irgendwann“ legen, Löschen) steht unter „Bearbeiten“ und in „Aufräumen“. Der Kreis links heißt immer „erledigt“, der rechts „ausgesucht“. Es ist immer nur eine offen.
 - Termine stehen kurz da, eine Zeile je Termin, ein Tipp zeigt Ende und Ort. Uhrzeiten müssen lesbar sein.
 - **Eingetipptes geht nie verloren:** Entwürfe bleiben über Schließen und Neuladen, Zutippen lässt sich zurücknehmen, neue Versionen übernehmen nie mitten im Tippen (`main.jsx`).
 - Notizen gehören nach Obsidian, Erinnerungen macht Tasks.org. Beides nicht nachbauen.

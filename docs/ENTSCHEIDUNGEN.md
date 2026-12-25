@@ -25,6 +25,7 @@ Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit D
 | In der Liste steht alles offen, Projekte mit ihren Aufgaben zusammen | Nutzer, aus drei Entwürfen. Vorher gab es bis zu sieben Stellen zum Aufklappen, alle orange: Das Seltene fiel mehr auf als die Aufgaben, und „6 weitere“ versteckte welche. Bei Aufgaben mit der Frist vom Projekt stand dreimal dasselbe Datum und nie, wozu sie gehören. Nachteil: Die Liste ist länger. |
 | Seltenes am Ende der Liste zeigt eine Vorschau und öffnet sich als Fenster | Man sieht ohne Tippen, ob es sich lohnt, hineinzuschauen, und beim Schließen ist man wieder genau dort, wo man war. Sieht aus wie „Nächste Tage“, weil es dasselbe tut. |
 | Sind drei ausgesucht, fragt die vierte nach; „Ändern“ steht immer da | Die Grenze soll man sehen, nicht als Fehler erleben. Der Knopf war einmal weg, sobald drei ausgesucht waren. |
+| Aussuchen ändert den festen Tag nie | Früher rückte ein späterer fester Tag auf den ausgesuchten. Nach „Morgen“ und „Morgen nicht“ war er weg, und was offen blieb, kam an seinem Tag nicht mehr. Nachteil: Tasks.org kann eine Aufgabe, deren Start erst kommt, dort so lange ausblenden. |
 | „Irgendwann“ nie von selbst auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
 | Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
 | Ein Projekt hat nur eine Frist | Ausgesucht belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
@@ -44,6 +45,10 @@ Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit D
 | :--- | :--- |
 | Ein Abschnitt sieht überall gleich aus: Überschrift, höchstens eine Aktion rechts, davor Abstand statt einer Linie | Unübersichtlich war es, weil Abschnitte und Zeilen gleich aussahen und dieselbe Aktion mal hier, mal dort stand (SEEV). |
 | Eine Zeile je Aufgabe, der Rest klappt auf | Nutzer: „deutlich übersichtlicher“. Vorher standen Knöpfe und Zusatzzeilen an jeder Aufgabe. Bearbeiten kostet dafür einen Tipp mehr. |
+| In der aufgeklappten Zeile stehen drei Aktionen statt fünf | Nutzer: Häufiges zeigen, Seltenes weiter weg. „Irgendwann“ und „Löschen“ standen doppelt da, dort und unter „Bearbeiten“, und das Rot zog den Blick auf das Seltenste. Beim Aufräumen stehen sie weiter direkt da, weil man es dort entscheidet. Beides kostet sonst einen oder zwei Tipps mehr. |
+| Fristen sehen überall gleich aus, auch die vom Projekt | Nutzer: „Warum ist das eine Datum so hell?“ Die eigene war fett, die vom Projekt grau, dadurch wirkte der 12. wichtiger als der 7. Woher sie kommt, steht in der aufgeklappten Zeile. Eine Frist geht auch vor „von heute“. Steht sie schon beim Projekt darüber, fehlt sie an der Aufgabe. |
+| Das Jahr steht nur, wenn nicht der nächste solche Tag gemeint ist | Im Dezember stand bei fast jeder Frist „27“, bei anderen nicht. |
+| Das Projektfenster zeigt seine Aufgaben als eine Reihe | Vorher bis zu sechs Überschriften für wenige Aufgaben, und „Ohne Frist“ widersprach der Liste. Rechts steht dasselbe wie beim Suchen. |
 | Die aufgeklappte Zeile sagt, warum sie dasteht | Nutzer: Es stört, wenn etwas plötzlich auftaucht oder verschwindet. Der Satz wird aus denselben Regeln berechnet und in Tests mit 20.000 zufälligen Aufgaben nachgerechnet. |
 | Oben steht immer, wann abgeglichen wurde | Nutzer: war unsicher, ob es in Nextcloud ankommt. Vorher sah man nur Fehler. |
 | Termine kurz, eine Zeile je Termin | Nutzer hat aus drei Vorschlägen gewählt. |

@@ -52,7 +52,8 @@ export function formatDate(isoDate, { weekday = false, relative = false, today =
     if (diff === -1) return 'Gestern';
   }
   const dt = parseISO(clean);
-  const showYear = dt.getFullYear() !== Number(today.slice(0, 4)) && Math.abs(diff) > 60;
+  // Ohne Jahr ist der nächste gemeint, der kommt. Bei Vergangenem genügt das nur kurz
+  const showYear = dt.getFullYear() !== Number(today.slice(0, 4)) && (diff > 330 || diff < -60);
   const base = `${dt.getDate()}. ${MONTHS_SHORT[dt.getMonth()]}`;
   const withYear = showYear ? `${base} ${String(dt.getFullYear()).slice(2)}` : base;
   return weekday ? `${WEEKDAYS_SHORT[dt.getDay()]}, ${withYear}` : withYear;
@@ -162,7 +163,7 @@ export function byDate(a, b) {
 
 /*
  * Eine Aufgabe hat höchstens zwei Tage und eine Markierung. Alle drei sind freiwillig.
- *   Heute       (isFocus + focusDate) für einen Tag ausgesucht, höchstens drei.
+ *   Heute       (isFocus + focusDate) für einen Tag ausgesucht, höchstens drei. Ändert nie einen der beiden Tage.
  *   Fester Tag  (startDate)  nur, wenn sie an genau diesem Tag dran ist.
  *   Frist       (dueDate)    bis wann sie wirklich fertig sein muss. Ändert sich nur, wenn man sie selbst ändert.
  * Was davon wann auf „Heute“ steht, steht in today.js.
@@ -174,7 +175,7 @@ export function isDeferred(task, today = toISODate()) {
 }
 
 export function isActiveFocusToday(task, today = toISODate()) {
-  if (!task.isFocus || task.status === 'done' || isDeferred(task, today)) return false;
+  if (!task.isFocus || task.status === 'done') return false;
   return !task.focusDate || task.focusDate === today;
 }
 
@@ -185,7 +186,7 @@ export function isUpcomingFocus(task, today = toISODate()) {
 
 /** War für einen früheren Tag ausgesucht und ist noch offen */
 export function wasImportant(task, today = toISODate()) {
-  return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate < today && !isDeferred(task, today));
+  return Boolean(task.isFocus && task.status !== 'done' && task.focusDate && task.focusDate < today);
 }
 
 /** „am 28. Dez.“ in Rückmeldungen: 'morgen' · 'Mo., 28. Dez.' */
@@ -200,7 +201,7 @@ export function startPatch(task, date, today = toISODate()) {
     startDate: date,
     // Die Serie zählt ab dem neuen Tag; mit Frist ändert sich nur, wie lange vorher sie auftaucht
     ...(task.hasRecurrence ? { series: task.dueDate ? withoutLead(task) : '' } : {}),
-    // Ausgesucht ist sie für einen Tag, und der kann nicht vor dem festen Tag liegen
+    // War sie schon ausgesucht, gilt das ab jetzt für den neuen Tag: Sonst stünde sie an beiden
     ...(important && date && (date > today || isUpcomingFocus(task, today)) ? { isFocus: true, focusDate: date > today ? date : today } : {})
   };
 }
@@ -220,27 +221,24 @@ export function movePatch(task, date) {
 /** Was ausgesucht wird, ist nicht mehr „Irgendwann“ */
 const wakes = (task) => (task.status === 'someday' ? { status: 'next' } : {});
 
-/** Für heute ausgesucht. Ein fester Tag, der noch kommt, rückt auf heute; sonst bleiben beide Tage, wie sie sind. */
+/** Für heute ausgesucht. Frist und fester Tag bleiben: Bleibt sie offen, kommt sie an ihrem festen Tag trotzdem. */
 export function importantPatch(task, today = toISODate()) {
-  return { ...(isDeferred(task, today) ? movePatch(task, today) : {}), ...wakes(task), isFocus: true, focusDate: today };
+  return { ...wakes(task), isFocus: true, focusDate: today };
 }
 
 export function importantText(task, today = toISODate(), day = today) {
-  return `Für ${dayInWords(day, today)} ausgesucht${task.status === 'someday' ? ', nicht mehr in „Irgendwann“' : ''}${isDeferred(task, day) ? `, statt ${dayInWords(task.startDate, today)}` : ''}`;
+  return `Für ${dayInWords(day, today)} ausgesucht${task.status === 'someday' ? ', nicht mehr in „Irgendwann“' : ''}`;
 }
 
-/** Für morgen aussuchen; ein früherer Tag bleibt */
+/** Für morgen aussuchen */
 export function tomorrowPatch(task, today = toISODate()) {
   return planPatch(task, addDays(today, 1), today);
 }
 
-/**
- * Für einen Tag ausgesucht: für morgen oder mit „Woche planen“. Die Frist bleibt immer,
- * der feste Tag rückt nur dann auf diesen Tag, wenn die Aufgabe sonst erst danach begänne.
- */
+/** Für einen Tag ausgesucht: für morgen oder mit „Woche planen“ */
 export function planPatch(task, date, today = toISODate()) {
   if (date <= today) return importantPatch(task, today);
-  return { ...(isDeferred(task, date) ? movePatch(task, date) : {}), ...wakes(task), isFocus: true, focusDate: date };
+  return { ...wakes(task), isFocus: true, focusDate: date };
 }
 
 /** Für welchen Tag eine Aufgabe ausgesucht ist: heute, ein kommender oder keiner */

@@ -15,7 +15,7 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 - **Listen:** Eingang, Zu tun, Projekte, Warten, Später. **Suchen** geht über alle, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
-- **Sicherung aller Apps:** Klarheit, Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand und Am Zug legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
+- **Sicherung aller Apps:** Klarheit, Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand, Am Zug und Siebenschläfer legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
 
 Notizen bleiben in Obsidian, Erinnerungen macht Tasks.org.
 

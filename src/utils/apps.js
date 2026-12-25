@@ -158,6 +158,22 @@ const bjj = database({
   mark: (now) => patchRow('bjj', 'settings', 'main', { lastBackupAt: now.getTime() })
 });
 
+const siebenschlaefer = database({
+  id: 'siebenschlaefer',
+  name: 'Siebenschläfer',
+  db: 'siebenschlaefer',
+  tables: ['nights', 'trials', 'settings'],
+  isEmpty: (t) => t.nights.length + t.trials.length === 0,
+  content: ({ settings, ...t }) => [t, plain(settings)],
+  file: ({ settings, ...t }, now) => ({
+    format: 'siebenschlaefer-backup',
+    version: 1,
+    exportedAt: now.toISOString(),
+    data: { ...t, settings: [{ ...settings[0], id: 'main', lastBackupAt: now.getTime() }] }
+  }),
+  mark: (now) => patchRow('siebenschlaefer', 'settings', 'main', { lastBackupAt: now.getTime() })
+});
+
 /** Wie „Spielstand kopieren“ im Spiel: ohne die aufgezeichneten Fahrten. */
 const looping = {
   id: 'looping',
@@ -196,4 +212,4 @@ const amzug = {
   }
 };
 
-export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand, amzug];
+export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand, amzug, siebenschlaefer];

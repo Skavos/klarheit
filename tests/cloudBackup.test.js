@@ -533,6 +533,29 @@ test('Am Zug: genau der Spielstand, den das Spiel wieder laden kann, und erst na
   assert.deepEqual(await w.names(), before, 'ohne neue Aufgabe keine neue Datei');
 });
 
+test('Siebenschläfer: genau die Datei, die die App wieder laden kann, und erst nach der ersten Nacht', async () => {
+  phone();
+  const night = (id) => ({ id, off: -75, up: 400, rested: 4, tags: ['kaffee'], goal: -105, due: 405, createdAt: 1 });
+  const settings = { id: 'main', plan: { up: 405, free: [0, 6] }, quiet: { arzt: 5 } };
+  await seed('siebenschlaefer', { nights: ['id', []], trials: ['id', []], settings: ['id', [settings]] });
+  const { w, backup, later, now } = await setUp(alone('siebenschlaefer'));
+  assert.equal(await backup.run(), true);
+  assert.deepEqual(await w.names(), [], 'nur der Plan ist noch nichts zum Sichern');
+  await change('siebenschlaefer', 'nights', (s) => s.put(night('2026-12-22')));
+  later(60_000);
+  assert.equal(await backup.run(), true);
+  assert.deepEqual(await w.latest('siebenschlaefer'), {
+    format: 'siebenschlaefer-backup',
+    version: 1,
+    exportedAt: new Date(now()).toISOString(),
+    data: { nights: [night('2026-12-22')], trials: [], settings: [{ ...settings, lastBackupAt: now() }] }
+  });
+  assert.deepEqual((await dump('siebenschlaefer')).settings, [{ ...settings, lastBackupAt: now() }], 'die App weiß, dass sie gesichert ist');
+  later(60_000);
+  await backup.run();
+  assert.equal(uploads(w).length, 1, 'ohne Änderung keine neue Datei');
+});
+
 test('Man sieht, welche App gerade dran ist, und am Ende nie eine hängende Anzeige', async () => {
   phone();
   await Promise.all([kilo(), recall(), bjj()]);

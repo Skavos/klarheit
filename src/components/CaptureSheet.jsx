@@ -27,11 +27,12 @@ const EMPTY = { title: '', details: '', isFocus: false, startDate: '', dueDate: 
 /**
  * Ein Tipp auf + öffnet dieses Fenster. Dieselben Angaben wie in der Aufgabe: das Häufige als Knöpfe,
  * unter „Mehr“ alles als Zeilen.
+ * day: der Tag, den die erste Seite zeigt (nach „Tag abschließen“ morgen); dafür sucht der erste Knopf aus.
  * preset: { mode, title, details, status, projectId, isFocus, startDate, dueDate, rrule, heading, eventDate, event }
  * (event: Entwurf eines Termins, der weitergeschrieben wird)
  * (title: vorausgefüllt, z. B. beim Teilen aus einer anderen App)
  */
-export default function CaptureSheet({ open, onClose, onDiscard, preset = null, projects = [], calendars = [], nextcloudConnected, onAddTask, onAddEvent }) {
+export default function CaptureSheet({ open, onClose, onDiscard, preset = null, projects = [], calendars = [], nextcloudConnected, day, onAddTask, onAddEvent }) {
   const [mode, setMode] = useState('task');
   const [draft, setDraft] = useState(EMPTY);
   const [showMore, setShowMore] = useState(false);
@@ -72,9 +73,9 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setMode(next);
   };
 
-  // „Heute“ und ein fester Tag, der erst kommt, schließen sich aus: das zuletzt Gewählte gilt
-  const setStart = (value) => set({ startDate: value, ...(value > today ? { isFocus: false } : {}) });
-  const setPicked = (on) => set({ isFocus: on, ...(on && startDate > today ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
+  // Ausgesucht und ein fester Tag, der erst danach kommt, schließen sich aus: das zuletzt Gewählte gilt
+  const setStart = (value) => set({ startDate: value, ...(value > day ? { isFocus: false } : {}) });
+  const setPicked = (on) => set({ isFocus: on, ...(on && startDate > day ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -83,7 +84,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
       onAddEvent(eventDraft.payload());
     } else {
       if (!title.trim()) return;
-      onAddTask({ ...draft, status, ...(isProject ? { isFocus: false, startDate: '', whenWhere: '', projectId: '', rrule: '' } : {}) });
+      onAddTask({ ...draft, status, ...(isFocus ? { focusDate: day } : {}), ...(isProject ? { isFocus: false, startDate: '', whenWhere: '', projectId: '', rrule: '' } : {}) });
     }
     onClose();
   };
@@ -117,7 +118,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
             <span />
           )}
           <button type="submit" disabled={!canSubmit} className="btn btn-primary">
-            {mode === 'event' ? 'Termin speichern' : onDay({ ...draft, status, hasRecurrence: Boolean(rrule), focusDate: today }, today) && !isProject ? 'Auf „Heute“' : SAVE_LABEL[status]}
+            {mode === 'event' ? 'Termin speichern' : onDay({ ...draft, status, hasRecurrence: Boolean(rrule), focusDate: day }, day) && !isProject ? (day === today ? 'Auf „Heute“' : 'Für morgen') : SAVE_LABEL[status]}
           </button>
         </div>
       }
@@ -150,7 +151,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 {(id) => <AutoTextarea id={id} minRows={2} value={details} onChange={(v) => set({ details: v })} className="input leading-relaxed" />}
               </Field>
               <Rows>
-                {!isProject && <SwitchRow label={pickedLabel({}, today)} checked={isFocus} onChange={setPicked} />}
+                {!isProject && <SwitchRow label={pickedLabel({}, today, day)} checked={isFocus} onChange={setPicked} />}
                 <DateRow label="Frist" value={dueDate} empty={goalDate ? `Vom Projekt: ${formatDate(goalDate)}` : 'Keine Frist'} onChange={(v) => set({ dueDate: v })} />
                 {!isProject && <DateRow label="Fester Tag" empty="Keiner" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
                 {!isProject && <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => set({ whenWhere: v })} />}
@@ -178,7 +179,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
               <ChipRow>
                 {!isProject && (
                   <Chip active={isFocus} onClick={() => setPicked(!isFocus)}>
-                    Heute
+                    {day === today ? 'Heute' : 'Morgen'}
                   </Chip>
                 )}
                 {dateChip('dueDate', 'Frist', dueDate)}

@@ -80,10 +80,12 @@ export default function ListView({ tasks, projectNames, searching, onCloseSearch
   const [open, setOpen] = useState({}); // Gruppe → aufgeklappt
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
+  // Nach „Tag abschließen“ zeigt die erste Seite morgen: Was heute offen blieb, liegt dann schon hier
+  const day = rowActions.forDay || today;
 
   const projects = useMemo(() => tasks.filter((t) => t.status === 'projects').sort(byDate), [tasks]);
   const done = useMemo(() => tasks.filter((t) => t.status === 'done').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || '')), [tasks]);
-  const groups = useMemo(() => Object.fromEntries(groupTasks(tasks.filter((t) => t.status !== 'done' && t.status !== 'projects'), today).map((g) => [g.id, g])), [tasks, today]);
+  const groups = useMemo(() => Object.fromEntries(groupTasks(tasks.filter((t) => t.status !== 'done' && t.status !== 'projects'), day).map((g) => [g.id, g])), [tasks, day]);
 
   const rowProps = (task) => ({ task, projectName: projectNames[task.projectId] || '', onSelect: onSelectTask, ...rowActions });
   const toggle = (id) => setOpen((prev) => ({ ...prev, [id]: !prev[id] }));

@@ -149,7 +149,7 @@ export default function TodayView({
     <Section title="Außerdem">
       <div className="rack">
         {fixed.map(({ task }) => (
-          <TaskRow key={task.id} {...rowProps(task)} forDay={dayClosed ? day : ''} />
+          <TaskRow key={task.id} {...rowProps(task)} />
         ))}
       </div>
     </Section>
@@ -166,7 +166,7 @@ export default function TodayView({
           ) : (
             <div className="rack">
               {important.map((task) => (
-                <TaskRow key={task.id} {...rowProps(task)} forDay={day} big />
+                <TaskRow key={task.id} {...rowProps(task)} big />
               ))}
             </div>
           )}

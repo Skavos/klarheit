@@ -11,7 +11,7 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
   - **Frist:** bis wann es wirklich fertig sein muss. Am Tag der Frist steht sie von selbst auf „Heute“.
   - **Fester Tag:** nur, wenn sie an genau diesem Tag dran ist.
   - **Heute nicht:** ein Tipp legt sie für heute weg, ohne dass man einen anderen Tag nennen muss.
-- **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen zählt.
+- **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen zählt. Danach sucht man auch in der Liste für morgen aus.
 - **Woche planen:** aussuchen, was fertig werden soll, und jedem einen Tag geben.
 - **Eine Liste:** oben mit Frist, darunter ohne, zugeklappt Projekte, Warten und Irgendwann. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.

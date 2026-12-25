@@ -46,7 +46,7 @@ Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hie�
 - **Eine Liste:** „Mit Frist“ und „Ohne Frist“, zugeklappt darunter Projekte, Warten, Kommt von selbst, Irgendwann, Erledigte. Neues landet dort, einsortieren muss man nichts. `Inbox` und `Next Actions` aus Nextcloud stehen hier zusammen, umsortiert wird dort nichts.
 - **Irgendwann** (im Code `someday`) ist Someday/Maybe: kommt nie von selbst auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas ausgesucht, liegt es danach in der Liste.
 - **Projekt:** hat nur eine Frist. Seine Aufgaben ohne eigene Frist zeigen die des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
-- **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen zählt. Wer es auslässt, bekommt die Vorschläge am Morgen. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
+- **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen zählt. Danach geht es überall um morgen, auch in der Liste und bei „+“ (`shownDay` in `App.jsx`). Wer es auslässt, bekommt die Vorschläge am Morgen. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
 - **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Liste“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
 - **Höchstens ein Hinweis** auf „Heute“ (`pickPrompt`): Tag abschließen, was sich mit einer neuen Fassung geändert hat, Sicherung. Sonst keine Anstöße.
 - Weitere Wörter: Liste, Warten, Außerdem, Nächste Tage, Suchen, Sicherung, Abgleichen, Darstellung.

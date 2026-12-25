@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addedText, rowNote, whyHere } from '../src/utils/why.js';
 import { computeNextRecurrence } from '../src/utils/caldav.js';
-import { addDays, isActiveFocusToday } from '../src/utils/dates.js';
+import { addDays, importantText, isActiveFocusToday, planPatch } from '../src/utils/dates.js';
 import { groupOf, nextOnToday, onDay } from '../src/utils/today.js';
 
 const today = '2026-12-14'; // Montag
@@ -36,12 +36,20 @@ test('Der Satz stimmt: Tag für Tag nachgerechnet kommt die Aufgabe genau dann a
     const where = groupOf(t, today);
     if (first === today) assert.match(text, /^(Für heute ausgesucht|Heute ist|Wiederholt sich, heute)/, JSON.stringify(t));
     else if (status === 'someday') assert.match(text, /^Bleibt in „Irgendwann“/);
+    else if (first && t.isFocus && t.focusDate === first) assert.match(text, /Für .* ausgesucht\.$/, JSON.stringify(t));
     else assert.match(text, first ? /Kommt .* von selbst auf „Heute“/ : /Kommt auf „Heute“, wenn du sie aussuchst\.$/, JSON.stringify(t));
     // Die Gruppe sagt dasselbe wie der Satz
     assert.equal(where === 'today', first === today, JSON.stringify(t));
     if (where === 'comes') assert.ok(first > today, JSON.stringify(t));
     if (where === 'free') assert.ok(!t.dueDate, JSON.stringify(t));
     seen[where] = (seen[where] || 0) + 1;
+
+    // Nach „Tag abschließen“ zeigt die erste Seite morgen: Liste und Satz richten sich danach
+    const next = addDays(today, 1);
+    const there = onDay(t, next);
+    assert.equal(groupOf(t, next) === 'today', there, JSON.stringify(t));
+    if (there) assert.match(whyHere(t, today, next), /^(Für morgen ausgesucht|Morgen ist|Wiederholt sich, morgen)/, JSON.stringify(t));
+    else assert.doesNotMatch(whyHere(t, today, next), /Für (heute|morgen) ausgesucht|heute ist es|(Kommt|ausgesucht) (heute|morgen) /, JSON.stringify(t));
   }
   for (const where of ['today', 'due', 'free', 'comes', 'waiting', 'someday']) assert.ok(seen[where] > 100, `${where}: ${seen[where]}`);
 });
@@ -73,6 +81,7 @@ test('Sätze in Worten', () => {
   assert.equal(says({ dueDate: today, skipped: [today] }), 'Die Frist ist heute. Kommt auf „Heute“, wenn du sie aussuchst.');
   assert.equal(says({ isFocus: true, focusDate: '2026-12-12' }), 'Kommt auf „Heute“, wenn du sie aussuchst.');
   assert.equal(says({ startDate: '2026-12-16' }), 'Kommt am Mi., 16. Dez. von selbst auf „Heute“.');
+  assert.equal(says({ isFocus: true, focusDate: '2026-12-16' }), 'Für Mi., 16. Dez. ausgesucht.', 'ausgesucht ist nicht „von selbst“');
   assert.equal(says({ dueDate: '2026-12-15' }), 'Kommt morgen von selbst auf „Heute“, dann ist die Frist.');
   assert.equal(says({ status: 'someday', dueDate: '2026-12-15' }), 'Bleibt in „Irgendwann“, bis du sie herausholst.');
 });
@@ -87,6 +96,29 @@ test('Nach dem Anlegen steht da, wo sie liegt und wann sie kommt', () => {
   assert.equal(says({ isFocus: true, focusDate: today }), 'Steht auf „Heute“');
   assert.equal(says({ dueDate: today }), 'Steht auf „Heute“');
   assert.equal(says({ dueDate: '2026-12-18' }), 'In der Liste, kommt am Fr., 18. Dez. auf „Heute“');
+});
+
+test('Nach „Tag abschließen“ geht es überall um morgen', () => {
+  const tomorrow = addDays(today, 1);
+  const says = (fields) => whyHere(task(fields), today, tomorrow);
+  assert.equal(says({ isFocus: true, focusDate: tomorrow }), 'Für morgen ausgesucht.');
+  assert.equal(says({ dueDate: tomorrow }), 'Morgen ist die Frist.');
+  assert.equal(says({ dueDate: today }), 'Die Frist ist heute. Kommt auf „Heute“, wenn du sie aussuchst.');
+  assert.equal(says({ isFocus: true, focusDate: today }), 'Kommt auf „Heute“, wenn du sie aussuchst.', 'heute offen geblieben: liegt schon in der Liste');
+  const added = (fields) => addedText(task(fields), today, tomorrow);
+  assert.equal(added({ isFocus: true, focusDate: tomorrow }), 'Für morgen ausgesucht');
+  assert.equal(added({ dueDate: tomorrow }), 'Kommt morgen auf „Heute“');
+  assert.equal(added({ dueDate: today }), 'In der Liste', 'nicht auf „Heute“, denn die Seite zeigt schon morgen');
+  assert.equal(added({}), 'In der Liste');
+  assert.equal(importantText(task(), today, tomorrow), 'Für morgen ausgesucht');
+  assert.equal(importantText(task({ startDate: '2026-12-16' }), today, tomorrow), 'Für morgen ausgesucht, statt Mi., 16. Dez.');
+  // Offenes von heute steht in der Liste, was morgen dran ist, auf der ersten Seite
+  assert.equal(groupOf(task({ isFocus: true, focusDate: today }), tomorrow), 'free');
+  assert.equal(groupOf(task({ dueDate: today }), tomorrow), 'due');
+  assert.equal(groupOf(task({ startDate: today, hasRecurrence: true, rrule: 'FREQ=WEEKLY' }), tomorrow), 'free');
+  assert.equal(groupOf(task(planPatch(task(), tomorrow, today)), tomorrow), 'today');
+  assert.equal(rowNote(task({ startDate: tomorrow }), { today, forDay: tomorrow, search: true }).text, 'morgen');
+  assert.equal(rowNote(task({ startDate: '2026-12-16' }), { today, forDay: tomorrow, group: 'comes' }).text, 'Mi.');
 });
 
 test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', () => {

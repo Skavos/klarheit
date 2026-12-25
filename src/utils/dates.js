@@ -225,8 +225,8 @@ export function importantPatch(task, today = toISODate()) {
   return { ...(isDeferred(task, today) ? movePatch(task, today) : {}), ...wakes(task), isFocus: true, focusDate: today };
 }
 
-export function importantText(task, today = toISODate()) {
-  return `Für heute ausgesucht${task.status === 'someday' ? ', nicht mehr in „Irgendwann“' : ''}${isDeferred(task, today) ? `, statt ${dayInWords(task.startDate, today)}` : ''}`;
+export function importantText(task, today = toISODate(), day = today) {
+  return `Für ${dayInWords(day, today)} ausgesucht${task.status === 'someday' ? ', nicht mehr in „Irgendwann“' : ''}${isDeferred(task, day) ? `, statt ${dayInWords(task.startDate, today)}` : ''}`;
 }
 
 /** Für morgen aussuchen; ein früherer Tag bleibt */

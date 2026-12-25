@@ -92,7 +92,7 @@ export default function TaskRow({
 
       {open && (
         <div ref={panelRef} className="reveal pb-2 pl-[44px]">
-          <p className="text-[0.9375rem] leading-snug text-primary">{whyHere(task, today)}</p>
+          <p className="text-[0.9375rem] leading-snug text-primary">{whyHere(task, today, day)}</p>
           {facts.length > 0 && (
             <p className="mt-1 text-[0.9375rem] leading-snug text-secondary">
               {facts.map((f) => (
@@ -114,7 +114,7 @@ export default function TaskRow({
               </button>
             ) : (
               <button type="button" onClick={() => act(() => onPick(task))} className="word">
-                Heute
+                {day === today ? 'Heute' : 'Morgen'}
               </button>
             )}
             <OtherDay task={task} onChange={(d) => act(() => onMoveTask(task, d))} />

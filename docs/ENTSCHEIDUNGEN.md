@@ -30,6 +30,7 @@ Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit D
 | Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Liste und Projekte 14 Tage, Warten 7, Irgendwann 30 (`RESTING`). |
 | „Wann und wo“ freiwillig, ein eigenes Feld | Nutzer: hat gefehlt. Steht in Nextcloud als Zeile in der Beschreibung und kommt von dort zurück. |
 | Tag abschließen ab 18 Uhr, nach dem letzten Termin, spätestens 21 Uhr | Nutzer mag es sehr. Ein Knopf, der den ganzen Tag dasteht, wurde ausprobiert und wieder entfernt. |
+| Nach dem Abschließen heißt der Knopf überall „Morgen“ statt „Heute“ | Nutzer hat es gemerkt: Die erste Seite zeigte schon morgen, in der Liste suchte man aber noch für heute aus, und die Aufgabe war nicht mehr zu sehen. Jetzt gilt immer der Tag, den die erste Seite zeigt. Was heute offen blieb, liegt dann schon in der Liste. „Zurück zu heute“ stellt beides zurück. |
 | Die Liste „Später“ heißt „Irgendwann“ | „Später“ las sich neben „Morgen“ und „Datum“ wie ein Tag. In Nextcloud bleibt der Name der Liste. |
 | Begriffe bleiben deutsch | Der Nutzer hat gefragt, ob Englisch besser wäre. „Inbox“, „Next“ und „Someday“ muss man erst lernen, „Liste“ und „Irgendwann“ nicht. |
 | Suche über alles, auch Erledigtes | Etwas wiederzufinden hieß vorher, jede Liste zu öffnen. |

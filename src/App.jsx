@@ -67,7 +67,7 @@ function AppShell() {
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const pageRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [focusNudge, setFocusNudge] = useState(null); // Aufgabe, für die heute schon drei andere ausgesucht sind
+  const [focusNudge, setFocusNudge] = useState(null); // { task, day }: Für den Tag sind schon drei andere ausgesucht
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -107,7 +107,7 @@ function AppShell() {
 
   useEffect(() => () => toastTimerRef.current && clearTimeout(toastTimerRef.current), []);
 
-  const activeFocusTasks = useMemo(() => data.tasks.filter((t) => isActiveFocusToday(t, today)), [data.tasks, today]);
+  const pickedFor = (day) => data.tasks.filter((t) => isActiveFocusToday(t, day));
   const importantDone = importantDoneCount(tasks, data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : [], today);
   const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
   const selectedTask = useMemo(() => tasks.find((t) => t.id === selectedTaskId) || null, [tasks, selectedTaskId]);
@@ -294,11 +294,16 @@ function AppShell() {
   const handleWake = (task) => handleMove(task, { status: 'next' }, inList('next'));
   const handlePark = (task) => handleMove(task, parkPatch(), inList('someday'));
 
-  const pick = (task) => handleMove(task, importantPatch(task, today), importantText(task, today));
-  const handlePick = (task) => {
-    if (isActiveFocusToday(task, today)) return;
-    if (activeFocusTasks.length >= MAX_PICKED) setFocusNudge(task);
-    else pick(task);
+  // Ausgesucht wird für den Tag, den die erste Seite zeigt. Sonst läge es nach dem Abschließen auf einer Seite, die man nicht mehr sieht
+  const pick = (task, day) => handleMove(task, planPatch(task, day, today), importantText(task, today, day));
+  const askToSwap = (task, day) => {
+    setToast(null); // läge sonst über den drei Zeilen zum Tauschen
+    setFocusNudge({ task, day });
+  };
+  const handlePick = (task, day = shownDay) => {
+    if (isActiveFocusToday(task, day)) return;
+    if (pickedFor(day).length >= MAX_PICKED) askToSwap(task, day);
+    else pick(task, day);
   };
 
   // Weg von dem Tag, den die Seite zeigt. Steht sie dort sonst von selbst (Frist, Wiederholung), ist der Tag für sie übersprungen
@@ -311,7 +316,7 @@ function AppShell() {
     if (skip) after.skipped = [...(task.skipped || []), day];
     // Wer Ausgesuchtes weglegt, hat heute schon ausgesucht: nicht noch einmal fragen
     store.updateSettings({ ...(skip ? { notOn: addSkip(notOn, task.id, day, today) } : {}), ...(day === today && wasPicked ? { askedAt: today } : {}) });
-    showToast(message || addedText(after, today), {
+    showToast(message || addedText(after, today, shownDay), {
       undoAction: () => {
         store.updateSettings({ notOn, askedAt });
         if (res) store.restoreTask(res.previous);
@@ -320,7 +325,7 @@ function AppShell() {
   };
 
   const handleMoveTask = (task, date) => {
-    if (date <= today) handlePick(task);
+    if (date <= today) handlePick(task, today);
     else takeOff(task, date === shownDay ? today : shownDay, { ...movePatch(task, date), ...wake(task) }, movedText(task, date, today));
   };
 
@@ -441,18 +446,19 @@ function AppShell() {
   };
 
   const handleAddTask = (partial) => {
-    // Sind für heute schon drei ausgesucht, liegt sie erst einmal in der Liste, und die App fragt nach
-    const full = partial.isFocus && activeFocusTasks.length >= MAX_PICKED;
+    // Sind für den Tag schon drei ausgesucht, liegt sie erst einmal in der Liste, und die App fragt nach
+    const full = partial.isFocus && pickedFor(shownDay).length >= MAX_PICKED;
     const created = store.addTask({ ...partial, isFocus: partial.isFocus && !full });
-    if (full) setFocusNudge(created);
-    else showToast(addedText(created, today), { undoAction: () => store.deleteTask(created.id) });
+    if (full) askToSwap(created, shownDay);
+    else showToast(addedText(created, today, shownDay), { undoAction: () => store.deleteTask(created.id) });
     return created;
   };
 
   // Was die Zeilen einer Aufgabe können, überall dasselbe
   const rowActions = {
+    forDay: dayClosed ? shownDay : '',
     onToggleDone: handleToggleDone,
-    onPick: handlePick,
+    onPick: (task) => handlePick(task),
     onNotOn: handleNotOn,
     onMoveTask: handleMoveTask,
     onPark: handlePark,
@@ -695,6 +701,7 @@ function AppShell() {
         projects={openProjects}
         calendars={calendarsForNew}
         nextcloudConnected={syncStatus.connected}
+        day={shownDay}
         onAddTask={handleAddTask}
         onAddEvent={(ev) => {
           const created = store.addEvent(ev);
@@ -810,7 +817,8 @@ function AppShell() {
             setSelectedTaskId(null);
             handleToggleDone(t);
           }}
-          onPick={handlePick}
+          onPick={(t) => handlePick(t)}
+          day={shownDay}
         />
       )}
 
@@ -818,7 +826,7 @@ function AppShell() {
       <Sheet
         open={Boolean(focusNudge)}
         onClose={() => setFocusNudge(null)}
-        title="Für heute sind schon drei ausgesucht"
+        title={`Für ${focusNudge?.day > today ? 'morgen' : 'heute'} sind schon drei ausgesucht`}
         subtitle="Welche soll dafür in die Liste?"
         size="sm"
         footer={
@@ -826,7 +834,7 @@ function AppShell() {
             <button
               type="button"
               onClick={() => {
-                pick(focusNudge);
+                pick(focusNudge.task, focusNudge.day);
                 setFocusNudge(null);
               }}
               className="btn btn-ghost -ml-4"
@@ -840,12 +848,12 @@ function AppShell() {
         }
         bodyClassName="rack"
       >
-        {activeFocusTasks.map((ft) => (
+        {focusNudge && pickedFor(focusNudge.day).map((ft) => (
           <button
             key={ft.id}
             type="button"
             onClick={() => {
-              const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(focusNudge.id, importantPatch(focusNudge, today))];
+              const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(focusNudge.task.id, planPatch(focusNudge.task, focusNudge.day, today))];
               setFocusNudge(null);
               showToast('Getauscht', { undoAction: () => swapped.forEach((x) => x && store.restoreTask(x.previous)) });
             }}

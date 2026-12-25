@@ -1,6 +1,10 @@
 import { formatDate, dayInWords, addDays, isActiveFocusToday, toISODate } from './dates.js';
 import { fixedOn, groupOf, inList, nextOnToday } from './today.js';
 
+/*
+ * `day` ist überall der Tag, den die erste Seite zeigt: heute, nach „Tag abschließen“ morgen.
+ */
+
 /** 'heute' · 'gestern' · 'morgen' · 'am Mi., 16. Dez.' */
 const on = (date, today) => {
   const words = dayInWords(date, today);
@@ -8,18 +12,20 @@ const on = (date, today) => {
 };
 
 /** Ein Satz für die angetippte Zeile, aus denselben Regeln berechnet, die auch die Seite bauen */
-export function whyHere(task, today = toISODate()) {
+export function whyHere(task, today = toISODate(), day = today) {
   if (task.status === 'done') return '';
-  if (isActiveFocusToday(task, today)) return 'Für heute ausgesucht.';
-  const reason = fixedOn(task, today);
-  if (reason === 'due') return 'Heute ist die Frist.';
-  if (reason === 'start') return 'Heute ist der feste Tag.';
-  if (reason === 'series') return 'Wiederholt sich, heute ist es wieder so weit.';
+  const [word, Word] = day === today ? ['heute', 'Heute'] : ['morgen', 'Morgen'];
+  if (isActiveFocusToday(task, day)) return `Für ${word} ausgesucht.`;
+  const reason = fixedOn(task, day);
+  if (reason === 'due') return `${Word} ist die Frist.`;
+  if (reason === 'start') return `${Word} ist der feste Tag.`;
+  if (reason === 'series') return `Wiederholt sich, ${word} ist es wieder so weit.`;
   if (task.status === 'someday') return 'Bleibt in „Irgendwann“, bis du sie herausholst.';
   // „12. Dez.“ bringt seinen Punkt schon mit
-  const missed = task.dueDate && task.dueDate <= today ? `Die Frist ${task.dueDate === today ? 'ist' : 'war'} ${on(task.dueDate, today).replace(/\.$/, '')}. ` : '';
-  const next = nextOnToday(task, addDays(today, 1));
+  const missed = task.dueDate && task.dueDate <= day ? `Die Frist ${task.dueDate >= today ? 'ist' : 'war'} ${on(task.dueDate, today).replace(/\.$/, '')}. ` : '';
+  const next = nextOnToday(task, addDays(day, 1));
   if (!next) return `${missed}Kommt auf „Heute“, wenn du sie aussuchst.`;
+  if (task.isFocus && task.focusDate === next) return `${missed}Für ${dayInWords(next, today)} ausgesucht.`;
   return `${missed}Kommt ${on(next, today)} von selbst auf „Heute“${next === task.dueDate ? ', dann ist die Frist' : ''}.`;
 }
 
@@ -36,10 +42,10 @@ export function movedText(task, date, today = toISODate()) {
 }
 
 /** Nach dem Anlegen: wo sie jetzt liegt und wann sie kommt */
-export function addedText(task, today = toISODate()) {
+export function addedText(task, today = toISODate(), day = today) {
   if (task.status === 'projects') return 'Projekt angelegt';
-  const next = task.status === 'someday' ? '' : nextOnToday(task, today);
-  if (next === today) return 'Steht auf „Heute“';
+  const next = task.status === 'someday' ? '' : nextOnToday(task, day);
+  if (next && next === day) return day === today ? 'Steht auf „Heute“' : isActiveFocusToday(task, day) ? 'Für morgen ausgesucht' : 'Kommt morgen auf „Heute“';
   return `${inList(task.status)}${next ? `, kommt ${on(next, today)} auf „Heute“` : ''}`;
 }
 
@@ -63,13 +69,14 @@ export function rowNote(task, { today = toISODate(), forDay = '', group = '', le
     return formatDate(date, { relative: true, today }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
   };
   const { dueDate, goalDate } = task;
-  const where = group || (search ? groupOf(task, today) : '');
-  if (where === 'comes') return { text: short(nextOnToday(task, today)) };
-  if (search && where === 'today' && dueDate !== today) return { text: 'heute' };
+  const day = forDay || today;
+  const where = group || (search ? groupOf(task, day) : '');
+  if (where === 'comes') return { text: short(nextOnToday(task, day)) };
+  if (search && where === 'today' && dueDate !== day) return { text: day === today ? 'heute' : 'morgen' };
   const deadline = (date) => [group !== 'due' && 'Frist', date < today && 'war', short(date)].filter(Boolean).join(' ');
   if (dueDate) return { text: deadline(dueDate), strong: true };
   if (left) return { text: `von ${left === today ? 'heute' : left === addDays(today, -1) ? 'gestern' : weekday(left)}` };
-  if (where === 'waiting' && nextOnToday(task, today)) return { text: short(nextOnToday(task, today)) };
+  if (where === 'waiting' && nextOnToday(task, day)) return { text: short(nextOnToday(task, day)) };
   if (list) return { text: list };
   // Die Frist vom Projekt: nicht fett, sie gehört nicht dieser Aufgabe
   if (goalDate && group !== 'free') return { text: deadline(goalDate) };

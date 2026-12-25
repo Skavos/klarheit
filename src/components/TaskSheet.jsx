@@ -7,7 +7,7 @@ import TaskCheck from './ui/TaskCheck';
 import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
 import { useLiveText } from '../hooks/useLiveText';
 import { RECURRENCE_OPTIONS } from '../utils/caldav';
-import { toISODate, formatDate, dayInWords, isActiveFocusToday, isUpcomingFocus, parkPatch, projectPatch, projectText, startPatch } from '../utils/dates';
+import { toISODate, formatDate, dayInWords, importantDay, parkPatch, projectPatch, projectText, startPatch } from '../utils/dates';
 import { LIST_NAMES } from '../utils/today';
 
 export const LIST_OPTIONS = ['next', 'projects', 'waiting', 'someday'].map((value) => ({ value, label: LIST_NAMES[value] }));
@@ -19,8 +19,8 @@ export const listOption = (status) => (status === 'inbox' ? 'next' : status);
 export const WHEN_WHERE_HINT = 'z. B. nach dem Essen';
 
 /** Beschriftung des Schalters: sagt den Tag dazu, wenn es nicht um heute geht. */
-export function pickedLabel(task, today = toISODate()) {
-  return `Für ${isUpcomingFocus(task, today) ? dayInWords(task.focusDate, today) : 'heute'} ausgesucht`;
+export function pickedLabel(task, today = toISODate(), day = today) {
+  return `Für ${dayInWords(importantDay(task, day) || day, today)} ausgesucht`;
 }
 
 export function recurrenceOptions(current = '') {
@@ -32,7 +32,7 @@ export function recurrenceOptions(current = '') {
  * Eine Aufgabe: Titel, Beschreibung, für heute ausgesucht, Frist, fester Tag, Wann und wo, Liegt in, Projekt, Wiederholung.
  * Alles steht offen da und wird sofort gespeichert („Schließen“ schließt nur).
  */
-export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onPick }) {
+export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onToggleDone, onPick, day }) {
   const [title, setTitle, titleBefore] = useLiveText(task?.id, task?.title);
   const [details, setDetails] = useLiveText(task?.id, task?.details);
   const [whenWhere, setWhenWhere] = useLiveText(task?.id, task?.whenWhere);
@@ -42,7 +42,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const today = toISODate();
   const save = (patch) => onUpdate(task.id, patch);
   const isDone = task.status === 'done';
-  const important = isActiveFocusToday(task, today) || isUpcomingFocus(task, today);
+  const important = Boolean(importantDay(task, day));
   const serialStart = Boolean(task.hasRecurrence && !task.dueDate); // der feste Tag IST der Serientag
 
   return (
@@ -109,7 +109,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
       <Rows>
         {!isDone && (
           <SwitchRow
-            label={pickedLabel(task, today)}
+            label={pickedLabel(task, today, day)}
             checked={important}
             onChange={(on) => (on ? onPick(task) : save({ isFocus: false, focusDate: '' }))}
           />

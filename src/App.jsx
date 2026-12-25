@@ -461,9 +461,7 @@ function AppShell() {
     onPick: (task) => handlePick(task),
     onNotOn: handleNotOn,
     onMoveTask: handleMoveTask,
-    onPark: handlePark,
-    onWake: handleWake,
-    onDelete: handleDeleteTask
+    onWake: handleWake
   };
 
   const hideBottomChrome = keyboard.open;

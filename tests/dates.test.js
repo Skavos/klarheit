@@ -23,7 +23,9 @@ test('formatDate: deutsches Kurzformat mit konsistenten Abkürzungspunkten', () 
   assert.equal(formatDate('2026-12-22', { today }), '22. Dez.');
   assert.equal(formatDate('2026-12-22', { weekday: true, today }), 'Di., 22. Dez.');
   assert.equal(formatDate('2027-01-03', { today }), '3. Jan.');
-  assert.equal(formatDate('2027-05-04', { today }), '4. Mai 27');
+  assert.equal(formatDate('2027-05-04', { today }), '4. Mai', 'der nächste 4. Mai');
+  assert.equal(formatDate('2028-01-15', { today }), '15. Jan. 28');
+  assert.equal(formatDate('2025-09-30', { today }), '30. Sept. 25');
   assert.equal(formatDate('2027-12-31', { today }), '31. Dez. 27');
   assert.equal(formatDate('2026-12-21', { relative: true, today }), 'Morgen');
   assert.equal(formatDate('2026-12-19', { relative: true, today }), 'Gestern');

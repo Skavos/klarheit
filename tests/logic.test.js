@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
 import { addDays, movePatch, startPatch, importantPatch, importantText, tomorrowPatch, planPatch, planWeekDays, suggestDays, importantDay, parkPatch, projectPatch, projectText, isDeferred, withGoalDates, isActiveFocusToday, isUpcomingFocus, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
-import { fixedTasks, groupTasks, nextOnToday, onDay, restingDays, tasksOnDay, tidyGroups } from '../src/utils/today.js';
+import { fixedTasks, groupTasks, nextOnToday, onDay, restingDays, suggestions, tasksOnDay, tidyGroups } from '../src/utils/today.js';
 import { movedText } from '../src/utils/why.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
@@ -65,14 +65,21 @@ test('„Irgendwann“ steht nie auf „Heute“ und verliert nichts; wird es au
   assert.equal(planPatch(parked, '2026-12-24', today).status, 'next');
 });
 
-test('Aussuchen lässt festen Tag und Frist stehen, außer der feste Tag käme erst noch', () => {
+test('Aussuchen lässt festen Tag und Frist stehen, auch wenn der feste Tag erst noch kommt', () => {
   const running = task({ startDate: '2026-12-01', dueDate: '2027-01-31' });
   assert.deepEqual(importantPatch(running, today), { isFocus: true, focusDate: today });
   assert.deepEqual(tomorrowPatch(running, today), { isFocus: true, focusDate: '2026-12-23' });
   const later = task({ startDate: '2027-01-05', dueDate: '2027-01-31' });
   const now = { ...later, ...importantPatch(later, today) };
-  assert.deepEqual([now.startDate, now.dueDate, isActiveFocusToday(now, today)], [today, '2027-01-31', true]);
-  assert.equal(importantText(later, today), 'Für heute ausgesucht, statt Di., 5. Jan.');
+  assert.deepEqual([now.startDate, now.dueDate, isActiveFocusToday(now, today)], ['2027-01-05', '2027-01-31', true]);
+  assert.equal(importantText(later, today), 'Für heute ausgesucht');
+  // Blieb sie offen, wird sie einmal vorgeschlagen und kommt trotzdem an ihrem Tag
+  const next = addDays(today, 1);
+  assert.deepEqual(suggestions([now], next).map((x) => x.left), [today]);
+  assert.deepEqual(suggestions([now], addDays(today, 2)), []);
+  assert.equal(nextOnToday(now, next), '2027-01-05');
+  // „Morgen“ und dann „Morgen nicht“: alles wie vorher
+  assert.deepEqual({ ...later, ...planPatch(later, next, today), isFocus: false, focusDate: '' }, later);
   assert.equal(importantText(running, today), 'Für heute ausgesucht');
 });
 

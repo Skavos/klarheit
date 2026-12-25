@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import Sheet from './ui/Sheet';
+import { useCloseRow } from '../hooks/useOpenRow';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
@@ -58,8 +59,8 @@ function ProjectBlock({ project, steps, next, today, forDay, rowProps, onSelect,
       {steps.length > 0 ? (
         <div className="rack steps">
           {steps.map((task) => (
-            // Eine eigene Frist steht an der Aufgabe, die vom Projekt nur oben
-            <TaskRow key={task.id} {...rowProps(task)} projectName="" group={task.dueDate ? 'due' : 'free'} />
+            // Die Frist vom Projekt steht nur oben, an der Aufgabe nur eine andere
+            <TaskRow key={task.id} {...rowProps(task)} projectName="" group="due" above={project.dueDate} />
           ))}
         </div>
       ) : (
@@ -105,6 +106,7 @@ const DRAWERS = [
  */
 export default function ListView({ tasks, projectNames, searching, onCloseSearch, onSelectTask, onAddToProject, onNewProject, rowActions }) {
   const [drawer, setDrawer] = useState(''); // was gerade als Fenster offen ist
+  const closeRow = useCloseRow();
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
   // Nach „Tag abschließen“ zeigt die erste Seite morgen: Was heute offen blieb, liegt dann schon hier
@@ -137,6 +139,10 @@ export default function ListView({ tasks, projectNames, searching, onCloseSearch
       </Section>
     );
 
+  const openDrawer = (id) => {
+    closeRow();
+    setDrawer(id);
+  };
   const opened = DRAWERS.find((d) => d.id === drawer);
   const inside = opened ? lists[drawer].slice(0, drawer === 'done' ? doneLimit : undefined) : [];
 
@@ -153,7 +159,7 @@ export default function ListView({ tasks, projectNames, searching, onCloseSearch
 
       <div>
         {DRAWERS.filter((d) => lists[d.id].length > 0).map((d) => (
-          <Drawer key={d.id} label={d.label} tasks={lists[d.id]} onOpen={() => setDrawer(d.id)} />
+          <Drawer key={d.id} label={d.label} tasks={lists[d.id]} onOpen={() => openDrawer(d.id)} />
         ))}
       </div>
 

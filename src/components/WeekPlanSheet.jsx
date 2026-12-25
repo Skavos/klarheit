@@ -183,12 +183,9 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
           <p className="text-sm text-secondary">An diesem Tag steht sie auf „Heute“, höchstens drei am Tag.</p>
           {picked.map((t) => {
             const { date, whenWhere = '' } = plans[t.id] || {};
-            // Steht der Tag schon, ändert sich nichts und es gibt nichts dazuzusagen
-            const changes = importantDay(t, today) !== date;
             const deadline = deadlineOf(t);
             const notes = [
               inWords[date] && `Termine: ${inWords[date]}`,
-              changes && isDeferred(t, date) && `Rückt von ${dayInWords(t.startDate, today)} auf diesen Tag.`,
               deadline && deadline < date && (t.dueDate
                 ? `Die Frist ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
                 : `Die Frist vom Projekt ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`)

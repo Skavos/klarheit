@@ -6,13 +6,14 @@ import OtherDay from './ui/OtherDay';
 import { MetaRow, MetaItem } from './ui/Meta';
 import { useReveal } from '../hooks/useReveal';
 import { useOpenRow } from '../hooks/useOpenRow';
-import { formatDate, toISODate } from '../utils/dates';
+import { formatDate, isActiveFocusToday, toISODate } from '../utils/dates';
 import { LIST_NAMES, onDay } from '../utils/today';
 import { rowNote, whyHere } from '../utils/why';
 
 /**
  * Eine Zeile, überall gleich: Kreis, Titel, rechts höchstens eine Angabe.
  * Antippen klappt sie auf: warum sie hier steht, was eingetragen ist, wohin sie soll. Nur Erledigtes öffnet gleich das Fenster.
+ * Dort stehen nur die drei häufigen Aktionen. Seltenes (Irgendwann, Löschen) hat seinen Platz unter „Bearbeiten“ und in „Aufräumen“.
  * Stretched-Button-Muster: die Mitte klappt auf, Links und der Kreis liegen darüber.
  * `big`: für diesen Tag ausgesucht.
  */
@@ -22,6 +23,7 @@ export default function TaskRow({
   big = false,
   group = '', // Gruppe der Liste, in der sie steht
   search = false,
+  above = '', // Frist, die schon darüber beim Projekt steht
   showList = false, // Liste dazuschreiben, wenn sie nicht aus der Überschrift hervorgeht
   forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
@@ -29,9 +31,7 @@ export default function TaskRow({
   onPick,
   onNotOn,
   onMoveTask,
-  onPark,
-  onWake,
-  onDelete
+  onWake
 }) {
   const [opened, setOpened] = useOpenRow(task.id);
   const isDone = task.status === 'done';
@@ -43,7 +43,7 @@ export default function TaskRow({
   const asleep = task.status === 'someday';
   const from = isDone ? task.originList : task.status;
   const list = showList && LIST_NAMES[from] !== LIST_NAMES.next ? LIST_NAMES[from] : '';
-  const note = rowNote(task, { today, forDay, group, search, list, projectName });
+  const note = rowNote(task, { today, forDay, group, search, above, list, projectName });
 
   const act = (fn) => {
     setOpened(false);
@@ -51,6 +51,8 @@ export default function TaskRow({
   };
   // Alles Weitere, was eingetragen ist. Bei großen Zeilen steht das meiste schon unter dem Titel
   const facts = [
+    // Ausgesucht, obwohl ihr fester Tag erst kommt: Der gilt weiter
+    task.startDate > day && isActiveFocusToday(task, day) && `Fester Tag ${formatDate(task.startDate, { weekday: true, today })}`,
     !big && task.dueDate && `Frist ${formatDate(task.dueDate, { weekday: true, today })}`,
     !big && !task.dueDate && task.goalDate && `Frist vom Projekt ${formatDate(task.goalDate, { today })}`,
     !big && task.whenWhere?.trim(),
@@ -117,21 +119,15 @@ export default function TaskRow({
                 {day === today ? 'Heute' : 'Morgen'}
               </button>
             )}
-            <OtherDay task={task} onChange={(d) => act(() => onMoveTask(task, d))} />
-            <button type="button" onClick={() => onSelect(task)} className="word">
-              Bearbeiten
-            </button>
             {asleep ? (
               <button type="button" onClick={() => act(() => onWake(task))} className="word">
                 In die Liste
               </button>
             ) : (
-              <button type="button" onClick={() => act(() => onPark(task))} className="word">
-                {LIST_NAMES.someday}
-              </button>
+              <OtherDay task={task} onChange={(d) => act(() => onMoveTask(task, d))} />
             )}
-            <button type="button" onClick={() => act(() => onDelete(task))} className="word !text-danger">
-              Löschen
+            <button type="button" onClick={() => onSelect(task)} className="word">
+              Bearbeiten
             </button>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import { formatDate, dayInWords, addDays, isActiveFocusToday, toISODate } from './dates.js';
+import { formatDate, dayInWords, addDays, deadlineOf, isActiveFocusToday, toISODate } from './dates.js';
 import { LIST_NAMES, fixedOn, groupOf, inList, nextOnToday } from './today.js';
 
 /*
@@ -65,8 +65,9 @@ const SOON = 7;
  *   group    in dieser Gruppe der Liste: Unter „Mit Frist“ genügt der Tag
  *   left     Vorschlag: der Tag, an dem sie offen blieb
  *   search   Suche: sagt auch, wenn sie auf „Heute“ steht oder von selbst kommt
+ *   above    die Frist, die schon darüber beim Projekt steht: nicht noch einmal
  */
-export function rowNote(task, { today = toISODate(), forDay = '', group = '', left = '', search = false, list = '', projectName = '' } = {}) {
+export function rowNote(task, { today = toISODate(), forDay = '', group = '', left = '', search = false, above = '', list = '', projectName = '' } = {}) {
   if (task.status === 'done') return { text: '' };
   const weekday = (date) => formatDate(date, { weekday: true, today }).split(',')[0];
   // heute, morgen, Fr., 22. Dez.
@@ -76,17 +77,17 @@ export function rowNote(task, { today = toISODate(), forDay = '', group = '', le
     if (date > addDays(today, 1) && date < addDays(today, SOON)) return weekday(date);
     return formatDate(date, { relative: true, today }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
   };
-  const { dueDate, goalDate } = task;
+  const { dueDate } = task;
+  // Eigene Frist oder die vom Projekt, beides sieht gleich aus: Zählen tut, bis wann. Woher sie kommt, steht in der aufgeklappten Zeile
+  const until = deadlineOf(task);
   const day = forDay || today;
   const where = group || (search ? groupOf(task, day) : '');
   if (where === 'comes') return { text: short(nextOnToday(task, day)) };
   if (search && where === 'today' && dueDate !== day) return { text: day === today ? 'heute' : 'morgen' };
   const deadline = (date) => [group !== 'due' && 'Frist', date < today && 'war', short(date)].filter(Boolean).join(' ');
-  if (dueDate) return { text: deadline(dueDate), strong: true };
+  if (until && until !== above) return { text: deadline(until), strong: true };
   if (left) return { text: `von ${left === today ? 'heute' : left === addDays(today, -1) ? 'gestern' : weekday(left)}` };
   if (where === 'waiting' && nextOnToday(task, day)) return { text: short(nextOnToday(task, day)) };
   if (list) return { text: list };
-  // Die Frist vom Projekt: nicht fett, sie gehört nicht dieser Aufgabe
-  if (goalDate && group !== 'free') return { text: deadline(goalDate) };
   return { text: projectName, name: true };
 }

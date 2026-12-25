@@ -17,8 +17,8 @@ export default defineConfig({
         short_name: 'Klarheit',
         description: 'Tagesplan, Aufgaben und Termine, mit der eigenen Nextcloud abgeglichen.',
         lang: 'de',
-        theme_color: '#0B2318',
-        background_color: '#0B2318',
+        theme_color: '#0E1012',
+        background_color: '#0E1012',
         display: 'standalone',
         orientation: 'portrait',
         start_url: base,
@@ -62,7 +62,7 @@ export default defineConfig({
       workbox: {
         // Über diese Seite sichern sich die anderen Apps; statt ihrer darf nie die ganze App kommen
         navigateFallbackDenylist: [/sichern\.html/],
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', '**/{commissioner,besley}-latin-wght-*.woff2']
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}', '**/commissioner-latin-wght-*.woff2']
       }
     })
   ]

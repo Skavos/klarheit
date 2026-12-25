@@ -195,7 +195,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
                 : `Projekt fällig ${dayInWords(deadline, today)}.`)
             ].filter(Boolean);
             return (
-              <section key={t.id} className="section space-y-2.5 pt-3">
+              <section key={t.id} className="space-y-2 pt-1">
                 <h3 className="break-words text-base font-semibold leading-snug text-primary">{t.title}</h3>
                 <div role="group" aria-label={`Tag für „${t.title}“`} className="flex flex-wrap gap-[3px]">
                   {weekDates.map((d) => {

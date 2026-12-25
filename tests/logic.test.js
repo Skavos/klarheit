@@ -47,7 +47,8 @@ test('Verschieben ändert nur den Start, „Fällig“ bleibt', () => {
   assert.equal(movedText(late, '2026-12-28', today), 'Start Mo., 28. Dez., fällig bleibt 20. Dez.');
   assert.equal(movedText(task({ startDate: today }), '2026-12-23', today), 'Start morgen');
   assert.equal(movedText(task({ startDate: today, hasRecurrence: true }), '2026-12-23', today), 'Start morgen, nur dieses Mal');
-  // Wichtiges bleibt wichtig, am neuen Tag
+  // Wichtiges bleibt wichtig, am neuen Tag, und die Rückmeldung sagt es
+  assert.equal(movedText(task({ isFocus: true, focusDate: today }), '2026-12-23', today), 'Start morgen, dann wichtig');
   for (const focusDate of [today, '2026-12-21', '2026-12-24']) {
     const next = { ...late, isFocus: true, focusDate, ...movePatch({ ...late, isFocus: true, focusDate }, '2026-12-23', today) };
     assert.deepEqual([next.focusDate, next.startDate, next.dueDate], ['2026-12-23', '2026-12-23', '2026-12-20']);
@@ -55,7 +56,7 @@ test('Verschieben ändert nur den Start, „Fällig“ bleibt', () => {
   }
 });
 
-test('„Später“ steht nie auf „Heute“ und verliert nichts; wird es wichtig, ist es wieder „Zu tun“', () => {
+test('„Irgendwann“ steht nie auf „Heute“ und verliert nichts; wird es wichtig, ist es wieder „Zu tun“', () => {
   const late = task({ dueDate: '2026-12-20', startDate: '2026-12-01', isFocus: true, focusDate: today });
   const parked = { ...late, ...parkPatch() };
   assert.deepEqual([parked.status, parked.startDate, parked.dueDate, parked.isFocus], ['someday', '2026-12-01', '2026-12-20', false]);
@@ -283,7 +284,7 @@ test('Aufräumen: nur was eine Entscheidung braucht, jedes höchstens einmal, un
   const by = (id) => list.find((t) => t.id === id);
   for (const id of ['alt', 'wartet lange', 'idee', 'idee mit Frist']) gone(by(id), {}); // Behalten
   for (const id of ['alt', 'überfällig', 'wartet lange', 'wartet überfällig']) gone(by(id), movePatch(by(id), '2026-12-23', today)); // Verschieben
-  for (const id of ['alt', 'überfällig', 'wartet überfällig']) gone(by(id), parkPatch()); // Später
+  for (const id of ['alt', 'überfällig', 'wartet überfällig']) gone(by(id), parkPatch()); // Irgendwann
   for (const id of ['wartet lange', 'idee']) gone(by(id), { status: 'next' }); // Zu tun
   assert.equal(restingDays({ createdAt: '2026-12-20' }, today), 2);
 });

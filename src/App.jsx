@@ -1,14 +1,16 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Inbox, ListTodo, CalendarDays, Plus, RefreshCw, Settings } from 'lucide-react';
+import { Plus, RefreshCw, Settings } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
 import { readDraft } from './hooks/useDraft';
-import { tearOff } from './utils/tearOff';
+import { OpenRowProvider, useOpenRowState } from './hooks/useOpenRow';
+import { refocus } from './utils/refocus';
+import { syncLine } from './utils/syncLine';
 import { useCloudBackup } from './hooks/useCloudBackup';
 import { backupTrouble } from './utils/cloudBackup';
-import { formatDate, dayParts, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
+import { formatDate, dayParts, formatHeaderDate, parseISO, toISODate, addDays, daysBetween, movePatch, movedText, dayInWords, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
 import { computeNextRecurrence, getWritableCalendars } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
@@ -29,9 +31,9 @@ import TidySheet from './components/TidySheet';
 import SettingsSheet from './components/SettingsSheet';
 
 const NAV_ITEMS = [
-  { id: 'today', label: 'Heute', icon: CalendarDays },
-  { id: 'inbox', label: 'Eingang', icon: Inbox },
-  { id: 'lists', label: 'Listen', icon: ListTodo }
+  { id: 'today', label: 'Heute' },
+  { id: 'inbox', label: 'Eingang' },
+  { id: 'lists', label: 'Listen' }
 ];
 
 const PAGE_TITLE = { today: 'Heute', inbox: 'Eingang', lists: 'Listen' };
@@ -76,7 +78,7 @@ function AppShell() {
   const [tidyOpen, setTidyOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const inboxInputRef = useRef(null);
-  const pageRef = useRef(null); // das Kalenderblatt
+  const pageRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focusNudge, setFocusNudge] = useState(null); // { task, also }: „Heute wichtig“ ist schon voll
   const [toast, setToast] = useState(null);
@@ -296,13 +298,19 @@ function AppShell() {
     if (deleted) showToast('Aufgabe gelöscht', { undoAction: () => store.restoreTask(deleted) });
   };
 
-  // Jede Änderung mit Rückmeldung und Rückweg (Eingang, Verschieben, „Später“)
+  // Jede Änderung mit Rückmeldung und Rückweg (Eingang, Verschieben, „Irgendwann“)
   const handleMove = (task, patch, message) => {
     const res = store.updateTask(task.id, patch);
     if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
   };
 
-  const handleMoveTask = (task, date) => handleMove(task, movePatch(task, date, today), movedText(task, date, today));
+  // Aus „Irgendwann“ heraus: Mit einem Tag gehört sie wieder zu „Zu tun“, sonst käme sie nie auf „Heute“
+  const handleMoveTask = (task, date) => {
+    const wakes = task.status === 'someday';
+    const text = movedText(task, date, today);
+    handleMove(task, { ...movePatch(task, date, today), ...(wakes ? { status: 'next' } : {}) }, wakes ? `In „Zu tun“, ${text}` : text);
+  };
+  const handleWake = (task) => handleMove(task, { status: 'next' }, 'In „Zu tun“');
 
   const handleMoveAll = (list, date) => {
     const previous = list
@@ -316,7 +324,7 @@ function AppShell() {
     }
   };
 
-  const handlePark = (task) => handleMove(task, parkPatch(), 'In „Später“');
+  const handlePark = (task) => handleMove(task, parkPatch(), `In „${LIST_NAMES.someday}“`);
 
   /** `also`: was der Knopf außerdem sagt, z. B. aus dem Eingang in „Zu tun“ */
   const setImportant = (task, also = {}) => {
@@ -356,7 +364,7 @@ function AppShell() {
       if (res) previous.push(res.previous);
     }
     window.scrollTo(0, 0);
-    if (view === 'today' && !dayClosed) tearOff(pageRef.current);
+    if (view === 'today' && !dayClosed) refocus(pageRef.current);
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
     setDayCloseOpen(false);
@@ -461,20 +469,22 @@ function AppShell() {
 
   const hideBottomChrome = keyboard.open;
 
-  const shown = dayParts(dayClosed ? addDays(today, 1) : today);
-  const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-lg px-3 text-[0.9375rem]';
+  const shownDay = dayClosed ? addDays(today, 1) : today;
+  const synced = syncLine(syncStatus, data.settings.nextcloud?.lastSyncAt);
+  const openRow = useOpenRowState(`${view} ${listsTab} ${searching} ${dayClosed}`);
+  const navItem = 'flex min-h-[44px] w-full items-center text-base';
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-primary sm:flex-row">
+    <div className="flex min-h-screen flex-col bg-surface text-primary sm:flex-row">
       {/* Desktop: Seitenleiste */}
-      <aside className="hidden shrink-0 p-5 sm:flex sm:w-60 sm:flex-col sm:justify-between">
+      <aside className="hidden shrink-0 p-8 sm:flex sm:w-60 sm:flex-col sm:justify-between">
         <div className="space-y-6">
-          <p className="flex items-center justify-between page-title px-3 !text-on-canvas">
+          <p className="page-title flex items-center justify-between">
             Klarheit
             {working && <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-label="Gleicht ab" />}
           </p>
-          <nav className="space-y-[3px]">
-            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+          <nav>
+            {NAV_ITEMS.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"
@@ -483,11 +493,10 @@ function AppShell() {
                   setSearching(false);
                 }}
                 aria-current={view === id ? 'page' : undefined}
-                className={`${navItem} ${view === id ? 'bg-surface font-semibold text-primary' : 'text-on-canvas hover:underline'}`}
+                className={`${navItem} ${view === id ? 'font-bold text-primary' : 'text-secondary hover:text-primary'}`}
               >
-                <Icon className="h-5 w-5" strokeWidth={1.8} />
                 {label}
-                {id === 'inbox' && inboxCount > 0 && <span className="ml-auto text-sm tabular-nums">{inboxCount}</span>}
+                {id === 'inbox' && inboxCount > 0 && <span className="ml-2 tabular-nums">{inboxCount}</span>}
               </button>
             ))}
           </nav>
@@ -496,75 +505,53 @@ function AppShell() {
             Neu
           </button>
         </div>
-        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-on-canvas hover:underline`}>
-          <Settings className="h-5 w-5" strokeWidth={1.8} />
+        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-secondary hover:text-primary`}>
           Einstellungen
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 px-3 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-10 sm:pb-12 sm:pt-8">
+      <main className="min-w-0 flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:px-10 sm:pb-12 sm:pt-6">
         <div
           ref={pageRef}
-          className={`sheet mx-auto flex max-w-2xl flex-col px-4 sm:min-h-[calc(100dvh-5.75rem)] sm:px-8 ${view === 'inbox' ? 'pb-8' : 'pb-2'} ${
-            view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)]' : 'page-height'
-          }`}
+          className={`mx-auto flex max-w-xl flex-col bg-surface px-[20px] sm:min-h-[calc(100dvh-4.5rem)] sm:px-[12px] ${view === 'inbox' ? 'min-h-[calc(100dvh-10.5rem)] pb-8' : 'page-height pb-2'}`}
         >
-          <header className={view === 'today' ? 'pb-4 pt-4' : 'pb-4 pt-3'}>
-            {view === 'today' ? (
-              <h1 className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                <span className={`day-number ${shown.weekday === 'Sonntag' ? 'text-sunday' : ''}`}>{shown.day}</span>
-                <span className="min-w-0">
-                  {dayClosed && <span className="block text-[0.9375rem] font-semibold text-secondary">Morgen</span>}
-                  <span className="day-name block">{shown.weekday}</span>
-                  <span className="block text-[0.9375rem] text-secondary">
-                    {shown.month}, Woche {shown.week}
-                  </span>
-                </span>
+          <header className="pb-2 pt-2">
+            <div className="-mr-3 flex flex-wrap items-center justify-between">
+              <h1 className="page-title flex min-h-[44px] items-center">
+                {view === 'today' ? `${dayClosed ? 'Morgen, ' : ''}${formatHeaderDate(parseISO(shownDay))}` : PAGE_TITLE[view]}
               </h1>
-            ) : (
-              <div className="flex min-h-[48px] flex-wrap items-center justify-between gap-x-1 pr-12 sm:pr-0">
-                <h1 className="page-title">{PAGE_TITLE[view]}</h1>
+              <div className="ml-auto flex flex-wrap items-center justify-end">
                 {/* Gilt für alle Listen, darum neben dem Titel */}
                 {view === 'lists' && !searching && (
-                  <span className="-ml-2 flex flex-wrap">
-                    <button type="button" onClick={() => setSearching(true)} className="btn btn-sm btn-ghost !px-2">
+                  <>
+                    <button type="button" onClick={() => setSearching(true)} className="word">
                       Suchen
                     </button>
-                    <button type="button" onClick={() => setTidyOpen(true)} className="btn btn-sm btn-ghost !px-2">
+                    <button type="button" onClick={() => setTidyOpen(true)} className="word">
                       Aufräumen
                     </button>
-                  </span>
+                  </>
                 )}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
-              className={`absolute right-1 ${view === 'today' ? 'top-1' : 'top-3'} flex h-[48px] w-[48px] items-center justify-center hover:bg-elevated sm:hidden ${
-                working ? 'text-accent' : 'text-secondary'
-              }`}
-            >
-              {working ? (
-                <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} />
-              ) : (
-                <Settings className="h-5 w-5" strokeWidth={1.8} />
-              )}
-            </button>
-            {view === 'today' && data.settings.dayClosedAt === today && (
-              <div className="mt-1">
-                <button type="button" onClick={() => setPeekToday((v) => !v)} className="btn btn-sm btn-ghost -ml-3">
-                  {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
+                  className="icon-btn sm:hidden"
+                >
+                  {working ? <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} /> : <Settings className="h-5 w-5" strokeWidth={1.8} />}
                 </button>
               </div>
+            </div>
+            <p className="-mt-2 text-sm leading-snug tabular-nums text-muted">
+              {view === 'today' && <span className="mr-3">Woche {dayParts(shownDay).week} </span>}
+              <span role="status">{synced}</span>
+            </p>
+            {view === 'today' && data.settings.dayClosedAt === today && (
+              <button type="button" onClick={() => setPeekToday((v) => !v)} className="word -ml-2.5">
+                {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
+              </button>
             )}
           </header>
-
-          {syncStatus.offline && syncStatus.connected && (
-            <p className="mb-5 text-sm text-secondary">
-              Offline. {syncStatus.pendingCount === 1 ? '1 Änderung wartet' : syncStatus.pendingCount > 1 ? `${syncStatus.pendingCount} Änderungen warten` : 'Änderungen warten'} auf die nächste Verbindung.
-            </p>
-          )}
 
           {syncStatus.storageFull && (
             <p className="mb-5 text-sm text-danger">
@@ -579,14 +566,15 @@ function AppShell() {
           )}
 
           {!syncStatus.offline && syncStatus.error && (
-            <div className="strip mb-5 flex items-stretch text-sm">
-              <span className="flex min-w-0 flex-1 items-center break-words pr-3 py-2.5 text-danger">{syncStatus.error}</span>
-              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="strip-cell min-h-[48px] shrink-0 px-3.5 font-semibold text-accent hover:bg-elevated">
+            <div className="mb-3 flex items-stretch text-sm">
+              <span className="flex min-w-0 flex-1 items-center break-words pr-3 text-danger">{syncStatus.error}</span>
+              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="word -mr-2.5 shrink-0">
                 {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
               </button>
             </div>
           )}
 
+          <OpenRowProvider value={openRow}>
           {view === 'today' && (
             <TodayView
               tasks={tasks}
@@ -604,6 +592,7 @@ function AppShell() {
               onSelectTask={selectItem}
               onMoveTask={handleMoveTask}
               onPark={handlePark}
+              onWake={handleWake}
               onDeleteTask={handleDeleteTask}
               onMoveAll={handleMoveAll}
               welcomeBack={awayDays >= 3}
@@ -640,11 +629,15 @@ function AppShell() {
               onOpenFocusPicker={() => setFocusPickerOpen(true)}
               onSelectTask={selectItem}
               onAddToProject={handleAddToProject}
+              onMoveTask={handleMoveTask}
+              onPark={handlePark}
+              onWake={handleWake}
+              onDeleteTask={handleDeleteTask}
               searching={searching}
               onCloseSearch={() => setSearching(false)}
             />
           )}
-          <div className="sheet-rest" aria-hidden="true" />
+          </OpenRowProvider>
         </div>
       </main>
 
@@ -689,10 +682,10 @@ function AppShell() {
         </div>
       )}
 
-      {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Streifen schwebt */}
+      {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Zeilen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 bg-canvas text-on-canvas sm:hidden">
-          <div className="grid h-16 grid-cols-[1fr_1fr_1fr_84px]">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-surface sm:hidden">
+          <div className="flex h-16 items-stretch pl-[8px] pr-[12px]">
             {NAV_ITEMS.map(({ id, label }) => {
               const active = view === id;
               return (
@@ -705,12 +698,10 @@ function AppShell() {
                     window.scrollTo(0, 0);
                   }}
                   aria-current={active ? 'page' : undefined}
-                  className="flex items-center justify-center text-[min(1rem,4.6vw)]"
+                  className={`whitespace-nowrap px-[12px] text-[min(1.0625rem,4.8vw)] tabular-nums ${active ? 'font-bold text-primary' : 'text-secondary'}`}
                 >
-                  <span className={`border-b-[3px] pb-0.5 pt-[5px] tabular-nums ${active ? 'border-current font-bold' : 'border-transparent'}`}>
-                    {label}
-                    {id === 'inbox' && inboxCount > 0 && ` ${inboxCount}`}
-                  </span>
+                  {label}
+                  {id === 'inbox' && inboxCount > 0 && ` ${inboxCount}`}
                 </button>
               );
             })}
@@ -718,9 +709,11 @@ function AppShell() {
               type="button"
               onClick={openContextCapture}
               aria-label={view === 'lists' && listsTab === 'projects' ? 'Neues Projekt' : 'Neu'}
-              className="flex items-center justify-center bg-focus text-on-accent active:opacity-80"
+              className="ml-auto flex w-14 items-center justify-end active:opacity-70"
             >
-              <Plus className="h-7 w-7" strokeWidth={2} />
+              <span className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-focus text-on-accent">
+                <Plus className="h-6 w-6" strokeWidth={2.2} />
+              </span>
             </button>
           </div>
         </nav>

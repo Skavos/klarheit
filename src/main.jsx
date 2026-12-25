@@ -1,7 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import '@fontsource-variable/commissioner/wght.css';
-import '@fontsource-variable/besley/wght.css';
 import App from './App.jsx';
 import './index.css';
 import { isSheetOpen } from './components/ui/Sheet';

@@ -13,7 +13,7 @@ const row = 'flex min-h-[48px] w-full items-center justify-between gap-4 text-le
 const name = 'shrink-0 text-[0.9375rem] text-secondary';
 
 export function Rows({ children }) {
-  return <div className="rack border-b border-subtle">{children}</div>;
+  return <div className="rack">{children}</div>;
 }
 
 /** 'Morgen, Mi., 23. Dez.' · 'Fr., 8. Jan.' */

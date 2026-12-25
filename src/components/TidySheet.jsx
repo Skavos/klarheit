@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import TaskCheck from './ui/TaskCheck';
-import DateField from './ui/DateField';
+import DateWords from './ui/DateWords';
 import { InboxList } from './InboxView';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskMeta, { LIST_NAMES } from './TaskMeta';
@@ -14,7 +14,7 @@ const STEPS = [
   { id: 'lying', title: 'Liegen geblieben' },
   { id: 'projects', title: 'Projekte' },
   { id: 'waiting', title: 'Warten' },
-  { id: 'someday', title: 'Später' }
+  { id: 'someday', title: 'Irgendwann' }
 ];
 
 const unchanged = (days) => `seit ${days} Tagen unverändert`;
@@ -23,23 +23,18 @@ const unchanged = (days) => `seit ${days} Tagen unverändert`;
 function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelect, actions, panel }) {
   const panelRef = useReveal(Boolean(panel));
   return (
-    <div className="strip">
+    <div className={`strip ${active ? 'strip-open' : ''}`}>
       <div className="relative flex items-stretch">
         <TaskCheck onToggle={() => onToggleDone(item)} label={checkLabel || `„${item.title}“ abhaken`} />
         <button type="button" onClick={() => (active ? onSelect(item) : onActivate())} aria-label={active ? `${item.title} öffnen` : `${item.title} aufräumen`} className="absolute inset-0" />
-        <div className="pointer-events-none flex min-h-[48px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-2">
-          <p className="break-words text-base leading-snug text-primary">{item.title}</p>
+        <div className="pointer-events-none min-w-0 flex-1 py-[11px]">
+          <p className="strike break-words text-[1.0625rem] leading-snug text-primary">{item.title}</p>
           {meta}
         </div>
       </div>
-      {/* Trennlinien links, die erste jeder Reihe liegt außerhalb: so stimmt es auch nach einem Umbruch */}
-      {active && (
-        <div className="overflow-hidden border-t border-subtle">
-          <div className="-ml-px flex flex-wrap text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:border-l [&>button]:border-subtle [&>button]:px-2 [&>button:hover]:bg-elevated">{actions}</div>
-        </div>
-      )}
+      {active && <div className="words -mt-1.5 pl-[44px]">{actions}</div>}
       {active && panel && (
-        <div ref={panelRef} className="border-t border-subtle py-3.5">
+        <div ref={panelRef} className="pb-2 pl-[44px]">
           {panel}
         </div>
       )}
@@ -91,27 +86,27 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
 
   const keep = (task) => (
     // Ändert nichts außer dem Tag der letzten Änderung: gefragt wird erst nach einer Weile wieder
-    <button key="keep" type="button" onClick={() => onMove(task, {}, `Bleibt in „${LIST_NAMES[task.status]}“`)}>
+    <button key="keep" type="button" className="word" onClick={() => onMove(task, {}, `Bleibt in „${LIST_NAMES[task.status]}“`)}>
       Behalten
     </button>
   );
   const move = (task) => (
-    <button key="move" type="button" aria-expanded={openId === task.id} onClick={() => toggleOpen(task.id)}>
+    <button key="move" type="button" className="word" aria-expanded={openId === task.id} onClick={() => toggleOpen(task.id)}>
       Verschieben
     </button>
   );
   const todo = (task) => (
-    <button key="todo" type="button" onClick={() => onMove(task, { status: 'next' }, 'In „Zu tun“')}>
+    <button key="todo" type="button" className="word" onClick={() => onMove(task, { status: 'next' }, 'In „Zu tun“')}>
       Zu tun
     </button>
   );
   const park = (task) => (
-    <button key="park" type="button" onClick={() => onPark(task)}>
-      Später
+    <button key="park" type="button" className="word" onClick={() => onPark(task)}>
+      Irgendwann
     </button>
   );
   const remove = (task) => (
-    <button key="delete" type="button" onClick={() => onDeleteTask(task)} className="!text-danger">
+    <button key="delete" type="button" onClick={() => onDeleteTask(task)} className="word !text-danger">
       Löschen
     </button>
   );
@@ -187,16 +182,20 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
               actions={taskActions[step](t).filter(Boolean)}
               panel={
                 openId === t.id && (
-                  <DateField
-                    mode="pick"
-                    skipToday
-                    label={t.hasRecurrence ? 'Start, nur dieses Mal' : 'Start'}
-                    onChange={(d) => {
-                      if (!d) return;
-                      setOpenId('');
-                      onMoveTask(t, d);
-                    }}
-                  />
+                  <>
+                    <p className="text-sm text-muted">{t.hasRecurrence ? 'Start, nur dieses Mal' : 'Start'}</p>
+                    <div className="words -mt-1">
+                      <DateWords
+                        skipToday
+                        label="Start"
+                        value={t.startDate}
+                        onChange={(d) => {
+                          setOpenId('');
+                          onMoveTask(t, d);
+                        }}
+                      />
+                    </div>
+                  </>
                 )
               }
             />
@@ -225,10 +224,10 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
                 onSelect={onSelectTask}
                 actions={[
                   count > 0 && !late && keep(p),
-                  <button key="add" type="button" aria-expanded={openId === p.id} onClick={() => toggleOpen(p.id)}>
+                  <button key="add" type="button" className="word" aria-expanded={openId === p.id} onClick={() => toggleOpen(p.id)}>
                     Neue Aufgabe
                   </button>,
-                  <button key="done" type="button" onClick={() => onToggleDone(p)}>
+                  <button key="done" type="button" className="word" onClick={() => onToggleDone(p)}>
                     Abschließen
                   </button>
                 ].filter(Boolean)}

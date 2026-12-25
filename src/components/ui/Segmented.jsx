@@ -6,8 +6,7 @@ export default function Segmented({ options, value, onChange, label, className =
     <div
       role="radiogroup"
       aria-label={label}
-      className={`track grid ${className}`}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className={`flex flex-wrap gap-x-6 ${className}`}
     >
       {options.map((opt) => {
         const active = opt.value === value;
@@ -18,7 +17,7 @@ export default function Segmented({ options, value, onChange, label, className =
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt.value)}
-            className={`tap inline-flex min-h-[42px] items-center justify-center gap-1.5 text-[0.9375rem] transition-colors ${
+            className={`tap min-h-[44px] min-w-[44px] text-left text-base ${
               active
                 ? 'thumb'
                 : 'text-secondary hover:text-primary'

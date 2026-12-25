@@ -1,17 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
-import DateField from './ui/DateField';
+import DateWords from './ui/DateWords';
 import LinkText from './ui/LinkText';
 import { useKeyboard } from '../hooks/useKeyboard';
 import { useDraft } from '../hooks/useDraft';
-import TaskMeta from './TaskMeta';
+import TaskMeta, { LIST_NAMES } from './TaskMeta';
 import { dayInWords, parkPatch, projectPatch, projectText, startPatch, toISODate } from '../utils/dates';
 
 /**
  * Dieselbe Liste im Eingang und beim Aufräumen.
  * Einträge einsortieren, einer nach dem anderen: häufige Antworten mit je einem Tipp
- * (Heute, Zu tun, Datum, Später), Seltenes hinter „Mehr“. Jede Entscheidung lässt sich zurücknehmen.
+ * (Heute wichtig, Zu tun, Datum, Irgendwann), Seltenes hinter „Mehr“. Jede Entscheidung lässt sich zurücknehmen.
  */
 export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSelectTask, onDeleteTask }) {
   const [chosenId, setChosenId] = useState(null);
@@ -19,7 +19,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
   const today = toISODate();
 
   const inboxTasks = tasks.filter((t) => t.status === 'inbox');
-  // Aktiv ist der angetippte Streifen, sonst der oberste; nach jeder Entscheidung rückt der nächste nach
+  // Aktiv ist die angetippte Zeile, sonst die oberste; nach jeder Entscheidung rückt die nächste nach
   const activeId = inboxTasks.some((t) => t.id === chosenId) ? chosenId : inboxTasks[0]?.id;
 
   const decide = (task, patch, message) => {
@@ -32,7 +32,7 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
       {inboxTasks.map((task) => {
         const isActive = task.id === activeId;
         return (
-          <div key={task.id} className="strip">
+          <div key={task.id} className={`strip ${isActive ? 'strip-open' : ''}`}>
             <div className="relative flex items-stretch">
               <TaskCheck onToggle={() => onToggleDone(task)} label={`„${task.title}“ schon erledigt`} />
               <button
@@ -47,70 +47,64 @@ export function InboxList({ tasks, onMove, onMakeImportant, onToggleDone, onSele
                 aria-label={isActive ? `${task.title} öffnen` : `${task.title} einsortieren`}
                 className="absolute inset-0"
               />
-              <p className="pointer-events-none flex min-h-[48px] min-w-0 flex-1 items-center py-2.5 pr-3 text-base leading-snug text-primary">
-                <span className="min-w-0 break-words">
-                  <LinkText text={task.title} />
-                  <TaskMeta task={task} />
-                </span>
+              <p className="strike pointer-events-none min-w-0 flex-1 break-words py-[11px] text-[1.0625rem] leading-snug text-primary">
+                <LinkText text={task.title} />
+                <TaskMeta task={task} />
               </p>
             </div>
 
             {isActive && (
-              <div className="border-t border-subtle">
-                <div className="flex flex-wrap text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:px-2 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
+              <div className="pb-1.5 pl-[44px]">
+                <div className="words -mt-1.5">
                   <button
                     type="button"
+                    className="word"
                     onClick={() => {
                       setPanel('');
                       onMakeImportant(task, { status: 'next' });
                     }}
                   >
-                    Heute
+                    Heute wichtig
                   </button>
-                  <button type="button" onClick={() => decide(task, { status: 'next' }, 'In „Zu tun“')}>
+                  <button type="button" className="word" onClick={() => decide(task, { status: 'next' }, 'In „Zu tun“')}>
                     Zu tun
                   </button>
-                  <button type="button" aria-expanded={panel === 'date'} onClick={() => setPanel(panel === 'date' ? '' : 'date')}>
+                  <button type="button" className="word" aria-expanded={panel === 'date'} onClick={() => setPanel(panel === 'date' ? '' : 'date')}>
                     Datum
                   </button>
-                  <button type="button" onClick={() => decide(task, parkPatch(), 'In „Später“')}>
-                    Später
+                  <button type="button" className="word" onClick={() => decide(task, parkPatch(), `In „${LIST_NAMES.someday}“`)}>
+                    {LIST_NAMES.someday}
                   </button>
-                  <button
-                    type="button"
-                    aria-expanded={panel === 'more'}
-                    onClick={() => setPanel(panel === 'more' ? '' : 'more')}
-                  >
+                  <button type="button" className="word" aria-expanded={panel === 'more'} onClick={() => setPanel(panel === 'more' ? '' : 'more')}>
                     Mehr
                   </button>
                 </div>
 
-                {panel === 'date' && (
-                  <div className="space-y-3.5 border-t border-subtle py-3.5">
-                    <DateField
-                      mode="pick"
-                      label="Start"
-                      value={task.startDate}
-                      onChange={(d) => d && decide(task, { ...startPatch(task, d, today), status: 'next' }, `In „Zu tun“, Start ${dayInWords(d, today)}`)}
-                    />
-                    <DateField
-                      mode="pick"
-                      label="Fällig"
-                      value={task.dueDate}
-                      onChange={(d) => d && decide(task, { dueDate: d, status: 'next' }, `In „Zu tun“, fällig ${dayInWords(d, today)}`)}
-                    />
-                  </div>
-                )}
+                {panel === 'date' &&
+                  [
+                    { label: 'Start', key: 'startDate', patch: (d) => startPatch(task, d, today), text: (d) => `Start ${dayInWords(d, today)}` },
+                    { label: 'Fällig', key: 'dueDate', patch: (d) => ({ dueDate: d }), text: (d) => `fällig ${dayInWords(d, today)}` }
+                  ].map(({ label, key, patch, text }) => (
+                    <div key={key} role="group" aria-label={label}>
+                      <p className="mt-1 text-sm text-muted">{label}</p>
+                      <div className="words -mt-1">
+                        <DateWords label={label} value={task[key]} onChange={(d) => decide(task, { ...patch(d), status: 'next' }, `In „Zu tun“, ${text(d)}`)} />
+                      </div>
+                    </div>
+                  ))}
 
                 {panel === 'more' && (
-                  <div className="flex flex-wrap border-t border-subtle text-sm font-semibold text-accent [&>button]:min-h-[48px] [&>button]:grow [&>button]:px-2 [&>button:hover]:bg-elevated [&>button+button]:border-l [&>button+button]:border-subtle">
-                    <button type="button" onClick={() => decide(task, { status: 'waiting' }, 'In „Warten“')}>
+                  <div className="words -mt-1">
+                    <button type="button" className="word" onClick={() => onSelectTask(task)}>
+                      Bearbeiten
+                    </button>
+                    <button type="button" className="word" onClick={() => decide(task, { status: 'waiting' }, 'In „Warten“')}>
                       Warten
                     </button>
-                    <button type="button" onClick={() => decide(task, projectPatch(), projectText(task))}>
+                    <button type="button" className="word" onClick={() => decide(task, projectPatch(), projectText(task))}>
                       Projekt
                     </button>
-                    <button type="button" onClick={() => onDeleteTask(task)} className="!text-danger">
+                    <button type="button" className="word !text-danger" onClick={() => onDeleteTask(task)}>
                       Löschen
                     </button>
                   </div>
@@ -151,7 +145,7 @@ export default function InboxView({ tasks, inputRef, onAddTask, ...listProps }) 
       {/* Eingabe in der Daumenzone; mehrere Gedanken nacheinander, ohne dass etwas zugeht */}
       {!hideCapture && (
         <div
-          className="fixed inset-x-0 z-20 bg-canvas px-3 pb-3 pt-3 sm:static sm:bg-transparent sm:px-0"
+          className="fixed inset-x-0 z-20 bg-surface px-[20px] pb-2.5 pt-2.5 sm:static sm:px-0"
           style={{ bottom: captureFocused ? keyboard.inset : 'calc(4rem + env(safe-area-inset-bottom))' }}
         >
           <form onSubmit={submit} className="flex items-center gap-2">

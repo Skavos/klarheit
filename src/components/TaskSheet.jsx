@@ -143,7 +143,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
             label="Liste"
             value={task.status}
             options={LIST_OPTIONS}
-            hint={task.status === 'someday' && (task.startDate || task.dueDate) ? 'Was in „Später“ liegt, steht nicht auf „Heute“.' : ''}
+            hint={task.status === 'someday' && (task.startDate || task.dueDate) ? 'Was in „Irgendwann“ liegt, steht nicht auf „Heute“.' : ''}
             onChange={(v) => {
               // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
               if (v === 'projects') onMove(task, projectPatch(), projectText(task));

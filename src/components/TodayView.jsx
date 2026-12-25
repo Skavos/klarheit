@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Check, X, ChevronRight } from 'lucide-react';
+import { X, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
+import DayEvents from './DayEvents';
 import { EventList } from './ui/Calendar';
 import NextDays from './NextDays';
-import Chip, { ChipRow } from './ui/Chip';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import {
@@ -25,7 +25,7 @@ const HEAVY_DAY_MINUTES = 300;
 
 const SHOWN_OPEN = 3; // so viele auf einen Blick, der Rest auf Tippen
 
-/** Der eine Hinweis: grüner Streifen, eine Aktion, rechts wegtippen. */
+/** Der eine Hinweis: hinterlegter Streifen, eine Aktion, rechts wegtippen. */
 function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
   return (
     <section className="notice flex items-stretch">
@@ -62,6 +62,7 @@ export default function TodayView({
   onSelectTask,
   onMoveTask,
   onPark,
+  onWake,
   onDeleteTask,
   onMoveAll,
   welcomeBack = false,
@@ -127,34 +128,44 @@ export default function TodayView({
     projectName: task.projectId ? projectMap[task.projectId] : '',
     onToggleDone,
     showList: true,
-    onSelect: onSelectTask
+    onToday: true,
+    onSelect: onSelectTask,
+    onMoveTask,
+    onPark,
+    onWake,
+    onDelete: onDeleteTask
   });
 
-  const bulkChips = (
-    <ChipRow>
+  const bulkWords = (
+    <div className="words">
       {quickDates(today).slice(1).map((q) => (
-        <Chip
+        <button
           key={q.id}
+          type="button"
+          className="word"
           onClick={() => {
             setBulkOpen(false);
             onMoveAll(late, q.value);
           }}
         >
           {q.label}
-        </Chip>
+        </button>
       ))}
-    </ChipRow>
+    </div>
   );
 
+  // Termine stehen fest und erklären sich selbst: keine sichtbare Überschrift, nur Uhrzeit und Titel
   const eventsSection = (
-    <Section title="Termine">
-      <EventList
+    <section aria-label="Termine">
+      <DayEvents
         events={openEvents}
+        today={today}
+        now={now}
         onSelectEvent={onSelectEvent}
         showCalendarName={showCalendarName}
-        emptyText={pastEvents.length > 0 ? 'Keine mehr.' : 'Keine.'}
+        emptyText={pastEvents.length > 0 ? 'Keine Termine mehr' : 'Keine Termine'}
       />
-    </Section>
+    </section>
   );
 
   const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
@@ -162,7 +173,7 @@ export default function TodayView({
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
-      <div className="flex flex-1 flex-col gap-4">
+      <div className="flex flex-1 flex-col gap-2">
         {eventsSection}
         <Section title="Morgen wichtig" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose} actionProps={{ 'aria-label': important.length > 0 ? 'Morgen wichtig ändern' : 'Aufgabe für morgen aussuchen' }}>
           {important.length === 0 ? (
@@ -170,11 +181,12 @@ export default function TodayView({
           ) : (
             <div className="rack">
               {important.map((task) => (
-                <TaskRow key={task.id} {...rowProps(task)} forDay={day} />
+                <TaskRow key={task.id} {...rowProps(task)} forDay={day} big />
               ))}
             </div>
           )}
         </Section>
+        <div className="chart-line" />
         {alsoTomorrow.length > 0 && (
           <Section title="Steht auch an">
             <div className="rack">
@@ -196,7 +208,7 @@ export default function TodayView({
   const dueToday = hidden.filter(({ task }) => task.dueDate === today).length;
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-2">
       {/* Der eine Hinweis liegt immer hier, darunter bleibt die Reihenfolge jeden Tag gleich */}
       {prompt === 'close' && (
         <Prompt
@@ -216,11 +228,11 @@ export default function TodayView({
         </section>
       )}
       {prompt === 'welcome' && (
-        <section className="notice space-y-3 py-3">
+        <section className="notice pb-1 pt-3">
           <p className="text-base leading-snug text-primary">
             {late.length} Aufgaben sind liegen geblieben. Alle verschieben auf:
           </p>
-          {bulkChips}
+          {bulkWords}
         </section>
       )}
 
@@ -230,7 +242,7 @@ export default function TodayView({
         {important.length > 0 && (
           <div className="rack">
             {important.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} />
+              <TaskRow key={task.id} {...rowProps(task)} big />
             ))}
           </div>
         )}
@@ -238,12 +250,12 @@ export default function TodayView({
           <p className="row-text">{heavyDay ? 'Du hast heute viele Termine. Eine Aufgabe reicht.' : 'Noch nichts ausgesucht, höchstens drei.'}</p>
         )}
         {important.length === 0 && importantDone > 0 && (
-          <p className="row-text flex items-center gap-2 !text-primary">
-            <Check className="h-4 w-4 text-accent" strokeWidth={2.4} />
+          <p className="task-big pb-3">
             {importantDone === 1 ? 'Das Wichtige für heute ist erledigt.' : `Alle ${importantDone} wichtigen Aufgaben sind erledigt.`}
           </p>
         )}
       </Section>
+      <div className="chart-line" />
 
       {open.length > 0 && (
         <Section
@@ -252,14 +264,10 @@ export default function TodayView({
           onAction={() => setBulkOpen((v) => !v)}
           actionProps={{ 'aria-expanded': bulkOpen }}
         >
-          {bulkOpen && canBulk && <div className="pb-3">{bulkChips}</div>}
+          {bulkOpen && canBulk && bulkWords}
           <div className="rack">
             {shownOpen.map(({ task }) => (
-              <TaskRow
-                key={task.id}
-                {...rowProps(task)}
-                {...(task.status === 'projects' ? {} : { onMoveTask, onPark, onDelete: onDeleteTask })}
-              />
+              <TaskRow key={task.id} {...rowProps(task)} />
             ))}
           </div>
           {hidden.length > 0 && (

@@ -24,7 +24,6 @@ export default function UpcomingSheet({ open, day, onClose, tasks, events, nextc
     >
       <DayList
         days={days}
-        activeDate={day}
         onSelectEvent={onSelectEvent}
         onSelectTask={onSelectTask}
         onAdd={onAdd}

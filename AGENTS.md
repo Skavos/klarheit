@@ -33,13 +33,13 @@ Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufga
 - **Texte:** kurz, alltägliches Deutsch, keine halben Übersetzungen, kein Zuspruch. Wörter statt Zeichen: keine „→“, „…“, „·“, „✓“ und keine Gedankenstriche in der Oberfläche.
 
 ## Klarheit: Begriffe und Regeln
-Der Nutzer hat diese Begriffe selbst festgelegt. Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
+Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hieß „Später“, siehe `docs/ENTSCHEIDUNGEN.md`). Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
 - **Eine Aufgabe** hat Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Bei Bedarf Wann und wo, Projekt, Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten.
 - **Start:** ab dann steht sie auf „Heute“, bis sie erledigt oder verschoben ist. Nichts verschwindet von selbst.
 - **Fällig:** eine echte Frist. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. „Verschieben“ ändert immer nur den Start, bei Serien nur dieses eine Mal.
 - **Heute wichtig:** höchstens drei, gilt einen Tag, lässt sich immer ändern, auch wenn drei ausgesucht sind.
 - **Steht auch an:** alles, was begonnen hat, fällig ist oder früher wichtig war, und nicht bei „Heute wichtig“ steht.
-- **Später** ist Someday/Maybe: steht nie auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas wichtig, kommt es nach „Zu tun“.
+- **Irgendwann** (im Code `someday`) ist Someday/Maybe: steht nie auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas wichtig, kommt es nach „Zu tun“.
 - **Projekt:** hat nur „Fällig“. Seine Aufgaben ohne eigene Frist zeigen das Datum des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
 - **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen wichtig ist. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
 - **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Listen“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
@@ -48,17 +48,21 @@ Der Nutzer hat diese Begriffe selbst festgelegt. Keine neuen dazuerfinden, sie w
 
 ## Bedienung
 - „Heute“ passt an einem normalen Tag auf einen Bildschirm (412 × 830). Ein Scrollen um ein paar Punkte stört, lieber eine Zeile weniger. Volle Tage und große Schrift scrollen, statt etwas zu verstecken.
+- **Man muss der Logik trauen können** (auf Wunsch): Ein Tipp auf eine Aufgabe klappt sie auf und sagt in einem Satz, warum sie auf „Heute“ steht oder wann sie kommt (`whyHere` in `why.js`, Tag für Tag nachgerechnet). Oben steht auf jeder Seite, wann zuletzt abgeglichen wurde oder wie viele Änderungen noch warten (`syncLine.js`), nie „Abgeglichen“, solange etwas aussteht.
 - Feste Reihenfolge auf „Heute“: Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. Die Navigation unten ist immer da.
 - Aktionen stehen als Wort da, nicht als Symbol zum Raten. Kein Stern. Eine Aktion, die es einmal gibt, darf nicht je nach Zustand verschwinden.
-- Höchstens eine Zusatzzeile je Aufgabe. Uhrzeiten von Terminen müssen lesbar sein.
+- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor. Alles Weitere, auch Verschieben, Bearbeiten und Löschen, steht in der aufgeklappten Zeile. Es ist immer nur eine offen.
+- Termine stehen kurz da, eine Zeile je Termin, ein Tipp zeigt Ende und Ort. Uhrzeiten müssen lesbar sein.
 - **Eingetipptes geht nie verloren:** Entwürfe bleiben über Schließen und Neuladen, Zutippen lässt sich zurücknehmen, neue Versionen übernehmen nie mitten im Tippen (`main.jsx`).
 - Notizen gehören nach Obsidian, Erinnerungen macht Tasks.org. Beides nicht nachbauen.
 
-## Gestaltung „Abreißkalender“
+## Gestaltung „Sehtafel“
 Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
-- Ein weißes Blatt pro Tag auf grünem Karton, nur Linien statt Kästen. Kräftige Linie = Abschnitt, feine = Zeile. „Tag abschließen“ reißt das Blatt ab, sonst bewegt sich nichts von selbst.
-- Schwarz druckt und ist die Hauptaktion. Grün ist alles, was man antippen kann. Rot ist nur die Zahl am Sonntag, nie eine Aufgabe.
-- Besley nur für Datum und Überschriften, Commissioner für alles, was man liest. Keine Rundungen.
+- Größe sagt, was zählt: Heute Wichtiges groß, was auch ansteht normal, die nächsten Tage klein.
+- Unter dem Wichtigen liegt eine einzige orange Linie, wie auf der Tafel beim Augenarzt. Sonst trennt nur Abstand, keine Linien zwischen Zeilen, keine Kästen.
+- Schwarz ist Text und Hauptaktion. Orange ist die Linie und alles, was man antippen kann, nie etwas Versäumtes. Rot nur für Löschen und Störungen.
+- Eine Schrift: Commissioner. Rund ist nur, was man abhakt oder aussucht, und das Plus.
+- „Tag abschließen“ stellt scharf: Heute verschwimmt, morgen wird klar (`refocus.js`). Sonst bewegt sich nichts von selbst.
 - Dunkel passt zum Launcher Calm, nichts blitzt beim Wechseln hell auf.
 - Haupttext ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse ≥ 3:1 (Test). Tippziele ≥ 44 px, bedienbar bei 200 % Schrift.
 

@@ -19,7 +19,7 @@ const MODES = [
 /** Wird es ein Projekt, sagt das auch der Umschalter. */
 const PROJECT_MODES = [{ ...MODES[0], label: 'Projekt' }, MODES[1]];
 
-const SAVE_LABEL = { inbox: 'In den Eingang', next: 'In „Zu tun“', projects: 'Projekt anlegen', waiting: 'In „Warten“', someday: 'In „Später“' };
+const SAVE_LABEL = { inbox: 'In den Eingang', next: 'In „Zu tun“', projects: 'Projekt anlegen', waiting: 'In „Warten“', someday: 'In „Irgendwann“' };
 
 const EMPTY = { title: '', details: '', isFocus: false, startDate: '', dueDate: '', whenWhere: '', status: '', projectId: '', rrule: '' };
 

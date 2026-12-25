@@ -5,91 +5,82 @@
 /*
  * Design-Tokens, einzige Quelle.
  *
- * Vorbild: der Abreißkalender. Ein weißes Blatt, oben geheftet, auf farbigem Karton.
- *   - Alles steht auf EINEM Blatt. Keine Kästen darin. Kräftige Linie = neuer Abschnitt, feine Linie = nächste Zeile.
- *   - Der eine Hinweis des Tages liegt als grüner Streifen über der ganzen Breite, sonst nichts.
- *   - Druckfarbe Schwarz. Grün ist der Karton und die Schrift dessen, was man antippen kann.
- *   - Rot trägt nur die Zahl am Sonntag, wie auf jedem Kalender. Nie für Aufgaben.
- *   - Besley (Clarendon) nur für Datum und Überschriften, Commissioner für alles, was man liest.
- *   - „Tag abschließen“ reißt das Blatt ab. Sonst bewegt sich nichts von selbst.
- *   - Keine Schatten, keine Verläufe, keine Rundungen.
+ * Vorbild: die Sehtafel beim Augenarzt. Klarheit heißt scharf sehen.
+ *   - Größe sagt, was zählt: Heute Wichtiges groß, was auch ansteht normal, die nächsten Tage klein.
+ *   - Unter dem Wichtigen liegt EINE farbige Linie, wie auf der Tafel. Sonst trennt nur Abstand, keine Linien und Kästen.
+ *   - Schwarz auf Weiß (dunkel: wie der Launcher Calm). Orange ist die Linie und alles, was man antippen kann.
+ *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
+ *   - Eine Schrift: Commissioner.
+ *   - Rund ist nur, was abgehakt oder ausgesucht wird, und das Plus. Alles andere ist eckig oder nur Text.
+ *   - „Tag abschließen“ stellt scharf: Heute verschwimmt, morgen wird klar. Sonst bewegt sich nichts von selbst.
+ *   - Keine Schatten, keine Verläufe.
  *
- * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse ≥ 3:1.
+ * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse und Linie ≥ 3:1.
  */
 :root {
   color-scheme: light;
-  --bg-canvas: #46B583; /* Karton */
-  --bg-surface: #FFFFFF; /* Blatt */
-  --bg-surface-elevated: #ECEAE5; /* gedrückt, gesperrt */
-  --sheet-edge: #17150F; /* Heftleiste */
-  --sheet-staple: #B9B6AE;
-  --sheet-under: #F3F1EC; /* Blätter darunter */
-  --bg-toast: #17150F;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F2F3F2; /* aufgeklappt, gedrückt, gesperrt, Eingabefelder */
+  --bg-toast: #121513;
   --text-toast: #FFFFFF;
-  --border-subtle: rgba(23, 21, 15, 0.18);
-  --border-strong: #5F5C54;
-  --border-strong-rgb: 95 92 84;
-  --text-primary: #17150F;
-  --text-secondary: #45423A;
-  --text-muted: #5F5C54;
-  --text-on-canvas: #0F0E0A;
-  --accent-fill: #17150F;
-  --accent-fill-rgb: 23 21 15;
-  --accent-text: #0A5A38;
-  --accent-soft: rgba(10, 90, 56, 0.12);
-  --sunday: #C1271B;
+  --mark: #E95E12; /* die Linie */
+  --border-subtle: rgba(18, 21, 19, 0.14);
+  --border-strong: #6A706C;
+  --border-strong-rgb: 106 112 108;
+  --text-primary: #121513;
+  --text-secondary: #3F4542;
+  --text-muted: #5B615E;
+  --accent-fill: #121513;
+  --accent-fill-rgb: 18 21 19;
+  --accent-text: #B23F00;
+  --accent-soft: rgba(233, 94, 18, 0.14);
   --warning: #5E3C00;
   --warning-soft: rgba(94, 60, 0, 0.1);
-  --danger: #8E1F1A;
-  --danger-rgb: 142 31 26;
-  --danger-fill: #8E1F1A;
-  --danger-soft: rgba(142, 31, 26, 0.08);
+  --danger: #A0102E;
+  --danger-rgb: 160 16 46;
+  --danger-fill: #A0102E;
+  --danger-soft: rgba(160, 16, 46, 0.08);
   --text-on-accent: #FFFFFF;
-  --scrim: rgba(10, 20, 14, 0.6);
+  --scrim: rgba(18, 21, 19, 0.5);
 }
 
 .dark {
   color-scheme: dark;
-  --bg-canvas: #0B2318;
-  --bg-surface: #1D2022;
-  --bg-surface-elevated: #2D3134;
-  --sheet-edge: #050607;
-  --sheet-staple: #6E7276;
-  --sheet-under: #17191B;
-  --bg-toast: #3B4043;
-  --text-toast: #F4F3F0;
-  --border-subtle: rgba(236, 234, 228, 0.16);
-  --border-strong: #8F9296;
-  --border-strong-rgb: 143 146 150;
-  --text-primary: #ECEAE4;
-  --text-secondary: #C9C8C3;
-  --text-muted: #A9A9A5;
-  --text-on-canvas: #ECEAE4;
-  --accent-fill: #ECEAE4;
-  --accent-fill-rgb: 236 234 228;
-  --accent-text: #7ED3A9;
-  --accent-soft: rgba(126, 211, 169, 0.14);
-  --sunday: #FF8A7C;
+  --bg-surface: #0E1012;
+  --bg-surface-elevated: #1B1F22;
+  --bg-toast: #E8EAED;
+  --text-toast: #0E1012;
+  --mark: #F27A33;
+  --border-subtle: rgba(232, 234, 237, 0.16);
+  --border-strong: #878D93;
+  --border-strong-rgb: 135 141 147;
+  --text-primary: #E8EAED;
+  --text-secondary: #C3C7CC;
+  --text-muted: #A3A8AE;
+  --accent-fill: #E8EAED;
+  --accent-fill-rgb: 232 234 237;
+  --accent-text: #FFA56B;
+  --accent-soft: rgba(242, 122, 51, 0.16);
   --warning: #E3B563;
   --warning-soft: rgba(227, 181, 99, 0.12);
-  --danger: #F2A096;
-  --danger-rgb: 242 160 150;
-  --danger-fill: #F2A096;
-  --danger-soft: rgba(242, 160, 150, 0.1);
-  --text-on-accent: #17150F;
-  --scrim: rgba(0, 0, 0, 0.66);
+  --danger: #FF8FA6;
+  --danger-rgb: 255 143 166;
+  --danger-fill: #FF8FA6;
+  --danger-soft: rgba(255, 143, 166, 0.1);
+  --text-on-accent: #0E1012;
+  --scrim: rgba(0, 0, 0, 0.7);
 }
 
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-surface);
     color: var(--text-primary);
   }
 
   body {
     overscroll-behavior-y: none;
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-surface);
     color: var(--text-primary);
     /* Ein langer Link (z. B. als Ort eines Termins) macht sonst die ganze Seite breiter als das Handy */
     overflow-wrap: break-word;
@@ -108,53 +99,17 @@
 }
 
 @layer components {
-  /* Das Blatt: oben geheftet, unten schauen die nächsten Blätter hervor */
-  .sheet {
-    @apply relative bg-surface;
-    border-top: 22px solid var(--sheet-edge);
-    margin-bottom: 9px;
-  }
-  .sheet::before,
-  .sheet::after {
-    content: '';
-    position: absolute;
-    top: -12px;
-    width: 26px;
-    height: 3px;
-    background: var(--sheet-staple);
-  }
-  .sheet::before {
-    left: 18%;
-  }
-  .sheet::after {
-    right: 18%;
-  }
   /* Füllt den Bildschirm genau bis zur Navigation: „Heute“ soll ohne Scrollen auskommen */
   .page-height {
-    min-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)) - 9px - 4.25rem - env(safe-area-inset-bottom));
-  }
-  .sheet-torn {
-    outline: 1px solid var(--border-strong);
-  }
-  /* Abgerissen: ohne Klammern und ohne die Blätter darunter */
-  .sheet-torn::before,
-  .sheet-torn::after,
-  .sheet-torn > .sheet-rest {
-    display: none;
-  }
-  .sheet-rest {
-    position: absolute;
-    inset: auto 0 -9px;
-    height: 9px;
-    background: repeating-linear-gradient(to bottom, var(--sheet-edge) 0 1px, var(--sheet-under) 1px 3px);
+    min-height: calc(100dvh - 4.25rem - env(safe-area-inset-bottom));
   }
 
-  /* Zeilen auf dem Blatt: nur Linien, keine Kästen */
+  /* Zeilen: Abstand statt Linien */
   .rack {
     @apply flex flex-col;
   }
   .strip {
-    @apply relative border-t border-subtle;
+    @apply relative;
     /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
     hyphens: auto;
     hyphenate-limit-chars: 12 5 4;
@@ -163,41 +118,31 @@
   .strip :focus-visible {
     outline-offset: -3px;
   }
-  /* Abschnitt (ui/Section.jsx): kräftige Linie oben, die Überschrift gehört sichtbar zu ihren Zeilen */
-  .section {
-    border-top: 2px solid var(--text-primary);
-  }
-  .section > .rack > .strip:first-child {
-    border-top: 0;
+  /* Angetippte Zeile: über die ganze Breite hinterlegt, so gehört der Satz sichtbar zu ihr */
+  .strip-open {
+    @apply mx-[-20px] bg-elevated px-[20px] sm:mx-[-12px] sm:px-[12px];
   }
   .row-text {
     @apply pb-3 text-[0.9375rem] leading-snug text-secondary;
   }
-  /* Der eine Hinweis: über die ganze Blattbreite, damit er nicht wie eine Zeile aussieht */
+  /* Die Linie der Sehtafel: darüber steht, was heute zählt */
+  .chart-line {
+    height: 3px;
+    background: var(--mark);
+  }
+  /* Der eine Hinweis: über die ganze Breite, damit er nicht wie eine Zeile aussieht */
   .notice {
-    @apply -mx-4 bg-[var(--accent-soft)] px-4 sm:-mx-8 sm:px-8;
+    @apply mx-[-20px] bg-elevated px-[20px] sm:mx-[-12px] sm:px-[12px];
   }
   /* Aufgeklapptes auf der Seite: Platz für die Navigation darunter */
   .reveal {
     scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
-  .strip-cell {
-    @apply border-l border-subtle;
-  }
-  /* Umschalter: wie Registertitel, Gewähltes fett und unterstrichen */
-  .track {
-    @apply border-b border-subtle;
-  }
+  /* Umschalter: Gewähltes fett und mit der Linie unterstrichen */
   .thumb {
     @apply font-bold text-primary;
-    box-shadow: inset 0 -4px 0 var(--accent-fill);
-  }
-  .track + .section {
-    @apply -mt-2;
-    border-top: 0;
-  }
-  .track + .rack > .strip:first-child {
-    border-top: 0;
+    text-decoration: underline 3px var(--mark);
+    text-underline-offset: 8px;
   }
   /* Kurze Fenster ohne Fußleiste: Die Rückmeldung steht oben, sonst verdeckt sie Titel und Schließen */
   body:has([data-sheet='short']) .toast {
@@ -206,33 +151,30 @@
   }
 
   /* Typografie */
-  .day-number {
-    /* vw begrenzt sehr große Schrifteinstellungen, damit die Zahl aufs Blatt passt */
-    font: 900 min(6.25rem, 42vw)/0.8 'Besley Variable', Georgia, serif;
-    letter-spacing: -0.05em;
-    font-variant-numeric: lining-nums;
-  }
-  .day-name {
-    font: 800 min(1.625rem, 9vw)/1.1 'Besley Variable', Georgia, serif;
-  }
   .page-title {
-    @apply text-primary;
-    font: 800 1.875rem/1.15 'Besley Variable', Georgia, serif;
+    @apply text-[1.0625rem] font-bold leading-snug text-primary;
   }
   .sheet-title {
-    @apply text-primary;
-    font: 800 1.375rem/1.2 'Besley Variable', Georgia, serif;
+    @apply text-[1.375rem] font-bold leading-tight text-primary;
+    letter-spacing: -0.01em;
   }
   .section-title {
-    @apply text-[1.0625rem] font-bold leading-snug text-primary;
+    @apply text-[0.9375rem] font-semibold leading-snug text-muted;
+  }
+  /* Heute wichtig: die oberste, größte Reihe */
+  .task-big {
+    @apply font-bold text-primary;
+    font-size: min(1.625rem, 8.4vw); /* bei sehr großer Schrift nicht mehr als die übrigen Zeilen, sonst bricht jedes Wort */
+    line-height: 1.17;
+    letter-spacing: -0.012em;
   }
   .field-label {
     @apply mb-1.5 block text-sm font-medium text-secondary;
   }
 
-  /* Eingaben — Rahmen ≥ 3:1 */
+  /* Eingaben: helle Fläche mit Grundlinie (≥ 3:1) statt Kasten */
   .input {
-    @apply w-full min-h-[48px] rounded-lg border border-strong bg-surface px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-focus focus:outline-none focus:ring-1 focus:ring-focus;
+    @apply w-full min-h-[48px] border-0 border-b-2 border-strong bg-elevated px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-[var(--mark)] focus:outline-none;
   }
 
   /* Buttons */
@@ -265,13 +207,20 @@
     @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-elevated hover:text-primary;
   }
 
-  /* Symbol am rechten Rand einer Zeile: Trefferfläche 48 px, das Symbol selbst steht bündig */
   /* Aktion in Worten am Ende einer Zeile */
   .text-btn {
     @apply relative z-10 -mr-3 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated;
   }
   .edge-btn {
     @apply relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-end text-muted hover:bg-elevated;
+  }
+
+  /* Aktionen in Worten nebeneinander, linksbündig mit dem Text darüber */
+  .words {
+    @apply -ml-2.5 flex flex-wrap items-center;
+  }
+  .word {
+    @apply inline-flex min-h-[46px] items-center px-2.5 text-[0.9375rem] font-semibold text-accent;
   }
 
   /* Auswahl (Liste, Tag, Filter) */
@@ -305,27 +254,46 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  /* Abhaken: Kreis füllt sich kurz, bevor die Zeile verschwindet */
-  .check-pop {
-    animation: check-pop 220ms ease-out;
+  /* Abhaken: Der Kreis füllt sich von innen, der Haken zeichnet sich, der Titel wird durchgestrichen, dann rückt der Rest nach */
+  .tick circle {
+    fill: none;
+    stroke: var(--text-primary);
   }
-}
-
-@keyframes check-pop {
-  0% {
-    transform: scale(0.82);
+  .tick .fill {
+    fill: var(--accent-fill);
+    stroke: none;
+    transform: scale(0);
+    transform-origin: 12px 12px;
+    transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
   }
-  60% {
-    transform: scale(1.08);
+  .tick path {
+    fill: none;
+    stroke: var(--text-on-accent);
+    stroke-width: 2.6;
+    stroke-dasharray: 16;
+    stroke-dashoffset: 16;
+    transition: stroke-dashoffset 160ms 110ms ease;
   }
-  100% {
+  .tick-done .fill {
     transform: scale(1);
+  }
+  .tick-done path {
+    stroke-dashoffset: 0;
+  }
+  .settling .strike {
+    @apply text-muted line-through;
+  }
+  .row-out {
+    overflow: hidden;
+    transition: height 200ms ease, opacity 160ms ease;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .check-pop {
-    animation: none;
+  .tick .fill,
+  .tick path,
+  .row-out {
+    transition: none;
   }
 }
 

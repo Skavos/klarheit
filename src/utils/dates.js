@@ -16,7 +16,7 @@ export function toISODate(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function parseISO(isoDate) {
+export function parseISO(isoDate) {
   const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
   return new Date(y, m - 1, d);
 }
@@ -137,7 +137,7 @@ export function quickDates(today = toISODate()) {
 /**
  * Aufgaben eines Projekts ohne eigenes „Fällig“ zeigen das des Projekts als `goalDate`.
  * Nur für die Anzeige, nie gespeichert: Verschiebt es sich, ziehen alle mit, und in Tasks.org
- * entstehen keine erfundenen Fristen. Serien laufen weiter, „Später“ ist bewusst ohne Termin.
+ * entstehen keine erfundenen Fristen. Serien laufen weiter, „Irgendwann“ ist bewusst ohne Termin.
  */
 export function withGoalDates(tasks) {
   const goals = new Map(tasks.filter((t) => t.status === 'projects' && t.dueDate).map((p) => [p.id, p.dueDate]));
@@ -165,7 +165,7 @@ export function byDate(a, b) {
  *   Start  (startDate)  ab dann steht sie auf „Heute“, bis sie erledigt ist oder du sie verschiebst.
  *   Fällig (dueDate)    echte Frist. Ändert sich nur, wenn man sie selbst ändert.
  *   Heute wichtig       (isFocus + focusDate) höchstens drei, gilt für einen Tag.
- * „Später“ (Someday/Maybe) steht nie auf „Heute“, auch nicht mit Datum: Dort schaut man nur manchmal hinein.
+ * „Irgendwann“ (Someday/Maybe) steht nie auf „Heute“, auch nicht mit Datum: Dort schaut man nur manchmal hinein.
  * Wird etwas daraus wichtig, ist es wieder „Zu tun“.
  */
 
@@ -209,7 +209,7 @@ export function tasksOnDay(tasks, date) {
 
 /**
  * „Steht auch an“: [{ task, since }], Ältestes zuerst. Alles Fällige, alles Begonnene und was an einem
- * früheren Tag wichtig war, aus jeder Liste außer „Später“. Nichts davon verschwindet von selbst; das Wichtige von heute
+ * früheren Tag wichtig war, aus jeder Liste außer „Irgendwann“. Nichts davon verschwindet von selbst; das Wichtige von heute
  * hat seinen eigenen Abschnitt.
  */
 export function openOnToday(tasks, today = toISODate()) {
@@ -264,6 +264,7 @@ export function movePatch(task, date, today = toISODate()) {
 export function movedText(task, date, today = toISODate()) {
   return [
     `Start ${dayInWords(date, today)}`,
+    movePatch(task, date, today).isFocus && 'dann wichtig',
     task.dueDate && `fällig bleibt ${formatDate(task.dueDate, { today })}`,
     task.hasRecurrence && 'nur dieses Mal'
   ]
@@ -271,7 +272,7 @@ export function movedText(task, date, today = toISODate()) {
     .join(', ');
 }
 
-/** Was wichtig wird, ist nicht mehr „Später“ */
+/** Was wichtig wird, ist nicht mehr „Irgendwann“ */
 const wakes = (task) => (task.status === 'someday' ? { status: 'next' } : {});
 
 /** „Heute wichtig“ an. Ein Start, der noch kommt, rückt auf heute; sonst bleiben beide Tage, wie sie sind. */
@@ -364,7 +365,7 @@ export function tidyGroups(tasks, today = toISODate()) {
   const decided = (t) => isDeferred(t, today) || Boolean(importantDay(t, today));
   const late = (t) => Boolean(t.dueDate && t.dueDate < today);
   const undecided = tasks.filter((t) => ['next', 'waiting'].includes(t.status) && !decided(t));
-  // „Später“ steht nie auf „Heute“: Kommt dort eine Frist näher, fragt das Aufräumen, ob es so bleibt
+  // „Irgendwann“ steht nie auf „Heute“: Kommt dort eine Frist näher, fragt das Aufräumen, ob es so bleibt
   const dueSoon = (t) => Boolean(t.dueDate && t.dueDate <= addDays(today, RESTING.someday) && restingDays(t, today) > 0);
   return {
     inbox: tasks.filter((t) => t.status === 'inbox'),
@@ -387,7 +388,7 @@ export function tidyGroups(tasks, today = toISODate()) {
   };
 }
 
-/** Nach „Später“: Start und Fällig bleiben stehen, nur „wichtig“ passt dort nicht mehr. */
+/** Nach „Irgendwann“: Start und Fällig bleiben stehen, nur „wichtig“ passt dort nicht mehr. */
 export function parkPatch() {
   return { status: 'someday', isFocus: false, focusDate: '' };
 }

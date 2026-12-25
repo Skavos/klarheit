@@ -1,77 +1,125 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Repeat } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
-import DateField from './ui/DateField';
+import DateWords from './ui/DateWords';
 import LinkText from './ui/LinkText';
-import TaskMeta from './TaskMeta';
+import { LIST_NAMES } from './TaskMeta';
+import { MetaRow, MetaItem } from './ui/Meta';
 import { useReveal } from '../hooks/useReveal';
-import { toISODate } from '../utils/dates';
+import { useOpenRow } from '../hooks/useOpenRow';
+import { formatDate, isActiveFocusToday, toISODate } from '../utils/dates';
+import { rowNote, whyHere } from '../utils/why';
 
 /**
- * Eine Zeile, überall gleich: links Kasten, daneben Titel, darunter Tage und Beschreibung.
- * Stretched-Button-Muster: die Mitte öffnet die Aufgabe, Links und Aktionen liegen darüber.
- * `onMoveTask`: unter „Steht auch an“ steht rechts „Verschieben“ (nur auf „Heute“).
+ * Eine Zeile, überall gleich: Kreis, Titel, rechts höchstens eine Angabe.
+ * Antippen klappt sie auf: warum sie hier steht, was eingetragen ist, wohin sie soll. Nur Erledigtes öffnet gleich das Fenster.
+ * Stretched-Button-Muster: die Mitte klappt auf, Links und der Kreis liegen darüber.
+ * `big`: die Aufgaben bei „Heute wichtig“. `onToday`: auf der Seite „Heute“.
  */
 export default function TaskRow({
   task,
   projectName = '',
+  big = false,
+  onToday = false,
   showList = false, // Liste dazuschreiben, wenn sie nicht aus der Überschrift hervorgeht
   forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
   onSelect,
   onMoveTask,
   onPark,
+  onWake,
   onDelete
 }) {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useOpenRow(task.id);
+  const isDone = task.status === 'done';
+  const canOpen = !isDone && task.status !== 'projects' && Boolean(onMoveTask);
+  const open = opened && canOpen;
   const panelRef = useReveal(open);
   const today = toISODate();
-  const isDone = task.status === 'done';
-  const canMove = !isDone && onMoveTask;
+  const asleep = task.status === 'someday';
+  const list = showList && task.status !== 'next' ? LIST_NAMES[isDone ? task.originList : task.status] : '';
+  const note = rowNote(task, { today, forDay, onToday, list, projectName });
+
+  const act = (fn) => {
+    setOpened(false);
+    fn();
+  };
+  // Alles Weitere, was eingetragen ist und in der Zeile nicht steht
+  const facts = [
+    task.dueDate && `Fällig ${formatDate(task.dueDate, { weekday: true, today })}`,
+    !task.dueDate && task.goalDate && `Projekt fällig ${formatDate(task.goalDate, { today })}`,
+    task.whenWhere?.trim(),
+    projectName,
+    list
+  ].filter(Boolean);
 
   return (
-    <div className="strip">
-      <div className="relative flex flex-wrap items-stretch">
-        <TaskCheck done={isDone} onToggle={() => onToggleDone(task)} label={isDone ? undefined : `„${task.title}“ abhaken`} />
+    <div className={`strip ${open ? 'strip-open' : ''}`}>
+      <div className="relative flex items-stretch">
+        <TaskCheck done={isDone} big={big} onToggle={() => onToggleDone(task)} label={isDone ? undefined : `„${task.title}“ abhaken`} />
 
-        <button type="button" onClick={() => onSelect(task)} aria-label={`${task.title} öffnen`} className="absolute inset-0" />
+        <button
+          type="button"
+          onClick={() => (canOpen ? setOpened(!open) : onSelect(task))}
+          aria-expanded={canOpen ? open : undefined}
+          aria-label={canOpen ? task.title : `${task.title} öffnen`}
+          className="absolute inset-0"
+        />
 
-        <div className="pointer-events-none flex min-w-0 flex-[1_1_7.5rem] flex-col justify-center py-2.5 pr-2">
-          <p className={`break-words text-base leading-snug ${isDone ? 'text-muted line-through' : 'text-primary'}`}>
+        <div className={`pointer-events-none flex min-w-0 flex-1 ${big ? 'flex-col py-2' : 'flex-wrap items-baseline gap-x-3 py-[11px]'}`}>
+          <p className={`strike min-w-0 break-words ${big ? 'task-big' : 'flex-[1_1_9rem] text-[1.0625rem] leading-snug'} ${isDone ? 'text-muted line-through' : 'text-primary'}`}>
             <LinkText text={task.title} />
-            {task.hasRecurrence && (
-              <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />
-            )}
+            {task.hasRecurrence && <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />}
           </p>
-          <TaskMeta task={task} projectName={projectName} showList={showList} forDay={forDay} />
+          {big ? (
+            <MetaRow className="!text-[0.9375rem]">
+              {note.text && !note.name && <MetaItem strong>{note.text}</MetaItem>}
+              {task.whenWhere?.trim() && <MetaItem>{task.whenWhere.trim()}</MetaItem>}
+              {projectName && <MetaItem>{projectName}</MetaItem>}
+            </MetaRow>
+          ) : (
+            note.text && (
+              <span className={`text-[0.9375rem] tabular-nums ${note.strong ? 'font-semibold text-primary' : 'text-muted'} ${note.name ? 'max-w-[40%] truncate' : 'shrink-0'}`}>{note.text}</span>
+            )
+          )}
         </div>
-
-        {canMove && (
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`„${task.title}“ verschieben`} className="text-btn">
-            Verschieben
-          </button>
-        )}
       </div>
 
-      {open && canMove && (
-        <div ref={panelRef} className="reveal space-y-2 pb-3 pl-14">
-          <DateField
-            mode="pick"
-            skipToday
-            label={task.hasRecurrence ? 'Start, nur dieses Mal' : 'Start'}
-            onChange={(d) => {
-              if (!d) return;
-              setOpen(false);
-              onMoveTask(task, d);
-            }}
-          />
-          <div className="-ml-3 flex flex-wrap items-center">
-            {task.status !== 'someday' && (
-              <button type="button" onClick={() => onPark(task)} className="btn btn-sm btn-ghost">
-                Später
+      {open && (
+        <div ref={panelRef} className="reveal pb-2 pl-[44px]">
+          <p className="text-[0.9375rem] leading-snug text-primary">{whyHere(task, today)}</p>
+          {facts.length > 0 && (
+            <p className="mt-1 text-[0.9375rem] leading-snug text-secondary">
+              {facts.map((f) => (
+                <span key={f} className="mr-3">
+                  {f}{' '}
+                </span>
+              ))}
+            </p>
+          )}
+          {task.details?.trim() && (
+            <p className="pointer-events-auto mt-1 line-clamp-3 whitespace-pre-line break-words text-[0.9375rem] leading-snug text-secondary">
+              <LinkText text={task.details.trim()} />
+            </p>
+          )}
+          <p className="mt-3 text-sm text-muted">{['Start', task.hasRecurrence && 'nur dieses Mal', asleep && 'kommt dann in „Zu tun“'].filter(Boolean).join(', ')}</p>
+          <div className="words -mt-1">
+            <DateWords skipToday={onToday || isActiveFocusToday(task, today)} label="Start" value={task.startDate} onChange={(d) => act(() => onMoveTask(task, d))} />
+          </div>
+          <div className="words -mt-1">
+            <button type="button" onClick={() => onSelect(task)} className="word">
+              Bearbeiten
+            </button>
+            {asleep ? (
+              <button type="button" onClick={() => act(() => onWake(task))} className="word">
+                Zu tun
+              </button>
+            ) : (
+              <button type="button" onClick={() => act(() => onPark(task))} className="word">
+                {LIST_NAMES.someday}
               </button>
             )}
-            <button type="button" onClick={() => onDelete(task)} className="btn btn-sm btn-danger">
+            <button type="button" onClick={() => act(() => onDelete(task))} className="word !text-danger">
               Löschen
             </button>
           </div>

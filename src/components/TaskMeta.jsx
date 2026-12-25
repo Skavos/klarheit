@@ -2,7 +2,7 @@ import React from 'react';
 import { MetaRow, MetaItem } from './ui/Meta';
 import { addDays, formatDate, isActiveFocusToday, isUpcomingFocus, wasImportant, toISODate } from '../utils/dates';
 
-export const LIST_NAMES = { inbox: 'Eingang', next: 'Zu tun', projects: 'Projekte', waiting: 'Warten', someday: 'Später' };
+export const LIST_NAMES = { inbox: 'Eingang', next: 'Zu tun', projects: 'Projekte', waiting: 'Warten', someday: 'Irgendwann' };
 
 /**
  * Zusatz unter dem Titel, überall gleich: EINE Zeile. Erst die Tage (dunkel), dann „Wann und wo“, Liste,

@@ -5,14 +5,14 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 
 ## Was Klarheit kann
 
-- **Heute:** Termine, höchstens drei wichtige Aufgaben, was sonst ansteht, und die nächsten Tage. Alles auf einem Blatt.
+- **Heute:** Termine, höchstens drei wichtige Aufgaben, was sonst ansteht, und die nächsten Tage. Ein Tipp auf eine Aufgabe sagt, warum sie dasteht.
 - **Eine Aufgabe ist einfach:** Titel, Beschreibung, Start, Fällig, Heute wichtig, Liste. Bei Bedarf Wann und wo, Projekt und Wiederholung.
   - **Start:** ab dann steht sie auf „Heute“, bis sie erledigt oder verschoben ist.
   - **Fällig:** eine echte Frist. „Verschieben“ ändert sie nie.
   - **Heute wichtig:** höchstens drei, gilt für einen Tag.
 - **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen wichtig ist.
 - **Woche planen:** aussuchen, was fertig werden soll, und jedem einen Tag geben.
-- **Listen:** Eingang, Zu tun, Projekte, Warten, Später. **Suchen** geht über alle, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
+- **Listen:** Eingang, Zu tun, Projekte, Warten, Irgendwann. **Suchen** geht über alle, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
 - **Sicherung aller Apps:** Klarheit, Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand, Am Zug und Siebenschläfer legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).

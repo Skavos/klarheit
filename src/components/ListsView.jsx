@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { MetaRow, MetaItem } from './ui/Meta';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import { LIST_NAMES } from './TaskMeta';
-import { toISODate, formatDate, groupTasks, byDate } from '../utils/dates';
+import { toISODate, groupTasks, byDate } from '../utils/dates';
+import { rowNote } from '../utils/why';
 import { searchTasks } from '../utils/search';
 
 const TABS = ['next', 'projects', 'waiting', 'someday'];
@@ -56,7 +57,7 @@ function Search({ tasks, rowProps, onClose }) {
 
 const DONE_STEP = 20;
 
-export default function ListsView({ tasks, tab, onTabChange, searching, onCloseSearch, onToggleDone, canPick = false, onOpenFocusPicker, onSelectTask, onAddToProject }) {
+export default function ListsView({ tasks, tab, onTabChange, searching, onCloseSearch, onToggleDone, canPick = false, onOpenFocusPicker, onSelectTask, onAddToProject, onMoveTask, onPark, onWake, onDeleteTask }) {
   const [showDone, setShowDone] = useState(false);
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const [showLater, setShowLater] = useState(false);
@@ -104,7 +105,11 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
     task,
     projectName: task.projectId ? projectMap[task.projectId] : '',
     onToggleDone,
-    onSelect: onSelectTask
+    onSelect: onSelectTask,
+    onMoveTask,
+    onPark,
+    onWake,
+    onDelete: onDeleteTask
   });
 
   if (searching) return <Search tasks={tasks} rowProps={rowProps} onClose={onCloseSearch} />;
@@ -114,28 +119,23 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
       {[...open].sort(byDate).map((project) => {
         const steps = tasks.filter((t) => t.projectId === project.id && t.status !== 'done');
         const first = groupTasks(steps, today)[0]?.tasks[0];
+        const note = rowNote(project, { today });
         return (
           <div key={project.id} className="strip flex items-stretch">
-            <button
-              type="button"
-              onClick={() => onSelectTask(project)}
-              className="flex min-h-[60px] min-w-0 flex-1 flex-col justify-center py-2.5 pr-3 text-left hover:bg-elevated"
-            >
-              <span className="block w-full break-words text-base font-semibold leading-snug text-primary">{project.title}</span>
-              {first && <span className="block w-full truncate text-sm leading-snug text-secondary">{first.title}</span>}
-              <MetaRow>
-                {project.dueDate && <MetaItem strong>fällig {project.dueDate === today ? 'heute' : formatDate(project.dueDate)}</MetaItem>}
+            <button type="button" onClick={() => onSelectTask(project)} className="min-w-0 flex-1 py-[11px] text-left hover:bg-elevated">
+              <span className="flex items-baseline gap-3">
+                <span className="min-w-0 flex-1 break-words text-[1.0625rem] leading-snug text-primary">{project.title}</span>
+                {note.text && <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-primary">{note.text}</span>}
+              </span>
+              <MetaRow className="!text-[0.9375rem]">
                 <MetaItem>{steps.length === 0 ? 'Keine offenen Aufgaben' : steps.length === 1 ? '1 Aufgabe offen' : `${steps.length} Aufgaben offen`}</MetaItem>
+                {first && <MetaItem className="text-muted">{first.title}</MetaItem>}
               </MetaRow>
             </button>
-            {steps.length === 0 ? (
+            {steps.length === 0 && (
               <button type="button" onClick={() => onAddToProject(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="text-btn">
                 Neue Aufgabe
               </button>
-            ) : (
-              <span className="pointer-events-none flex w-10 shrink-0 items-center justify-end">
-                <ChevronRight className="h-4 w-4 text-muted" strokeWidth={2} />
-              </span>
             )}
           </div>
         );
@@ -165,7 +165,7 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div role="tablist" aria-label="Listen" className="track flex flex-wrap">
+      <div role="tablist" aria-label="Listen" className="flex flex-wrap">
         {TABS.map((id) => (
           <button
             key={id}
@@ -178,7 +178,7 @@ export default function ListsView({ tasks, tab, onTabChange, searching, onCloseS
               setDoneLimit(DONE_STEP);
               setShowLater(false);
             }}
-            className={`min-h-[44px] grow basis-[22%] px-1 text-[0.9375rem] ${tab === id ? 'thumb' : 'text-secondary hover:text-primary'}`}
+            className={`min-h-[44px] pr-5 text-left text-base last:pr-0 ${tab === id ? 'thumb' : 'text-secondary hover:text-primary'}`}
           >
             {LIST_NAMES[id]}
           </button>

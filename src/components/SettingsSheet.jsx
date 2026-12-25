@@ -16,7 +16,7 @@ const GTD_LIST_SLOTS = [
   { key: 'next', label: 'Zu tun' },
   { key: 'projects', label: 'Projekte' },
   { key: 'waiting', label: 'Warten' },
-  { key: 'someday', label: 'Später' }
+  { key: 'someday', label: 'Irgendwann' }
 ];
 
 const APP_NAMES = Object.fromEntries([...OTHER_APPS.map((a) => [a.id, a.name]), ['klarheit', 'Klarheit']]);

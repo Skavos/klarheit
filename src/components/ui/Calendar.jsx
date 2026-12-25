@@ -65,7 +65,7 @@ const REASON = { important: 'wichtig', due: 'fällig', start: 'Start' };
  * Kommende Tage mit Terminen UND Aufgaben („Nächste Tage“). `onAdd`: für diesen Tag etwas Neues.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
-export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, onAdd, showCalendarName }) {
+export function DayList({ days, onSelectEvent, onSelectTask, onAdd, showCalendarName }) {
   const today = toISODate();
   const tomorrow = addDays(today, 1);
   const now = minutesNow();
@@ -81,7 +81,7 @@ export function DayList({ days, activeDate = '', onSelectEvent, onSelectTask, on
             key={day.date}
             id={`tag-${day.date}`}
             as="h3"
-            title={<span className={day.date === activeDate ? 'text-accent' : ''}>{name}{label}</span>}
+            title={<span className="font-bold text-primary">{name}{label}</span>}
             aside={empty ? 'frei' : day.bookedMinutes > 0 ? `${formatDurationHours(day.bookedMinutes)} Termine` : ''}
             action={onAdd && 'Neu'}
             onAction={() => onAdd(day.date)}

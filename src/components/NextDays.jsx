@@ -1,30 +1,24 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
 import Section from './ui/Section';
 import { daysInWords } from '../utils/dates';
 
 function Day({ d, hidden = false, onOpen }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`strip flex min-h-[48px] w-full items-baseline py-3 text-left leading-snug hover:bg-elevated ${hidden ? 'invisible' : ''}`}
-    >
-      <span className="w-14 shrink-0 text-[0.9375rem] font-bold tabular-nums">{d.day}</span>
+    <button type="button" onClick={onOpen} className={`flex min-h-[44px] w-full items-baseline gap-3 py-[11px] text-left text-[0.9375rem] leading-snug hover:bg-elevated ${hidden ? 'invisible' : ''}`}>
+      <span className="w-12 shrink-0 font-semibold tabular-nums text-primary">{d.day}</span>
       <span className="min-w-0 flex-1">
-        {d.events && <span className="block truncate text-base">{d.events}</span>}
-        {/* Aufgaben eigene Zeile und leiser: Termine liegen fest, Aufgaben nicht */}
-        {d.tasks && <span className={`block truncate ${d.events ? 'text-sm text-secondary' : 'text-base'}`}>{d.tasks}</span>}
-        {!d.events && !d.tasks && <span className="text-base text-muted">frei</span>}
+        {d.events && <span className="block truncate text-secondary">{d.events}</span>}
+        {/* Aufgaben in eigener Zeile: Termine liegen fest, Aufgaben nicht */}
+        {d.tasks && <span className="block truncate text-muted">{d.tasks}</span>}
+        {!d.events && !d.tasks && <span className="text-muted">frei</span>}
       </span>
-      <ChevronRight className="ml-2 mt-[3px] h-4 w-4 shrink-0 self-start text-muted" strokeWidth={2} aria-hidden="true" />
     </button>
   );
 }
 
 /**
  * Kommende Tage in Worten, mit Uhrzeit. Der nächste Tag steht immer da, zwei weitere nur, wenn
- * noch Platz auf dem Blatt ist: „Heute“ soll ohne Scrollen auskommen. Ein Tipp öffnet die ganze Woche.
+ * noch Platz ist: „Heute“ soll ohne Scrollen auskommen. Ein Tipp öffnet die nächsten Tage.
  */
 export default function NextDays({ events, tasks, from, onOpenDay, onPlanWeek }) {
   const [first, ...rest] = useMemo(() => daysInWords(events, tasks, from), [events, tasks, from]);
@@ -47,9 +41,7 @@ export default function NextDays({ events, tasks, from, onOpenDay, onPlanWeek })
 
   return (
     <Section title="Nächste Tage" action="Woche planen" onAction={onPlanWeek} className="flex flex-1 flex-col">
-      <div className="rack">
-        <Day d={first} onOpen={() => onOpenDay(first.date)} />
-      </div>
+      <Day d={first} onOpen={() => onOpenDay(first.date)} />
       <div ref={restRef} className="min-h-0 flex-[1_1_0px] overflow-hidden">
         {rest.map((d, i) => (
           <Day key={d.date} d={d} hidden={i >= fits} onOpen={() => onOpenDay(d.date)} />

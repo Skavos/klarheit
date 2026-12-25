@@ -53,13 +53,12 @@ for (const [name, t] of Object.entries(themes)) {
     }
   });
 
-  test(`Karton und Blatt ${name}: Navigation lesbar, Blatt heller als der Karton`, () => {
-    const canvas = parse(t['bg-canvas']);
-    assert.ok(ratio(parse(t['text-on-canvas']), canvas) >= 7);
-    assert.ok(ratio(parse(t['accent-fill']), canvas) >= 3);
+  test(`Linie und Rückmeldung ${name}: die Linie ≥ 3:1, die Rückmeldung ≥ 7:1`, () => {
+    for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
+      const r = ratio(parse(t.mark), bg);
+      assert.ok(r >= 3, `mark auf ${bgName}: ${r.toFixed(2)}`);
+    }
     assert.ok(ratio(parse(t['text-toast']), parse(t['bg-toast'])) >= 7);
-    assert.ok(luminance(backgrounds.surface) > luminance(canvas) * 0.99);
-    assert.ok(ratio(parse(t.sunday), backgrounds.surface) >= 4.5);
   });
 
   test(`Kontrast ${name}: übrige Textfarben ≥ 4,5:1 (AA)`, () => {

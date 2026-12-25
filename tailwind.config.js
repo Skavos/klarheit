@@ -6,13 +6,12 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
-      // Papier hat Kanten: keine Rundungen
+      // Rund ist nur, was man abhakt oder aussucht
       borderRadius: { lg: '0', '2xl': '0' },
       fontFamily: {
         sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },
       colors: {
-        canvas: 'var(--bg-canvas)',
         surface: 'var(--bg-surface)',
         elevated: 'var(--bg-surface-elevated)',
         subtle: 'var(--border-subtle)',
@@ -21,8 +20,6 @@ export default {
         secondary: 'var(--text-secondary)',
         muted: 'var(--text-muted)',
         accent: 'var(--accent-text)',
-        'on-canvas': 'var(--text-on-canvas)',
-        sunday: 'var(--sunday)',
         focus: {
           DEFAULT: 'rgb(var(--accent-fill-rgb) / <alpha-value>)',
           soft: 'var(--accent-soft)'

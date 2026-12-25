@@ -18,13 +18,16 @@ Das Ergebnis der Rückmeldung: **Gestört hatten getrennte Begriffe, langes Such
 | Höchstens drei „Heute wichtig“, die vierte fragt nach | Drei ist eine Faustregel, keine gemessene Zahl. Die Grenze soll man sehen, nicht als Fehler erleben. |
 | „Ändern“ steht immer da, auch bei drei | Nutzer: Der Knopf war weg, sobald drei ausgesucht waren. |
 | „Steht auch an“ zeigt drei Zeilen und „weitere“ | Wertvoll, aber nicht so wichtig wie das Ausgesuchte. Die Zeile nennt auch die Zahl der darin heute fälligen Einträge, damit keine heutige Frist unbemerkt bleibt. |
-| „Später“ nie auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
+| „Irgendwann“ nie auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
 | Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
 | Ein Projekt hat nur „Fällig“ | Mit „wichtig“ belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
 | Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, „Fällig“ bleibt. Bei gleicher Frist hat der spätere Start Vorrang, damit bewegliche Aufgaben keine knappen Plätze belegen. Auch eine überschrittene Projektfrist steht beim Tagesvorschlag. Kein eigener Hinweis. |
-| Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Zu tun und Projekte 14 Tage, Warten 7, Später 30 (`RESTING`). |
+| Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Zu tun und Projekte 14 Tage, Warten 7, Irgendwann 30 (`RESTING`). |
 | „Wann und wo“ freiwillig, ein eigenes Feld | Nutzer: hat gefehlt. Steht in Nextcloud als Zeile in der Beschreibung und kommt von dort zurück. |
 | Tag abschließen ab 18 Uhr, nach dem letzten Termin, spätestens 21 Uhr | Nutzer mag es sehr. Ein Knopf, der den ganzen Tag dasteht, wurde ausprobiert und wieder entfernt. |
+| Die Liste „Später“ heißt „Irgendwann“ | „Später“ stand direkt neben „Morgen“, „Montag“ und „Datum“ und las sich wie ein Tag. Dazu gab es die Gruppe „Startet später“. In Nextcloud bleibt der Name der Liste. |
+| Im Eingang heißt der Knopf „Heute wichtig“ statt „Heute“ | Er tat schon immer genau das. Mit „Heute“ allein war offen, ob nur der Start gemeint ist. |
+| Begriffe bleiben deutsch | Der Nutzer hat gefragt, ob Englisch besser wäre. „Inbox“, „Next“ und „Someday“ muss man erst lernen, „Eingang“ und „Zu tun“ nicht. |
 | Suche über alle Listen | Etwas wiederzufinden hieß vorher, jede Liste zu öffnen. |
 | „Nächste Tage“ in Worten, 13 Tage weit | So weit werden Termine geladen. Liegt ein neuer Termin später, sagt es die Rückmeldung. |
 
@@ -32,14 +35,18 @@ Das Ergebnis der Rückmeldung: **Gestört hatten getrennte Begriffe, langes Such
 
 | Entscheidung | Grund |
 | :--- | :--- |
-| Ein Abschnitt sieht überall gleich aus: kräftige Linie, Überschrift, höchstens eine Aktion rechts | Unübersichtlich war es, weil Abschnitte und Zeilen dieselbe feine Linie hatten und dieselbe Aktion mal hier, mal dort stand (SEEV). |
+| Ein Abschnitt sieht überall gleich aus: Überschrift, höchstens eine Aktion rechts, davor Abstand statt einer Linie | Unübersichtlich war es, weil Abschnitte und Zeilen gleich aussahen und dieselbe Aktion mal hier, mal dort stand (SEEV). |
+| Eine Zeile je Aufgabe, der Rest klappt auf | Nutzer: „deutlich übersichtlicher“. Vorher standen Knöpfe und Zusatzzeilen an jeder Aufgabe. Bearbeiten kostet dafür einen Tipp mehr. |
+| Die aufgeklappte Zeile sagt, warum sie dasteht | Nutzer: Es stört, wenn etwas plötzlich auftaucht oder verschwindet. Der Satz wird aus denselben Regeln berechnet und in Tests mit 20.000 zufälligen Aufgaben nachgerechnet. |
+| Oben steht immer, wann abgeglichen wurde | Nutzer: war unsicher, ob es in Nextcloud ankommt. Vorher sah man nur Fehler. |
+| Termine kurz, eine Zeile je Termin | Nutzer hat aus drei Vorschlägen gewählt. |
 | „Heute“ passt auf einen Bildschirm | Nutzer: scrollen wegen ein paar Punkten ist unbefriedigend. |
 | Wörter statt Symbole, Navigation nur mit Wörtern | Ein Stern heißt anderswo Favorit. Was er hier tat, erfuhr man nur durch Ausprobieren. |
 | Alle Angaben offen als Zeilen, nichts hinter „Weitere Details“ | Gelernt wird nur einmal, beim Anlegen und Bearbeiten gleich. |
 | „Schließen“ statt „Fertig“ im Aufgabenfenster | „Fertig“ klang nach erledigt. |
 | Rückgängig bleibt 7 Sekunden | In allen eigenen Apps gleich. |
 | Die Tastatur gilt nur als offen, wenn ein Textfeld aktiv ist | Eine falsche Messung der Bildhöhe blendete die Navigation bis zum nächsten Start aus. |
-| Aussehen „Abreißkalender“ | Nutzer: Das alte (Creme, Terrakotta, Serifen, Inter) sah nach KI aus. Ein Kalenderblatt ist vertraut und sagt ohne Erklärung, dass es um heute geht. |
+| Aussehen „Sehtafel“ in Schwarz, Weiß und Orange | Nutzer hat es aus drei Entwürfen und mehreren Farben gewählt. Das Kalenderblatt davor war ihm nicht aufgeräumt genug, das erste Aussehen (Creme, Terrakotta) sah nach KI aus. Auf einer Sehtafel sagt die Größe, was zuerst kommt, und Klarheit heißt scharf sehen. |
 
 ## Verlässlichkeit: Fehler, die nicht wiederkommen dürfen
 
@@ -75,6 +82,13 @@ Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `
 - **Stern bei „Heute wichtig“, Zahlen an den Listen, leere Balken als freie Plätze.**
 - **Hervorgehobenes Datumsfeld** nach „Morgen“ oder „Montag“: wirkte wie doppelt ausgewählt.
 - **Streifen der Fluglotsen** als Aussehen: Das Vorbild war nicht zu erkennen.
+- **Abreißkalender** als Aussehen (grüner Karton, Blatt, große Tageszahl, rote Sonntage): zu viel Rahmen um wenig Inhalt.
+- **Andere Systeme statt des jetzigen** (Dezember 2026 verglichen, für keins gibt es einen echten Vergleichstest):
+  - Eisenhower-Matrix: jede Aufgabe zweimal bewerten. Den Kern, Wichtiges vor Eiligem, macht „Heute wichtig“.
+  - Kanban-Tafel: braucht Breite und ständiges Umschieben. Den Kern, wenig gleichzeitig, macht die Grenze von drei.
+  - Zeitblöcke: Jede Störung wirft den Plan um. Termine und Aufgaben stehen schon zusammen, „Wann und wo“ gibt es bei Bedarf.
+  - Bullet Journal: lebt vom Schreiben mit der Hand.
+  - GTD vollständig: Kontexte und Durchsicht aller Listen sind Pflege ohne Beleg.
 - **APK statt PWA:** Der Worker lässt nur die Web-Adresse zu, die App würde leer starten, und Updates kämen nicht mehr von selbst.
 - **Strengere CSP nachrüsten:** vom Nutzer als zu viel Aufwand abgelehnt.
 - **Eigene Notizen und Erinnerungen:** machen Obsidian und Tasks.org.
@@ -88,8 +102,11 @@ Gelesen wurden meist nur Zusammenfassungen und Auszüge.
 - **Ein breiterer Blick auf kommende Tage** macht Pläne besser: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 % ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). Pläne mit Blick auf Störungen halten besser ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). Steht für „Nächste Tage“ mit Terminen und Aufgaben zusammen.
 - **Wenn-dann-Pläne wirken** ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). Steht für „Wann und wo“, freiwillig und nur wo es passt.
 - **Wiederholtes Verschieben** spricht eher für bestehende Absicht als für Aufgeben ([24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Steht dafür, nichts daraus zu machen.
-- **Vertraut und wenig Unruhe** gefällt in Sekundenbruchteilen am besten ([Tuch u. a. 2012](https://research.google/pubs/pub38315/)). Steht für das eine Kalenderblatt.
-- **Papier wegwerfen** ließ Gedanken weniger nachwirken ([Briñol u. a. 2012](https://www.psychologicalscience.org/news/releases/bothered-by-negative-unwanted-thoughts-just-throw-them-away.html)). Dass das auch für ein gezeichnetes Blatt gilt, ist nicht belegt.
+- **Vertraut und wenig Unruhe** gefällt in Sekundenbruchteilen am besten ([Tuch u. a. 2012](https://research.google/pubs/pub38315/)). Steht für wenig Rahmen und eine Schrift.
+- **Größeres wird zuerst angesehen** ([Überblick 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3856423), meist Werbung und Bilder). Steht für die großen Zeilen bei „Heute wichtig“. Für Aufgabenlisten selbst ist es nicht gemessen.
+- **Eiliges verdrängt Wichtiges**, auch wenn es weniger bringt ([Zhu u. a. 2018](https://hub.jhu.edu/2018/05/31/meeting-deadlines-time-management-behaviors)). Steht dafür, dass das Ausgesuchte größer ist als das Fällige.
+- **Eine kurze Begründung schafft Vertrauen**, zu viel Erklärung nimmt es wieder ([Kizilcec 2016](https://www.cs.mcgill.ca/~jeromew/data/COMP766/CHI2016/p2390-kizilcec.pdf), 103 Personen, Benotung im Onlinekurs). Steht für einen Satz statt einer Erklärseite.
+- **Aufgaben verwalten Menschen sehr verschieden**, ein Werkzeug passt nicht allen ([Haraty u. a. 2012](https://www.cs.ubc.ca/~joanna/papers/GI2012_Haraty.pdf)). Steht dafür, die eigenen Gewohnheiten höher zu gewichten als ein Lehrbuch.
 - **Humanistische Schriften** sind auf einen Blick etwas besser lesbar ([kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)). Steht für Commissioner.
 - **Auswahl:** Zu viel davon schadet nicht immer ([Scheibehenne 2010](https://abcwest.cogs.indiana.edu/pmwiki/pdf/scheibehenne.options.2010.pdf)). Weniger Listen und Filter hier vor allem wegen des Platzes.
-- **GTD als Ganzes ist nicht belegt**, gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/). Belegt sind Teile: aufschreiben, konkret planen. Planen hängt stärker mit Wohlbefinden als mit Leistung zusammen ([158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)).
+- **GTD als Ganzes ist nicht belegt**, auch kein anderes System (gesucht nach Vergleichen mit Eisenhower, Kanban, Zeitblöcken, Bullet Journal). Zu GTD gefunden wurde nur eine [theoretische Arbeit](https://web-archive.southampton.ac.uk/cogprints.org/6289/). Belegt sind Teile: aufschreiben, konkret planen. Planen hängt stärker mit Wohlbefinden als mit Leistung zusammen ([158 Studien](https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745)).

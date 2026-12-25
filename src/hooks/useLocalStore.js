@@ -110,7 +110,12 @@ function readState(raw) {
         lastBackupAt: prevSettings.lastBackupAt || '',
         // Einmal sagen, dass „Wartet auf“ und Ähnliches jetzt in der Beschreibung steht
         fieldsMoved: Boolean(prevSettings.fieldsMoved) || parsed.tasks.filter(Boolean).some(hasOldFields),
+        // Einmal sagen, dass jeder Tag frisch anfängt. Fehlt die Angabe, ist der Stand von davor
+        daysChanged: prevSettings.daysChanged ?? parsed.tasks.length > 0,
         lastSeenDate: prevSettings.lastSeenDate || '',
+        seenBefore: prevSettings.seenBefore || '', // der Tag davor, an dem die App offen war
+        askedAt: prevSettings.askedAt || '', // an diesem Tag schon ausgesucht
+        notOn: prevSettings.notOn || {}, // „Heute nicht“: { Tag: [ids] }
         dayClosedAt: prevSettings.dayClosedAt || '',
         backupSnoozedAt: prevSettings.backupSnoozedAt || '',
         focusDoneToday:
@@ -362,7 +367,7 @@ export function useLocalStore() {
     (partial) => {
       const today = toISODate();
       const uid = generateUid();
-      const status = partial.status || 'inbox';
+      const status = partial.status || 'next';
 
       const newTask = normalizeTask({
         id: uid,

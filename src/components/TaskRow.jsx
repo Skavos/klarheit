@@ -1,30 +1,33 @@
 import React from 'react';
 import { Repeat } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
-import DateWords from './ui/DateWords';
 import LinkText from './ui/LinkText';
-import { LIST_NAMES } from './TaskMeta';
+import OtherDay from './ui/OtherDay';
 import { MetaRow, MetaItem } from './ui/Meta';
 import { useReveal } from '../hooks/useReveal';
 import { useOpenRow } from '../hooks/useOpenRow';
-import { formatDate, isActiveFocusToday, toISODate } from '../utils/dates';
-import { groupOf, rowNote, whyHere } from '../utils/why';
+import { formatDate, toISODate } from '../utils/dates';
+import { LIST_NAMES, onDay } from '../utils/today';
+import { rowNote, whyHere } from '../utils/why';
 
 /**
  * Eine Zeile, überall gleich: Kreis, Titel, rechts höchstens eine Angabe.
  * Antippen klappt sie auf: warum sie hier steht, was eingetragen ist, wohin sie soll. Nur Erledigtes öffnet gleich das Fenster.
  * Stretched-Button-Muster: die Mitte klappt auf, Links und der Kreis liegen darüber.
- * `big`: die Aufgaben bei „Heute wichtig“. `onToday`: auf der Seite „Heute“.
+ * `big`: für diesen Tag ausgesucht.
  */
 export default function TaskRow({
   task,
   projectName = '',
   big = false,
-  onToday = false,
+  group = '', // Gruppe der Liste, in der sie steht
+  search = false,
   showList = false, // Liste dazuschreiben, wenn sie nicht aus der Überschrift hervorgeht
   forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
   onSelect,
+  onPick,
+  onNotOn,
   onMoveTask,
   onPark,
   onWake,
@@ -36,23 +39,22 @@ export default function TaskRow({
   const open = opened && canOpen;
   const panelRef = useReveal(open);
   const today = toISODate();
+  const day = forDay || today;
   const asleep = task.status === 'someday';
-  const list = showList && task.status !== 'next' ? LIST_NAMES[isDone ? task.originList : task.status] : '';
-  const note = rowNote(task, { today, forDay, onToday, list, projectName });
-
-  // Hat sie schon einen Tag, wird verschoben, sonst bekommt sie einen
-  const planned = groupOf(task, today) !== 'undated';
+  const from = isDone ? task.originList : task.status;
+  const list = showList && LIST_NAMES[from] !== LIST_NAMES.next ? LIST_NAMES[from] : '';
+  const note = rowNote(task, { today, forDay, group, search, list, projectName });
 
   const act = (fn) => {
     setOpened(false);
     fn();
   };
-  // Alles Weitere, was eingetragen ist und in der Zeile nicht steht
+  // Alles Weitere, was eingetragen ist. Bei großen Zeilen steht das meiste schon unter dem Titel
   const facts = [
-    task.dueDate && `Frist ${formatDate(task.dueDate, { weekday: true, today })}`,
-    !task.dueDate && task.goalDate && `Frist vom Projekt ${formatDate(task.goalDate, { today })}`,
-    task.whenWhere?.trim(),
-    projectName,
+    !big && task.dueDate && `Frist ${formatDate(task.dueDate, { weekday: true, today })}`,
+    !big && !task.dueDate && task.goalDate && `Frist vom Projekt ${formatDate(task.goalDate, { today })}`,
+    !big && task.whenWhere?.trim(),
+    !big && projectName,
     list
   ].filter(Boolean);
 
@@ -105,17 +107,23 @@ export default function TaskRow({
               <LinkText text={task.details.trim()} />
             </p>
           )}
-          <p className="mt-3 text-sm text-muted">{[planned ? 'Verschieben auf' : 'Tag', task.hasRecurrence && 'nur dieses Mal', asleep && 'kommt dann in „Zu tun“'].filter(Boolean).join(', ')}</p>
-          <div className="words -mt-1">
-            <DateWords skipToday={onToday || isActiveFocusToday(task, today)} label="Tag" value={task.startDate} onChange={(d) => act(() => onMoveTask(task, d))} />
-          </div>
-          <div className="words -mt-1">
+          <div className="words mt-0.5">
+            {onDay(task, day) ? (
+              <button type="button" onClick={() => act(() => onNotOn(task, day))} className="word">
+                {day === today ? 'Heute nicht' : 'Morgen nicht'}
+              </button>
+            ) : (
+              <button type="button" onClick={() => act(() => onPick(task))} className="word">
+                Heute
+              </button>
+            )}
+            <OtherDay task={task} onChange={(d) => act(() => onMoveTask(task, d))} />
             <button type="button" onClick={() => onSelect(task)} className="word">
               Bearbeiten
             </button>
             {asleep ? (
               <button type="button" onClick={() => act(() => onWake(task))} className="word">
-                Zu tun
+                In die Liste
               </button>
             ) : (
               <button type="button" onClick={() => act(() => onPark(task))} className="word">

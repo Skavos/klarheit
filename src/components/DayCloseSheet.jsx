@@ -2,78 +2,48 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import { useDraft } from '../hooks/useDraft';
-import PickRow from './ui/PickRow';
 import Section from './ui/Section';
-import Disclosure from './ui/Disclosure';
-import { MAX_IMPORTANT } from './TodayView';
-import { toISODate, addDays, isActiveFocusToday, wasImportant, isDeferred, sortEvents } from '../utils/dates';
+import Suggestions, { togglePick } from './Suggestions';
+import { toISODate, addDays, sortEvents } from '../utils/dates';
+import { MAX_PICKED, fixedTasks, suggestions } from '../utils/today';
 
 /**
- * Tagesabschluss: sehen, was geschafft ist, und festlegen, was morgen zählt.
- * Offenes von heute ist vorausgewählt; ein konkreter Plan für Unerledigtes entlastet den Kopf
+ * Tagesabschluss: sehen, was geschafft ist, und aussuchen, was morgen zählt. Was heute offen blieb, steht oben,
+ * ist aber nicht vorausgewählt: Morgen fängt frisch an. Ein Plan für Unerledigtes entlastet den Kopf
  * (Masicampo & Baumeister 2011, Smit 2016, siehe docs/ENTSCHEIDUNGEN.md).
  */
-export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask, onCloseDay }) {
+export default function DayCloseSheet({ open, onClose, tasks, events, projectNames, onAddTask, onCloseDay }) {
   const today = toISODate();
   const tomorrow = addDays(today, 1);
+  const [first, setFirst] = useState([]); // schon für morgen ausgesucht oder gerade dazugeschrieben
   const [picks, setPicks] = useState([]);
   const [text, setText] = useDraft('tagesabschluss');
-  const [showMore, setShowMore] = useState(false);
-  const [added, setAdded] = useState([]);
 
   useEffect(() => {
     if (!open) return;
-    setShowMore(false);
-    setAdded([]);
-    setPicks(
-      tasks
-        .filter((t) => t.status !== 'done' && t.status !== 'projects' && (isActiveFocusToday(t, today) || (t.isFocus && t.focusDate === tomorrow)))
-        // Was schon für morgen vorgemerkt ist, geht vor
-        .sort((a, b) => (a.focusDate === tomorrow ? 0 : 1) - (b.focusDate === tomorrow ? 0 : 1))
-        .slice(0, MAX_IMPORTANT)
-        .map((t) => t.id)
-    );
+    const already = tasks.filter((t) => t.isFocus && t.focusDate === tomorrow && t.status !== 'done').map((t) => t.id);
+    setFirst(already);
+    setPicks(already);
     // Nur beim Öffnen vorbelegen
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
-
-  const { first, rest } = useMemo(() => {
-    const firstList = [];
-    const restList = [];
-    for (const t of tasks) {
-      if (['done', 'projects', 'someday'].includes(t.status)) continue;
-      const near =
-        added.includes(t.id) ||
-        isActiveFocusToday(t, today) ||
-        wasImportant(t, today) ||
-        (t.isFocus && t.focusDate === tomorrow) ||
-        t.startDate === tomorrow ||
-        (t.dueDate && t.dueDate <= tomorrow && !isDeferred(t, tomorrow));
-      if (near) firstList.push(t);
-      else if (t.status === 'next' && !isDeferred(t, tomorrow)) restList.push(t);
-    }
-    return { first: firstList, rest: restList };
-  }, [tasks, today, tomorrow, added]);
-
-  const dayEvents = useMemo(
-    () => events.filter((e) => e.date === tomorrow).sort(sortEvents),
-    [events, tomorrow]
-  );
+  const list = useMemo(() => (open ? suggestions(tasks, tomorrow, today) : []), [open, tasks, tomorrow, today]);
+  const fixed = useMemo(() => fixedTasks(tasks, tomorrow), [tasks, tomorrow]);
+  const dayEvents = useMemo(() => events.filter((e) => e.date === tomorrow).sort(sortEvents), [events, tomorrow]);
   const firstTimed = dayEvents.find((e) => !e.allDay && e.startTime);
 
   if (!open) return null;
 
-  const full = picks.length >= MAX_IMPORTANT;
-  const toggle = (id) => setPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= MAX_IMPORTANT ? prev : [...prev, id]));
+  const full = picks.length >= MAX_PICKED;
 
   const add = (e) => {
     e.preventDefault();
     const title = text.trim();
     if (!title) return;
     const created = onAddTask({ title, status: 'next' });
-    setAdded((prev) => [...prev, created.id]);
+    setFirst((prev) => [...prev, created.id]);
     if (!full) setPicks((prev) => [...prev, created.id]);
     setText('');
   };
@@ -83,7 +53,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
     const title = text.trim();
     const created = title ? onAddTask({ title, status: 'next' }) : null;
     setText('');
-    // Wie beim Plus bleibt die Aufgabe nach „Rückgängig“ in „Zu tun“.
+    // Wie beim Plus bleibt die Aufgabe nach „Rückgängig“ in der Liste.
     onCloseDay(picks, full ? null : created);
   };
 
@@ -113,26 +83,26 @@ export default function DayCloseSheet({ open, onClose, tasks, events, onAddTask,
         </Section>
       )}
 
-      <Section as="h3" title="Morgen wichtig" aside={`${picks.length} von ${MAX_IMPORTANT}`}>
-        {dayEvents.length > 0 && (
+      <Section as="h3" title="Was zählt morgen?" aside="höchstens drei">
+        {(dayEvents.length > 0 || fixed.length > 0) && (
           <p className="row-text">
-            Morgen {dayEvents.length === 1 ? 'ist 1 Termin' : `sind ${dayEvents.length} Termine`}
-            {firstTimed ? `, der erste um ${firstTimed.startTime}` : ''}.
+            {[
+              dayEvents.length > 0 &&
+                `${dayEvents.length === 1 ? '1 Termin' : `${dayEvents.length} Termine`}${firstTimed ? `, der erste um ${firstTimed.startTime}` : ''}.`,
+              fixed.length > 0 && `Kommt von selbst: ${fixed.map(({ task, reason }) => `${task.title}${reason === 'due' ? ' (Frist)' : ''}`).join(', ')}.`
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </p>
         )}
-        <div className="rack">
-          {first.map((t) => (
-            <PickRow key={t.id} task={t} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
-          ))}
-          {showMore &&
-            rest.map((t) => (
-              <PickRow key={t.id} task={t} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
-            ))}
-        </div>
-        {rest.length > 0 && !showMore && (
-          <Disclosure open={false} onToggle={() => setShowMore(true)} label="Mehr aus „Zu tun“" />
-        )}
-        <form onSubmit={add} className="flex items-center gap-2 border-t border-subtle pt-4">
+        <Suggestions
+          list={list}
+          first={first.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean)}
+          picks={picks}
+          onToggle={(id) => setPicks(togglePick(id))}
+          projectNames={projectNames}
+        />
+        <form onSubmit={add} className="mt-2 flex items-center gap-2">
           <input
             type="text"
             value={text}

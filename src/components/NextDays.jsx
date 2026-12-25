@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Section from './ui/Section';
-import { daysInWords } from '../utils/dates';
+import { daysInWords } from '../utils/today';
 
 function Day({ d, hidden = false, onOpen }) {
   return (

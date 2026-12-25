@@ -23,19 +23,19 @@ export default defineConfig({
         orientation: 'portrait',
         start_url: base,
         scope: base,
-        // Langes Drücken aufs App-Icon: direkt erfassen oder in den Eingang
+        // Langes Drücken aufs App-Icon: direkt erfassen oder zur Liste
         shortcuts: [
           {
             name: 'Erfassen',
             short_name: 'Erfassen',
-            description: 'Neue Aufgabe in den Eingang',
+            description: 'Neue Aufgabe',
             url: `${base}?capture=1`,
             icons: [{ src: 'pwa-192.png', sizes: '192x192', type: 'image/png' }]
           },
           {
-            name: 'Eingang',
-            short_name: 'Eingang',
-            url: `${base}?view=inbox`,
+            name: 'Liste',
+            short_name: 'Liste',
+            url: `${base}?view=list`,
             icons: [{ src: 'pwa-192.png', sizes: '192x192', type: 'image/png' }]
           }
         ],

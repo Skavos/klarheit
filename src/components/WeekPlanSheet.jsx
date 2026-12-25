@@ -5,14 +5,12 @@ import { useDraft } from '../hooks/useDraft';
 import PickRow from './ui/PickRow';
 import Disclosure from './ui/Disclosure';
 import { Rows, TextRow } from './ui/Rows';
-import { MAX_IMPORTANT } from './TodayView';
 import { WHEN_WHERE_HINT } from './TaskSheet';
 import {
   toISODate,
   buildDays,
   dayInWords,
   dayParts,
-  daysInWords,
   formatDate,
   importantDay,
   isDeferred,
@@ -22,16 +20,17 @@ import {
   deadlineOf,
   byDate
 } from '../utils/dates';
+import { MAX_PICKED, daysInWords, groupOf } from '../utils/today';
 
 const TITLES = ['Was soll fertig werden?', 'Wann passt es?'];
 const SHORT_LIST = 6;
 
 /**
  * Woche planen: aussuchen, was fertig werden soll, dann jedem einen Tag geben. Die Termine stehen beim Tag dabei.
- * An dem Tag ist es wichtig; „Fällig“ ändert sich nie. Höchstens drei am Tag, wie überall.
+ * An dem Tag steht sie ausgesucht auf „Heute“; die Frist ändert sich nie. Höchstens drei am Tag, wie überall.
  * Wochenplanung und „Wann und wo“: siehe docs/ENTSCHEIDUNGEN.md.
  */
-export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard, from, tasks, events, onAddTask, onPlan }) {
+export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard, from, tasks, events, projectNames, onAddTask, onPlan }) {
   const today = toISODate();
   const [step, setStep] = useState(0);
   const [picks, setPicks] = useState([]);
@@ -58,7 +57,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Schon Eingeplantes, Übriges und bald Fälliges zuerst
+  // Schon Eingeplantes, Übriges und nahe Fristen zuerst. Was ohnehin von selbst kommt, fehlt.
   const candidates = useMemo(() => {
     const rank = (t) => {
       if (initial.includes(t.id) || added.includes(t.id)) return 0;
@@ -66,7 +65,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
       return deadlineOf(t) && deadlineOf(t) <= lastDay ? 2 : 3;
     };
     return tasks
-      .filter((t) => (t.status === 'next' && !isDeferred(t, lastDay)) || (!['done', 'projects', 'someday'].includes(t.status) && rank(t) < 2))
+      .filter((t) => (['inbox', 'next'].includes(t.status) && groupOf(t, today) !== 'comes' && !isDeferred(t, lastDay)) || (!['done', 'projects', 'someday'].includes(t.status) && rank(t) < 2))
       .sort((a, b) => rank(a) - rank(b) || byDate(a, b));
   }, [tasks, initial, added, today, lastDay]);
 
@@ -74,7 +73,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
 
   // Unterwegs geöffnet und abgehakt oder gelöscht? Dann ist es auch hier nicht mehr dabei
   const picked = picks.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean);
-  const full = picked.length >= weekDates.length * MAX_IMPORTANT;
+  const full = picked.length >= weekDates.length * MAX_PICKED;
   const toggle = (id) => setPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const setPlan = (id, patch) => setPlans((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   const countOn = (date) => picked.filter((t) => plans[t.id]?.date === date).length;
@@ -115,7 +114,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
     // Schon gewählte Tage bleiben beim Vor und Zurück; der Vorschlag rechnet sie mit
     const placed = chosen.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id].date, startDate: '' } : t));
     const booked = Object.fromEntries(buildDays(events, weekDates[0], weekDates.length).map((d) => [d.date, d.bookedMinutes]));
-    const suggested = suggestDays(placed, weekDates, { today, booked, max: MAX_IMPORTANT });
+    const suggested = suggestDays(placed, weekDates, { today, booked, max: MAX_PICKED });
     setPlans((prev) => Object.fromEntries(chosen.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '' }])));
     setStep(1);
   };
@@ -158,10 +157,10 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
         <>
           <div className="rack">
             {visible.map((t) => (
-              <PickRow key={t.id} task={t} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
+              <PickRow key={t.id} task={t} projectName={projectNames[t.projectId]} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
             ))}
           </div>
-          {visible.length < candidates.length && <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus „Zu tun“" />}
+          {visible.length < candidates.length && <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus der Liste" />}
           <form onSubmit={add} className="flex items-center gap-2">
             <input
               type="text"
@@ -181,7 +180,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
 
       {step === 1 && (
         <>
-          <p className="text-sm text-secondary">An diesem Tag ist die Aufgabe wichtig, höchstens drei am Tag.</p>
+          <p className="text-sm text-secondary">An diesem Tag steht sie auf „Heute“, höchstens drei am Tag.</p>
           {picked.map((t) => {
             const { date, whenWhere = '' } = plans[t.id] || {};
             // Steht der Tag schon, ändert sich nichts und es gibt nichts dazuzusagen
@@ -207,7 +206,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
                         type="button"
                         aria-pressed={active}
                         aria-label={`${weekday}, ${day}.`}
-                        disabled={!active && countOn(d) >= MAX_IMPORTANT}
+                        disabled={!active && countOn(d) >= MAX_PICKED}
                         onClick={() => setPlan(t.id, { date: d })}
                         className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-lg text-sm leading-tight tabular-nums disabled:text-muted disabled:line-through ${
                           active ? 'bg-focus font-semibold text-on-accent' : 'bg-elevated text-primary'

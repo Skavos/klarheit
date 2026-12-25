@@ -8,7 +8,7 @@ import { formatDate, quickDates, toISODate } from '../../utils/dates';
  *   kein englischer Platzhalter, keine Signalfarbe.
  * - Darunter 1-Tap-Abkürzungen (Heute / Morgen / Montag).
  * - Der native Picker liegt unsichtbar über dem Feld.
- * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (Verschieben, Start und Fällig als Zeile).
+ * mode="pick": Feld entfällt, die Abkürzungen lösen sofort aus (Frist und fester Tag als Zeile).
  */
 export default function DateField({
   label,
@@ -94,7 +94,7 @@ export default function DateField({
         {quick.map(shortcut)}
         {mode === 'pick' && (
           <span className="chip relative !px-2.5">
-            Datum
+            Anderer Tag
             {picker}
           </span>
         )}

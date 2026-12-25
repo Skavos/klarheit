@@ -19,7 +19,7 @@ export function statusOfList(mapping, listHref) {
 }
 
 /*
- * Frühere Zusatzfelder. Eine Aufgabe besteht heute aus Titel, Beschreibung, Start, Fällig, „Wann und wo“, „Heute wichtig“ und Liste.
+ * Frühere Zusatzfelder. Eine Aufgabe besteht heute aus Titel, Beschreibung, Frist, festem Tag, „Wann und wo“, „für heute ausgesucht“ und Liste.
  * Was in den alten Feldern steht, wird beim Lesen zu Zeilen der Beschreibung: hier und in Tasks.org sichtbar, nichts geht verloren.
  * „Passt zu“ (@leicht, @deep, @unterwegs) war schon immer ein Schlagwort in Tasks.org und bleibt dort eins.
  */
@@ -1253,15 +1253,10 @@ function nextInSeries(anchor, rule, after) {
   return null;
 }
 
-/**
- * Nächster Termin einer Serie beim Abhaken: { startDate, dueDate, rrule, series, nextDate }.
- * null: keine Regel, die wir kennen. { donePermanently: true }: das war der letzte.
- */
-export function computeNextRecurrence(task, today = toISODate()) {
-  if (!task?.hasRecurrence || !task.rrule) return null;
-
+/** RRULE lesen; null bei einer Regel, die wir nicht kennen */
+function parseRule(rrule) {
   const parts = Object.fromEntries(
-    task.rrule
+    (rrule || '')
       .split(';')
       .map((p) => p.split('='))
       .filter(([k, v]) => k && v)
@@ -1270,7 +1265,7 @@ export function computeNextRecurrence(task, today = toISODate()) {
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(parts.FREQ)) return null;
 
   const numbers = (value) => (value || '').split(',').map(Number).filter(Boolean);
-  const rule = {
+  return {
     freq: parts.FREQ,
     interval: Math.max(1, parseInt(parts.INTERVAL || '1', 10) || 1),
     byDays: (parts.BYDAY || '')
@@ -1279,10 +1274,30 @@ export function computeNextRecurrence(task, today = toISODate()) {
       .filter(Boolean)
       .map(([, ordinal, day]) => ({ ordinal: Number(ordinal) || 0, weekday: WEEKDAYS.indexOf(day) })),
     byMonthDays: numbers(parts.BYMONTHDAY),
-    bySetPos: numbers(parts.BYSETPOS)[0] || 0
+    bySetPos: numbers(parts.BYSETPOS)[0] || 0,
+    count: parts.COUNT ? parseInt(parts.COUNT, 10) : 0,
+    until: /^\d{8}/.test(parts.UNTIL || '') ? `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}` : ''
   };
+}
 
-  const count = parts.COUNT ? parseInt(parts.COUNT, 10) : 0;
+/** Der erste Tag der Serie nach `after` und nach dem eingetragenen Tag, sonst ''. Ändert nichts, rechnet nur. */
+export function seriesDayAfter(task, after) {
+  const shown = task?.dueDate || task?.startDate;
+  const rule = task?.hasRecurrence && shown ? parseRule(task.rrule) : null;
+  if (!rule || rule.count === 1) return '';
+  const next = nextInSeries(seriesAnchor(task, shown), rule, after > shown ? after : shown);
+  return next && !(rule.until && next > rule.until) ? next : '';
+}
+
+/**
+ * Nächster Termin einer Serie beim Abhaken: { startDate, dueDate, rrule, series, nextDate }.
+ * null: keine Regel, die wir kennen. { donePermanently: true }: das war der letzte.
+ */
+export function computeNextRecurrence(task, today = toISODate()) {
+  if (!task?.hasRecurrence || !task.rrule) return null;
+  const rule = parseRule(task.rrule);
+  if (!rule) return null;
+  const { count, until } = rule;
   if (count === 1) return { donePermanently: true };
 
   const shown = task.dueDate || task.startDate || today;
@@ -1292,7 +1307,6 @@ export function computeNextRecurrence(task, today = toISODate()) {
   const next = nextInSeries(anchor, rule, after);
   if (!next) return null;
 
-  const until = /^\d{8}/.test(parts.UNTIL || '') ? `${parts.UNTIL.slice(0, 4)}-${parts.UNTIL.slice(4, 6)}-${parts.UNTIL.slice(6, 8)}` : '';
   if (until && next > until) return { donePermanently: true };
 
   // Am 31. begonnen: im Februar am 28., danach wieder am 31.

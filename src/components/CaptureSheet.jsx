@@ -8,8 +8,9 @@ import Chip, { ChipRow } from './ui/Chip';
 import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
 import { EventFields, useEventDraft } from './EventSheet';
 import { writeDraft } from '../hooks/useDraft';
-import { LIST_OPTIONS, WHEN_WHERE_HINT, recurrenceOptions } from './TaskSheet';
+import { LIST_OPTIONS, WHEN_WHERE_HINT, pickedLabel, recurrenceOptions } from './TaskSheet';
 import { toISODate, dayInWords, formatDate } from '../utils/dates';
+import { onDay } from '../utils/today';
 
 const MODES = [
   { value: 'task', label: 'Aufgabe' },
@@ -19,7 +20,7 @@ const MODES = [
 /** Wird es ein Projekt, sagt das auch der Umschalter. */
 const PROJECT_MODES = [{ ...MODES[0], label: 'Projekt' }, MODES[1]];
 
-const SAVE_LABEL = { inbox: 'In den Eingang', next: 'In „Zu tun“', projects: 'Projekt anlegen', waiting: 'In „Warten“', someday: 'In „Irgendwann“' };
+const SAVE_LABEL = { next: 'In die Liste', projects: 'Projekt anlegen', waiting: 'In „Warten“', someday: 'In „Irgendwann“' };
 
 const EMPTY = { title: '', details: '', isFocus: false, startDate: '', dueDate: '', whenWhere: '', status: '', projectId: '', rrule: '' };
 
@@ -58,8 +59,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
   const today = toISODate();
   const { title, details, isFocus, startDate, dueDate, whenWhere, projectId, rrule } = draft;
-  // Ohne eigene Wahl: Was schon einen Tag, ein Projekt oder „wichtig“ hat, ist nicht mehr unsortiert. Der Knopf sagt, wohin es geht.
-  const status = draft.status || (isFocus || startDate || dueDate || projectId || rrule ? 'next' : 'inbox');
+  // Ohne eigene Wahl in die Liste, sortieren muss man nichts. Der Knopf sagt, wohin es geht.
+  const status = draft.status && draft.status !== 'inbox' ? draft.status : 'next';
   const isProject = status === 'projects';
   const goalDate = (!isProject && projects.find((p) => p.id === projectId)?.dueDate) || '';
   const heading = preset?.heading || (mode === 'event' ? 'Neuer Termin' : isProject ? 'Neues Projekt' : 'Neue Aufgabe');
@@ -71,9 +72,9 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setMode(next);
   };
 
-  // „Heute wichtig“ und ein Tag, der erst kommt, schließen sich aus: das zuletzt Gewählte gilt
+  // „Heute“ und ein fester Tag, der erst kommt, schließen sich aus: das zuletzt Gewählte gilt
   const setStart = (value) => set({ startDate: value, ...(value > today ? { isFocus: false } : {}) });
-  const setImportant = (on) => set({ isFocus: on, ...(on && startDate > today ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
+  const setPicked = (on) => set({ isFocus: on, ...(on && startDate > today ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -116,7 +117,7 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
             <span />
           )}
           <button type="submit" disabled={!canSubmit} className="btn btn-primary">
-            {mode === 'event' ? 'Termin speichern' : SAVE_LABEL[status]}
+            {mode === 'event' ? 'Termin speichern' : onDay({ ...draft, status, hasRecurrence: Boolean(rrule), focusDate: today }, today) && !isProject ? 'Auf „Heute“' : SAVE_LABEL[status]}
           </button>
         </div>
       }
@@ -149,11 +150,11 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
                 {(id) => <AutoTextarea id={id} minRows={2} value={details} onChange={(v) => set({ details: v })} className="input leading-relaxed" />}
               </Field>
               <Rows>
-                {!isProject && <SwitchRow label="Heute wichtig" checked={isFocus} onChange={setImportant} />}
-                {!isProject && <DateRow label="Tag" empty="Kein Tag" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
+                {!isProject && <SwitchRow label={pickedLabel({}, today)} checked={isFocus} onChange={setPicked} />}
                 <DateRow label="Frist" value={dueDate} empty={goalDate ? `Vom Projekt: ${formatDate(goalDate)}` : 'Keine Frist'} onChange={(v) => set({ dueDate: v })} />
+                {!isProject && <DateRow label="Fester Tag" empty="Keiner" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
                 {!isProject && <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => set({ whenWhere: v })} />}
-                <SelectRow label="Liste" value={status} options={LIST_OPTIONS} onChange={(v) => set({ status: v, ...(v === 'someday' ? { isFocus: false } : {}) })} />
+                <SelectRow label="Liegt in" value={status} options={LIST_OPTIONS} onChange={(v) => set({ status: v, ...(v === 'someday' ? { isFocus: false } : {}) })} />
                 {!isProject && projects.length > 0 && (
                   <SelectRow
                     label="Projekt"
@@ -176,18 +177,19 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
             <div className="space-y-3.5">
               <ChipRow>
                 {!isProject && (
-                  <Chip active={isFocus} onClick={() => setImportant(!isFocus)}>
-                    Heute wichtig
+                  <Chip active={isFocus} onClick={() => setPicked(!isFocus)}>
+                    Heute
                   </Chip>
                 )}
-                {!isProject && dateChip('startDate', 'Tag', startDate)}
                 {dateChip('dueDate', 'Frist', dueDate)}
+                {!isProject && dateChip('startDate', 'Fester Tag', startDate)}
               </ChipRow>
               {picking && (
                 <DateField
                   key={picking}
                   mode="pick"
-                  label={picking === 'startDate' ? 'Tag' : 'Frist'}
+                  label={picking === 'startDate' ? 'Fester Tag' : 'Frist'}
+                  skipToday={picking === 'startDate'}
                   value={draft[picking]}
                   onChange={(d) => {
                     if (!d) return;

@@ -6,24 +6,12 @@ import { EventList } from './ui/Calendar';
 import NextDays from './NextDays';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import {
-  toISODate,
-  addDays,
-  quickDates,
-  isActiveFocusToday,
-  calcBookedMinutes,
-  sortEvents,
-  eventTimeState,
-  minutesNow,
-  openOnToday,
-  pickPrompt,
-  byDate
-} from '../utils/dates';
+import Suggestions, { togglePick } from './Suggestions';
+import { readDraft, writeDraft } from '../hooks/useDraft';
+import { toISODate, addDays, isActiveFocusToday, calcBookedMinutes, sortEvents, eventTimeState, minutesNow, pickPrompt, byDate } from '../utils/dates';
+import { fixedTasks, suggestions } from '../utils/today';
 
-export const MAX_IMPORTANT = 3;
 const HEAVY_DAY_MINUTES = 300;
-
-const SHOWN_OPEN = 3; // so viele auf einen Blick, der Rest auf Tippen
 
 /** Der eine Hinweis: hinterlegter Streifen, eine Aktion, rechts wegtippen. */
 function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
@@ -45,37 +33,62 @@ function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
   );
 }
 
+/** Morgens: fünf Vorschläge, höchstens drei. Was angehakt ist, bleibt auch nach einem Wechsel der Seite angehakt. */
+function Ask({ list, today, heavyDay, projectNames, onApply }) {
+  const [picks, setPicks] = useState(() => {
+    const draft = readDraft('aussuchen');
+    return draft?.day === today ? draft.ids : [];
+  });
+  const chosen = picks.filter((id) => list.some(({ task }) => task.id === id));
+  const save = (ids) => {
+    setPicks(ids);
+    writeDraft('aussuchen', ids.length > 0 ? { day: today, ids } : null);
+  };
+  return (
+    <Section title="Was zählt heute?" aside={heavyDay ? 'viele Termine, eine reicht' : 'höchstens drei'}>
+      <Suggestions list={list} picks={chosen} onToggle={(id) => save(togglePick(id)(chosen))} projectNames={projectNames}>
+        <button
+          type="button"
+          onClick={() => {
+            writeDraft('aussuchen', null);
+            onApply(chosen, []);
+          }}
+          className={`btn mb-2 mt-1 ${chosen.length > 0 ? 'btn-primary min-w-[7.5rem]' : 'btn-secondary'}`}
+        >
+          {chosen.length > 0 ? 'Fertig' : 'Nichts aussuchen'}
+        </button>
+      </Suggestions>
+    </Section>
+  );
+}
+
 export default function TodayView({
   tasks,
   events,
   nextcloud,
+  projectNames,
+  since, // Tag, an dem die App zuletzt offen war: Was seitdem offen blieb, wird einmal vorgeschlagen
   importantDone = 0,
+  asked = false, // heute schon ausgesucht oder weggelegt: nicht noch einmal fragen
+  onApplyPicks,
   onOpenSyncSettings,
   onOpenFocusPicker,
   onOpenUpcoming,
   onOpenDayClose,
   onPlanWeek,
   onSnoozeBackup,
-  onDismissMoved,
+  onDismissNews,
   onSelectEvent,
-  onToggleDone,
   onSelectTask,
-  onMoveTask,
-  onPark,
-  onWake,
-  onDeleteTask,
-  onMoveAll,
-  welcomeBack = false,
+  rowActions,
   dayClosed = false,
-  fieldsMoved = false,
+  news = '', // '' | 'days' | 'moved': was sich durch eine neue Fassung geändert hat
   backupDue = false,
   cloudTrouble = '', // Sicherung in Nextcloud klappt nicht: der Grund
   onOpenSettings,
   savedBefore = false
 }) {
   const [showDone, setShowDone] = useState(false);
-  const [bulkOpen, setBulkOpen] = useState(false);
-  const [showAllOpen, setShowAllOpen] = useState(false);
 
   const today = toISODate();
   const day = dayClosed ? addDays(today, 1) : today;
@@ -87,28 +100,15 @@ export default function TodayView({
   const openEvents = dayEvents.filter((e) => !pastEvents.includes(e));
   const heavyDay = calcBookedMinutes(dayEvents) >= HEAVY_DAY_MINUTES;
 
-  const projectMap = useMemo(
-    () => Object.fromEntries(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])),
-    [tasks]
-  );
-
   const important = useMemo(
     () => tasks.filter((t) => (dayClosed ? t.isFocus && t.focusDate === day && t.status !== 'done' : isActiveFocusToday(t, today))).sort(byDate),
     [tasks, dayClosed, day, today]
   );
-
-  // Außerdem: alles Fällige, Begonnene und früher Wichtige, Ältestes zuerst
-  const open = useMemo(() => openOnToday(tasks, today), [tasks, today]);
-  const late = useMemo(() => open.filter(({ task, since }) => since < today && task.status !== 'projects').map(({ task }) => task), [open, today]);
+  // Darunter, ohne Aussuchen: Frist an diesem Tag, fester Tag, Wiederholung
+  const fixed = useMemo(() => fixedTasks(tasks, day), [tasks, day]);
+  const list = useMemo(() => suggestions(tasks, today, since), [tasks, today, since]);
   // Was heute schon oben steht, muss unter „Nächste Tage“ nicht noch einmal kommen
   const laterTasks = useMemo(() => tasks.filter((t) => !isActiveFocusToday(t, today)), [tasks, today]);
-
-  // Nach dem Abschließen genau das, was morgen früh dasteht
-  const alsoTomorrow = useMemo(
-    () => (dayClosed ? openOnToday(tasks, day) : []),
-    [tasks, dayClosed, day]
-  );
-
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
 
   // Solange heute Abend noch ein Termin kommt, ist der Tag nicht vorbei (spätestens ab 21 Uhr doch)
@@ -117,42 +117,17 @@ export default function TodayView({
     evening: hour >= 21 || (hour >= 18 && openEvents.every((e) => e.allDay)),
     dayClosed,
     hasTasks: tasks.length > 0,
-    moved: fieldsMoved,
-    openCount: late.length,
-    welcomeBack,
+    news,
     backupDue
   });
 
   const rowProps = (task) => ({
     task,
-    projectName: task.projectId ? projectMap[task.projectId] : '',
-    onToggleDone,
+    projectName: projectNames[task.projectId] || '',
     showList: true,
-    onToday: true,
     onSelect: onSelectTask,
-    onMoveTask,
-    onPark,
-    onWake,
-    onDelete: onDeleteTask
+    ...rowActions
   });
-
-  const bulkWords = (
-    <div className="words">
-      {quickDates(today).slice(1).map((q) => (
-        <button
-          key={q.id}
-          type="button"
-          className="word"
-          onClick={() => {
-            setBulkOpen(false);
-            onMoveAll(late, q.value);
-          }}
-        >
-          {q.label}
-        </button>
-      ))}
-    </div>
-  );
 
   // Termine stehen fest und erklären sich selbst: keine sichtbare Überschrift, nur Uhrzeit und Titel
   const eventsSection = (
@@ -170,12 +145,22 @@ export default function TodayView({
 
   const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
 
+  const alsoSection = fixed.length > 0 && (
+    <Section title="Außerdem">
+      <div className="rack">
+        {fixed.map(({ task }) => (
+          <TaskRow key={task.id} {...rowProps(task)} forDay={dayClosed ? day : ''} />
+        ))}
+      </div>
+    </Section>
+  );
+
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
       <div className="flex flex-1 flex-col gap-2">
         {eventsSection}
-        <Section title="Morgen wichtig" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose} actionProps={{ 'aria-label': important.length > 0 ? 'Morgen wichtig ändern' : 'Aufgabe für morgen aussuchen' }}>
+        <Section title="Morgen" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für morgen ändern' : 'Für morgen aussuchen' }}>
           {important.length === 0 ? (
             <p className="row-text">Noch nichts ausgesucht. Das geht auch morgen früh.</p>
           ) : (
@@ -187,25 +172,14 @@ export default function TodayView({
           )}
         </Section>
         <div className="chart-line" />
-        {alsoTomorrow.length > 0 && (
-          <Section title="Außerdem">
-            <div className="rack">
-              {alsoTomorrow.map(({ task }) => (
-                <TaskRow key={task.id} {...rowProps(task)} forDay={day} />
-              ))}
-            </div>
-          </Section>
-        )}
+        {alsoSection}
         {nextDays}
       </div>
     );
   }
 
-  const canBulk = late.length >= 2 && prompt !== 'welcome';
-  // Eine einzelne Zeile hinter „1 weitere“ zu verstecken spart nichts
-  const shownOpen = showAllOpen || open.length <= SHOWN_OPEN + 1 ? open : open.slice(0, SHOWN_OPEN);
-  const hidden = open.slice(shownOpen.length);
-  const dueToday = hidden.filter(({ task }) => task.dueDate === today).length;
+  // Gefragt wird einmal am Tag. Ab 18 Uhr nicht mehr, dann geht es mit „Tag abschließen“ um morgen
+  const ask = important.length === 0 && importantDone === 0 && !asked && hour < 18 && list.length > 0;
 
   return (
     <div className="flex flex-1 flex-col gap-2">
@@ -213,72 +187,43 @@ export default function TodayView({
       {prompt === 'close' && (
         <Prompt
           action="Tag abschließen"
-          text={`${done.length > 0 ? `${done.length} erledigt. ` : ''}Aussuchen, was morgen wichtig ist`}
+          text={`${done.length > 0 ? `${done.length} erledigt. ` : ''}Aussuchen, was morgen zählt`}
           onAction={onOpenDayClose}
         />
       )}
-      {prompt === 'moved' && (
+      {prompt === 'news' && (
         <section className="notice flex items-stretch">
           <p className="min-w-0 flex-1 py-3 text-sm leading-snug text-primary">
-            „Wartet auf“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung. Zeitangaben gibt es nur noch zwei: Tag und Frist.
+            {news === 'days'
+              ? 'Neu: Jeder Tag fängt frisch an. Was offen bleibt, liegt in der Liste und wird am nächsten Tag vorgeschlagen.'
+              : '„Wartet auf“ und „Falls etwas dazwischenkommt“ stehen jetzt in der Beschreibung.'}
           </p>
-          <button type="button" onClick={onDismissMoved} aria-label="Hinweis schließen" className="edge-btn hover:bg-transparent !text-primary">
+          <button type="button" onClick={onDismissNews} aria-label="Hinweis schließen" className="edge-btn hover:bg-transparent !text-primary">
             <X className="h-[18px] w-[18px]" strokeWidth={2} />
           </button>
-        </section>
-      )}
-      {prompt === 'welcome' && (
-        <section className="notice pb-1 pt-3">
-          <p className="text-base leading-snug text-primary">
-            {late.length} Aufgaben sind liegen geblieben. Alle verschieben auf:
-          </p>
-          {bulkWords}
         </section>
       )}
 
       {eventsSection}
 
-      <Section title="Heute wichtig" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Heute wichtig ändern' : 'Aufgabe für heute aussuchen' }}>
-        {important.length > 0 && (
-          <div className="rack">
-            {important.map((task) => (
-              <TaskRow key={task.id} {...rowProps(task)} big />
-            ))}
-          </div>
-        )}
-        {important.length === 0 && importantDone === 0 && (
-          <p className="row-text">{heavyDay ? 'Du hast heute viele Termine. Eine Aufgabe reicht.' : 'Noch nichts ausgesucht, höchstens drei.'}</p>
-        )}
-        {important.length === 0 && importantDone > 0 && (
-          <p className="task-big pb-3">
-            {importantDone === 1 ? 'Das Wichtige für heute ist erledigt.' : `Alle ${importantDone} wichtigen Aufgaben sind erledigt.`}
-          </p>
-        )}
-      </Section>
-      <div className="chart-line" />
-
-      {open.length > 0 && (
-        <Section
-          title="Außerdem"
-          action={canBulk && 'Älteres verschieben'}
-          onAction={() => setBulkOpen((v) => !v)}
-          actionProps={{ 'aria-expanded': bulkOpen }}
-        >
-          {bulkOpen && canBulk && bulkWords}
-          <div className="rack">
-            {shownOpen.map(({ task }) => (
-              <TaskRow key={task.id} {...rowProps(task)} />
-            ))}
-          </div>
-          {hidden.length > 0 && (
-            <Disclosure
-              open={false}
-              onToggle={() => setShowAllOpen(true)}
-              label={dueToday ? `${hidden.length} weitere, ${dueToday} mit Frist heute` : `${hidden.length} weitere`}
-            />
+      {ask ? (
+        <Ask list={list} today={today} heavyDay={heavyDay} projectNames={projectNames} onApply={onApplyPicks} />
+      ) : (
+        <Section title="Heute" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für heute ändern' : 'Für heute aussuchen' }}>
+          {important.length > 0 && (
+            <div className="rack">
+              {important.map((task) => (
+                <TaskRow key={task.id} {...rowProps(task)} big />
+              ))}
+            </div>
           )}
+          {important.length === 0 && importantDone === 0 && <p className="row-text">Nichts ausgesucht.</p>}
+          {important.length === 0 && importantDone > 0 && <p className="task-big pb-3">Erledigt, was heute zählt.</p>}
         </Section>
       )}
+      <div className="chart-line" />
+
+      {alsoSection}
 
       {nextDays}
 

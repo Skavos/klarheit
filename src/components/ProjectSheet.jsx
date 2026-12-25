@@ -10,9 +10,9 @@ import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { useLiveText } from '../hooks/useLiveText';
 import { toISODate } from '../utils/dates';
-import { groupTasks } from '../utils/why';
+import { groupTasks } from '../utils/today';
 
-/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, in denselben Gruppen wie in den Listen. */
+/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, in denselben Gruppen wie in der Liste. */
 export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
   const confirm = useConfirm();
   const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
@@ -65,10 +65,10 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
     onDeleteProject(project, linked);
   };
 
-  const rows = (list) => (
+  const rows = (list, group = '') => (
     <div className="rack">
       {list.map((t) => (
-        <TaskRow key={t.id} task={t} showList onToggleDone={onToggleDone} onSelect={onSelectTask} />
+        <TaskRow key={t.id} task={t} group={group} onToggleDone={onToggleDone} onSelect={onSelectTask} />
       ))}
     </div>
   );
@@ -147,7 +147,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
         {open.length === 0 && <p className="text-sm text-secondary">Keine offenen Aufgaben.</p>}
         {groupTasks(open, today).map((g) => (
           <Section key={g.id} as="h3" title={g.label}>
-            {rows(g.tasks)}
+            {rows(g.tasks, g.id)}
           </Section>
         ))}
         {done.length > 0 && (

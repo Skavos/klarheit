@@ -1,16 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextOnToday, reasonOn, rowNote, whyHere } from '../src/utils/why.js';
-import { addDays, formatDate, isActiveFocusToday, openOnToday } from '../src/utils/dates.js';
+import { addedText, rowNote, whyHere } from '../src/utils/why.js';
+import { computeNextRecurrence } from '../src/utils/caldav.js';
+import { addDays, isActiveFocusToday } from '../src/utils/dates.js';
+import { groupOf, nextOnToday, onDay } from '../src/utils/today.js';
 
-const today = '2026-12-14';
+const today = '2026-12-14'; // Montag
 const task = (fields = {}) => ({ id: 'a', title: 'x', status: 'next', isFocus: false, focusDate: '', startDate: '', dueDate: '', ...fields });
-const shownOn = (t, day) => isActiveFocusToday(t, day) || openOnToday([t], day).length > 0;
 
 function random(seed) {
   let s = seed;
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
+
+const RULES = ['FREQ=DAILY;INTERVAL=3', 'FREQ=WEEKLY', 'FREQ=WEEKLY;BYDAY=MO,TH', 'FREQ=MONTHLY', 'FREQ=WEEKLY;INTERVAL=2'];
 
 test('Der Satz stimmt: Tag für Tag nachgerechnet kommt die Aufgabe genau dann auf „Heute“', () => {
   const rnd = random(7);
@@ -19,52 +22,93 @@ test('Der Satz stimmt: Tag für Tag nachgerechnet kommt die Aufgabe genau dann a
   for (let i = 0; i < 20000; i++) {
     const isFocus = rnd() < 0.3;
     const status = ['inbox', 'next', 'next', 'waiting', 'someday', 'done', 'projects'][Math.floor(rnd() * 7)];
-    const t = task({ status, isFocus, focusDate: isFocus ? day() : '', startDate: day(), dueDate: day() });
+    const t = task({ status, isFocus, focusDate: isFocus ? day() || today : '', startDate: day(), dueDate: day() });
+    if (rnd() < 0.3) t.skipped = [today];
+    if (rnd() < 0.3 && !['projects', 'done'].includes(status) && (t.startDate || t.dueDate)) Object.assign(t, { hasRecurrence: true, rrule: RULES[Math.floor(rnd() * RULES.length)] });
     let first = '';
-    for (let n = 0; n <= 40 && !first; n++) if (shownOn(t, addDays(today, n))) first = addDays(today, n);
+    for (let n = 0; n <= 60 && !first; n++) if (onDay(t, addDays(today, n))) first = addDays(today, n);
     assert.equal(nextOnToday(t, today), first, JSON.stringify(t));
+    if (status === 'done') {
+      assert.equal(whyHere(t, today), '');
+      continue;
+    }
     const text = whyHere(t, today);
-    if (status === 'done') assert.equal(text, '');
-    else if (first === today) assert.match(text, /^(Steht auf „Heute“|Für heute von dir)/, JSON.stringify(t));
-    else if (status === 'someday' && !first) assert.match(text, /^Bleibt in „Irgendwann“/);
-    else assert.match(text, first ? /^Kommt .* auf „Heute“/ : /Kommt nicht von selbst/, JSON.stringify(t));
-    const kind = reasonOn(t, today)?.kind || 'keiner';
-    seen[kind] = (seen[kind] || 0) + 1;
+    const where = groupOf(t, today);
+    if (first === today) assert.match(text, /^(Für heute ausgesucht|Heute ist|Wiederholt sich, heute)/, JSON.stringify(t));
+    else if (status === 'someday') assert.match(text, /^Bleibt in „Irgendwann“/);
+    else assert.match(text, first ? /Kommt .* von selbst auf „Heute“/ : /Kommt auf „Heute“, wenn du sie aussuchst\.$/, JSON.stringify(t));
+    // Die Gruppe sagt dasselbe wie der Satz
+    assert.equal(where === 'today', first === today, JSON.stringify(t));
+    if (where === 'comes') assert.ok(first > today, JSON.stringify(t));
+    if (where === 'free') assert.ok(!t.dueDate, JSON.stringify(t));
+    seen[where] = (seen[where] || 0) + 1;
   }
-  // Jeder Grund kam wirklich vor
-  for (const kind of ['important', 'due', 'start', 'was', 'keiner']) assert.ok(seen[kind] > 100, `${kind}: ${seen[kind]}`);
+  for (const where of ['today', 'due', 'free', 'comes', 'waiting', 'someday']) assert.ok(seen[where] > 100, `${where}: ${seen[where]}`);
+});
+
+test('Eine Wiederholung steht vorher an genau den Tagen, die beim Abhaken herauskommen', () => {
+  for (const rrule of [...RULES, 'FREQ=MONTHLY;BYDAY=2MO', 'FREQ=MONTHLY;BYMONTHDAY=-1', 'FREQ=YEARLY'])
+    for (const dates of [{ startDate: '2026-11-30' }, { dueDate: '2026-12-31' }, { startDate: '2026-12-28', dueDate: '2026-12-31' }]) {
+      let t = task({ hasRecurrence: true, rrule, ...dates });
+      for (let i = 0; i < 12; i++) {
+        const shown = t.dueDate || t.startDate;
+        const next = { ...t, ...computeNextRecurrence(t, shown) };
+        const day = next.startDate || next.dueDate;
+        // Ohne Vorlauf ist es genau der nächste Tag nach dem letzten Mal
+        if (!(t.startDate && t.dueDate)) assert.equal(nextOnToday(t, addDays(shown, 1)), day, `${rrule} ${JSON.stringify(dates)}`);
+        assert.ok(onDay(t, day), `${rrule} ${day} ${JSON.stringify(t)}`);
+        t = next;
+      }
+    }
 });
 
 test('Sätze in Worten', () => {
   const says = (fields) => whyHere(task(fields), today);
-  assert.equal(says({ isFocus: true, focusDate: today }), 'Für heute von dir ausgesucht.');
-  assert.equal(says({ startDate: today }), 'Steht auf „Heute“, weil heute ihr Start ist.');
-  assert.equal(says({ startDate: '2026-12-09' }), 'Steht auf „Heute“ seit ihrem Start am Mi., 9. Dez.');
-  assert.equal(says({ startDate: '2026-12-13' }), 'Steht auf „Heute“ seit ihrem Start gestern.');
-  assert.equal(says({ dueDate: today }), 'Steht auf „Heute“, weil sie heute fällig ist.');
-  assert.equal(says({ dueDate: '2026-12-12' }), 'Steht auf „Heute“, weil sie seit 12. Dez. fällig ist.');
-  assert.equal(says({ isFocus: true, focusDate: '2026-12-12' }), 'Steht auf „Heute“, weil sie am Sa., 12. Dez. wichtig war und noch offen ist.');
-  assert.equal(says({ startDate: '2026-12-16' }), 'Kommt am Mi., 16. Dez. auf „Heute“.');
-  assert.equal(says({ dueDate: '2026-12-15' }), 'Kommt morgen auf „Heute“, dann ist sie fällig.');
-  assert.equal(says({}), 'Ohne eigenes Datum. Kommt nicht von selbst auf „Heute“.');
+  assert.equal(says({ isFocus: true, focusDate: today }), 'Für heute ausgesucht.');
+  assert.equal(says({ startDate: today }), 'Heute ist der feste Tag.');
+  assert.equal(says({ dueDate: today }), 'Heute ist die Frist.');
+  assert.equal(says({ startDate: '2026-12-07', hasRecurrence: true, rrule: 'FREQ=WEEKLY' }), 'Wiederholt sich, heute ist es wieder so weit.');
+  assert.equal(says({ startDate: '2026-12-09' }), 'Kommt auf „Heute“, wenn du sie aussuchst.');
+  assert.equal(says({ dueDate: '2026-12-12' }), 'Die Frist war am Sa., 12. Dez. Kommt auf „Heute“, wenn du sie aussuchst.');
+  assert.equal(says({ dueDate: today, skipped: [today] }), 'Die Frist ist heute. Kommt auf „Heute“, wenn du sie aussuchst.');
+  assert.equal(says({ isFocus: true, focusDate: '2026-12-12' }), 'Kommt auf „Heute“, wenn du sie aussuchst.');
+  assert.equal(says({ startDate: '2026-12-16' }), 'Kommt am Mi., 16. Dez. von selbst auf „Heute“.');
+  assert.equal(says({ dueDate: '2026-12-15' }), 'Kommt morgen von selbst auf „Heute“, dann ist die Frist.');
   assert.equal(says({ status: 'someday', dueDate: '2026-12-15' }), 'Bleibt in „Irgendwann“, bis du sie herausholst.');
+});
+
+test('Nach dem Anlegen steht da, wo sie liegt und wann sie kommt', () => {
+  const says = (fields) => addedText(task(fields), today);
+  assert.equal(says({}), 'In der Liste');
+  assert.equal(says({ status: 'inbox' }), 'In der Liste');
+  assert.equal(says({ status: 'waiting' }), 'In „Warten“');
+  assert.equal(says({ status: 'someday', dueDate: '2026-12-18' }), 'In „Irgendwann“');
+  assert.equal(says({ status: 'projects' }), 'Projekt angelegt');
+  assert.equal(says({ isFocus: true, focusDate: today }), 'Steht auf „Heute“');
+  assert.equal(says({ dueDate: today }), 'Steht auf „Heute“');
+  assert.equal(says({ dueDate: '2026-12-18' }), 'In der Liste, kommt am Fr., 18. Dez. auf „Heute“');
 });
 
 test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', () => {
   const note = (fields, opts = {}) => rowNote(task(fields), { today, ...opts }).text;
+  const tomorrow = addDays(today, 1);
+  assert.equal(note({ dueDate: today }), 'Frist heute');
+  assert.equal(note({ dueDate: tomorrow, startDate: '2026-12-13' }), 'Frist morgen');
+  assert.equal(note({ dueDate: '2026-12-18' }), 'Frist Fr.');
+  assert.equal(note({ dueDate: '2026-12-22' }), 'Frist 22. Dez.');
+  assert.equal(note({ dueDate: '2026-12-10' }), 'Frist war 10. Dez.');
+  assert.equal(note({ dueDate: '2026-12-22' }, { group: 'due' }), '22. Dez.', 'unter „Mit Frist“ genügt der Tag');
   // Seite für morgen (Tag ist abgeschlossen): Wochentage statt „heute“ und „morgen“
-  assert.equal(note({ dueDate: today }, { forDay: addDays(today, 1) }), `fällig ${formatDate(today, { weekday: true, today }).split(',')[0]}`);
-  assert.equal(note({ dueDate: addDays(today, 1) }, { forDay: addDays(today, 1) }), `fällig ${formatDate(addDays(today, 1), { weekday: true, today }).split(',')[0]}`);
-  assert.equal(note({ dueDate: today }), 'fällig heute');
-  assert.equal(note({ dueDate: '2026-12-15', startDate: '2026-12-13' }), 'fällig morgen');
-  assert.equal(note({ dueDate: '2026-12-18' }), 'fällig Fr.');
-  assert.equal(note({ dueDate: '2026-12-22' }), 'fällig 22. Dez.');
-  assert.equal(note({ startDate: '2026-12-16', dueDate: '2026-12-30' }), 'Start Mi.');
-  assert.equal(note({ startDate: today }, { onToday: true }), 'Start heute');
-  assert.equal(note({ startDate: '2026-12-09' }, { onToday: true }), '');
-  assert.equal(note({ startDate: '2026-12-09' }), 'Start 9. Dez.');
-  assert.equal(note({ startDate: '2026-12-09' }, { onToday: true, list: 'Warten' }), 'Warten');
-  assert.equal(note({ goalDate: '2027-01-07', projectId: 'p' }, { projectName: 'Umzug' }), 'Projekt 7. Jan.');
+  assert.equal(note({ dueDate: tomorrow }, { forDay: tomorrow }), 'Frist Di.');
+  assert.equal(note({}, { left: addDays(today, -1) }), 'von gestern');
+  assert.equal(note({}, { left: today }), 'von heute');
+  assert.equal(note({ startDate: '2026-12-16' }, { group: 'comes' }), 'Mi.');
+  assert.equal(note({ startDate: today }), '', 'der feste Tag ist heute: steht ja schon da');
+  assert.equal(note({ startDate: today }, { search: true }), 'heute');
+  assert.equal(note({ startDate: '2026-12-16' }, { search: true }), 'Mi.');
+  assert.equal(note({ status: 'waiting' }, { list: 'Warten' }), 'Warten');
+  assert.equal(note({ goalDate: '2027-01-07', projectId: 'p' }, { projectName: 'Umzug' }), 'Frist 7. Jan.');
   assert.equal(note({ projectId: 'p' }, { projectName: 'Umzug' }), 'Umzug');
   assert.equal(note({ status: 'done', dueDate: today }), '');
+  assert.equal(isActiveFocusToday(task({ isFocus: true, focusDate: addDays(today, -1) }), today), false);
 });

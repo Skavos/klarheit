@@ -2,15 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import TaskCheck from './ui/TaskCheck';
-import DateWords from './ui/DateWords';
-import { InboxList } from './InboxView';
+import OtherDay from './ui/OtherDay';
 import { MetaRow, MetaItem } from './ui/Meta';
-import TaskMeta, { LIST_NAMES } from './TaskMeta';
 import { useReveal } from '../hooks/useReveal';
-import { toISODate, formatDate, restingDays, tidyGroups } from '../utils/dates';
+import { toISODate, formatDate } from '../utils/dates';
+import { LIST_NAMES, restingDays, tidyGroups } from '../utils/today';
+import { rowNote } from '../utils/why';
 
 const STEPS = [
-  { id: 'inbox', title: 'Eingang' },
   { id: 'lying', title: 'Liegen geblieben' },
   { id: 'projects', title: 'Projekte' },
   { id: 'waiting', title: 'Warten' },
@@ -19,7 +18,7 @@ const STEPS = [
 
 const unchanged = (days) => `seit ${days} Tagen unverändert`;
 
-/** Wie im Eingang: Nur die aktive Zeile zeigt ihre Antworten, noch ein Tipp öffnet die Aufgabe. `panel` klappt darunter auf. */
+/** Nur die aktive Zeile zeigt ihre Antworten, noch ein Tipp öffnet die Aufgabe. `panel` klappt darunter auf. */
 function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelect, actions, panel }) {
   const panelRef = useReveal(Boolean(panel));
   return (
@@ -43,13 +42,13 @@ function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelec
 }
 
 /**
- * Aufräumen: alle Listen einmal durchgehen, aber nur, was eine Entscheidung braucht (`tidyGroups`).
+ * Aufräumen: alles einmal durchgehen, aber nur, was eine Entscheidung braucht (`tidyGroups`).
  * Leere Schritte entfallen. Jede Antwort gilt sofort und lässt sich zurücknehmen, aufhören geht jederzeit.
  */
-export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onMoveTask, onPark, onMakeImportant, onToggleDone, onDeleteTask, onSelectTask }) {
+export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onMoveTask, onPark, onWake, onToggleDone, onDeleteTask, onSelectTask }) {
   const [step, setStep] = useState('');
   const [chosenId, setChosenId] = useState('');
-  const [openId, setOpenId] = useState(''); // Zeile mit aufgeklapptem Datum oder Eingabefeld
+  const [openId, setOpenId] = useState(''); // Projekt mit aufgeklapptem Eingabefeld
   const [text, setText] = useState('');
 
   const today = toISODate();
@@ -86,23 +85,19 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
 
   const keep = (task) => (
     // Ändert nichts außer dem Tag der letzten Änderung: gefragt wird erst nach einer Weile wieder
-    <button key="keep" type="button" className="word" onClick={() => onMove(task, {}, `Bleibt in „${LIST_NAMES[task.status]}“`)}>
+    <button key="keep" type="button" className="word" onClick={() => onMove(task, {}, 'Bleibt, wo sie ist')}>
       Behalten
     </button>
   );
-  const move = (task) => (
-    <button key="move" type="button" className="word" aria-expanded={openId === task.id} onClick={() => toggleOpen(task.id)}>
-      Verschieben
-    </button>
-  );
+  const move = (task) => <OtherDay key="move" task={task} onChange={(d) => onMoveTask(task, d)} />;
   const todo = (task) => (
-    <button key="todo" type="button" className="word" onClick={() => onMove(task, { status: 'next' }, 'In „Zu tun“')}>
-      Zu tun
+    <button key="todo" type="button" className="word" onClick={() => onWake(task)}>
+      In die Liste
     </button>
   );
   const park = (task) => (
     <button key="park" type="button" className="word" onClick={() => onPark(task)}>
-      Irgendwann
+      {LIST_NAMES.someday}
     </button>
   );
   const remove = (task) => (
@@ -156,10 +151,6 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
     >
       {items.length === 0 && <p className="text-base text-primary">{step ? 'Hier ist nichts mehr offen.' : 'Es gibt gerade nichts aufzuräumen.'}</p>}
 
-      {step === 'inbox' && (
-        <InboxList tasks={tasks} onMove={onMove} onMakeImportant={onMakeImportant} onToggleDone={onToggleDone} onSelectTask={onSelectTask} onDeleteTask={onDeleteTask} />
-      )}
-
       {taskActions[step] && (
         <div className="rack">
           {items.map((t) => (
@@ -169,7 +160,10 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
               item={t}
               meta={
                 t.dueDate ? (
-                  <TaskMeta task={t} showList />
+                  <MetaRow>
+                    <MetaItem strong>{rowNote(t, { today }).text}</MetaItem>
+                    {t.status === 'waiting' && <MetaItem>{LIST_NAMES.waiting}</MetaItem>}
+                  </MetaRow>
                 ) : (
                   <MetaRow>
                     <MetaItem strong>{unchanged(restingDays(t, today))}</MetaItem>
@@ -180,24 +174,6 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
               onToggleDone={onToggleDone}
               onSelect={onSelectTask}
               actions={taskActions[step](t).filter(Boolean)}
-              panel={
-                openId === t.id && (
-                  <>
-                    <p className="text-sm text-muted">{t.hasRecurrence ? 'Verschieben auf, nur dieses Mal' : 'Verschieben auf'}</p>
-                    <div className="words -mt-1">
-                      <DateWords
-                        skipToday
-                        label="Tag"
-                        value={t.startDate}
-                        onChange={(d) => {
-                          setOpenId('');
-                          onMoveTask(t, d);
-                        }}
-                      />
-                    </div>
-                  </>
-                )
-              }
             />
           ))}
         </div>

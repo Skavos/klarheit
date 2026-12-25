@@ -1,4 +1,4 @@
-/** Was zusammengehört, wird zusammen übernommen: ein „wichtig“ ohne seinen Tag ergäbe keinen Sinn. */
+/** Was zusammengehört, wird zusammen übernommen: ein „ausgesucht“ ohne seinen Tag ergäbe keinen Sinn. */
 export const TASK_FIELDS = [
   ['title'],
   ['details'],
@@ -21,7 +21,7 @@ const norm = (key, value) => JSON.stringify(value ?? EMPTY[key] ?? (key === 'oth
 /** „Offen“ in einer anderen Liste ist kein anderer Erledigt-Stand; die Liste steht in originList. */
 const view = (item, key) => (key === 'status' ? (item.status === 'done' ? 'done' : 'open') : item[key]);
 const groupDiffers = (keys, a, b) => {
-  // Ohne „wichtig“ ist ein übrig gebliebenes Datum belanglos
+  // Ist sie nicht ausgesucht, ist ein übrig gebliebenes Datum belanglos
   if (keys[0] === 'isFocus' && !a.isFocus && !b.isFocus) return false;
   return keys.some((key) => norm(key, view(a, key)) !== norm(key, view(b, key)));
 };

@@ -6,8 +6,8 @@
  * Design-Tokens, einzige Quelle.
  *
  * Vorbild: die Sehtafel beim Augenarzt. Klarheit heißt scharf sehen.
- *   - Größe sagt, was zählt: Heute Wichtiges groß, was auch ansteht normal, die nächsten Tage klein.
- *   - Unter dem Wichtigen liegt EINE farbige Linie, wie auf der Tafel. Sonst trennt nur Abstand, keine Linien und Kästen.
+ *   - Größe sagt, was zählt: für heute Ausgesuchtes groß, was von selbst dasteht normal, die nächsten Tage klein.
+ *   - Unter dem Ausgesuchten liegt EINE farbige Linie, wie auf der Tafel. Sonst trennt nur Abstand, keine Linien und Kästen.
  *   - Schwarz auf Weiß (dunkel: wie der Launcher Calm). Orange ist die Linie und alles, was man antippen kann.
  *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
  *   - Eine Schrift: Commissioner.
@@ -161,7 +161,7 @@
   .section-title {
     @apply text-[0.9375rem] font-semibold leading-snug text-muted;
   }
-  /* Heute wichtig: die oberste, größte Reihe */
+  /* Für heute ausgesucht: die oberste, größte Reihe */
   .task-big {
     @apply font-bold text-primary;
     font-size: min(1.625rem, 8.4vw); /* bei sehr großer Schrift nicht mehr als die übrigen Zeilen, sonst bricht jedes Wort */

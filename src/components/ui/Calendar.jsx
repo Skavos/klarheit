@@ -59,8 +59,6 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
   );
 }
 
-const REASON = { important: 'wichtig', due: 'Frist', start: '' };
-
 /**
  * Kommende Tage mit Terminen UND Aufgaben („Nächste Tage“). `onAdd`: für diesen Tag etwas Neues.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
@@ -107,7 +105,7 @@ export function DayList({ days, onSelectEvent, onSelectTask, onAdd, showCalendar
                     {...(onSelectTask ? { type: 'button', onClick: () => onSelectTask(task) } : {})}
                     className={`strip flex w-full flex-wrap items-stretch text-left ${onSelectTask ? 'hover:bg-elevated' : ''}`}
                   >
-                    <span className="flex w-14 shrink-0 items-center text-sm text-secondary">{REASON[reason]}</span>
+                    <span className="flex w-14 shrink-0 items-center text-sm text-secondary">{reason === 'due' && 'Frist'}</span>
                     <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center py-2 text-base leading-snug text-primary">
                       <span className="min-w-0 break-words">{task.title}</span>
                     </span>

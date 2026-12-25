@@ -12,8 +12,8 @@ import { FOLDER, problemText } from '../utils/cloudBackup';
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
 const GTD_LIST_SLOTS = [
-  { key: 'inbox', label: 'Eingang' },
-  { key: 'next', label: 'Zu tun' },
+  { key: 'inbox', label: 'Liste, Eingang' },
+  { key: 'next', label: 'Liste, neue Aufgaben' },
   { key: 'projects', label: 'Projekte' },
   { key: 'waiting', label: 'Warten' },
   { key: 'someday', label: 'Irgendwann' }

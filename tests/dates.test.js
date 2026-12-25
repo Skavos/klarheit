@@ -11,11 +11,10 @@ import {
   dayParts,
   isActiveFocusToday,
   isUpcomingFocus,
-  tasksOnDay,
   pickPrompt,
-  isBackupDue,
-  daysInWords
+  isBackupDue
 } from '../src/utils/dates.js';
+import { daysInWords, tasksOnDay } from '../src/utils/today.js';
 import { splitLinks } from '../src/utils/links.js';
 
 const today = '2026-12-20';
@@ -87,7 +86,7 @@ test('dayParts: Wochentag, Monat und ISO-Kalenderwoche auch am Jahreswechsel', (
   assert.equal(dayParts('2024-12-30').week, 1);
 });
 
-test('Für morgen Vorgemerktes zählt heute noch nicht als wichtig', () => {
+test('Für morgen Ausgesuchtes steht heute noch nicht da', () => {
   const task = T({ isFocus: true, focusDate: '2026-12-16' });
   assert.equal(isActiveFocusToday(task, '2026-12-15'), false);
   assert.equal(isUpcomingFocus(task, '2026-12-15'), true);
@@ -96,7 +95,7 @@ test('Für morgen Vorgemerktes zählt heute noch nicht als wichtig', () => {
   assert.equal(isUpcomingFocus({ ...task, status: 'done' }, '2026-12-15'), false);
 });
 
-test('tasksOnDay: jede Aufgabe einmal, wichtig vor fällig vor Start, Erledigtes nicht', () => {
+test('tasksOnDay: jede Aufgabe einmal, Ausgesuchtes vor Frist vor festem Tag, Erledigtes nicht', () => {
   const d = '2026-12-16';
   const list = tasksOnDay(
     [
@@ -112,11 +111,10 @@ test('tasksOnDay: jede Aufgabe einmal, wichtig vor fällig vor Start, Erledigtes
 });
 
 test('pickPrompt: höchstens ein Hinweis, der wichtigste zuerst', () => {
-  const all = { evening: true, dayClosed: false, hasTasks: true, moved: true, openCount: 3, welcomeBack: true, backupDue: true };
+  const all = { evening: true, dayClosed: false, hasTasks: true, news: 'days', backupDue: true };
   assert.equal(pickPrompt(all), 'close');
-  assert.equal(pickPrompt({ ...all, evening: false }), 'moved');
-  assert.equal(pickPrompt({ ...all, evening: false, moved: false }), 'welcome');
-  assert.equal(pickPrompt({ ...all, evening: false, moved: false, openCount: 1 }), 'backup');
+  assert.equal(pickPrompt({ ...all, evening: false }), 'news');
+  assert.equal(pickPrompt({ ...all, evening: false, news: '' }), 'backup');
   assert.equal(pickPrompt({}), null);
 });
 
@@ -143,7 +141,7 @@ test('daysInWords: Termine mit Uhrzeit, Aufgaben des Tages, freie Tage leer', ()
     { id: 't2', title: 'Referat', status: 'next', isFocus: true, focusDate: '2026-12-22' },
     { id: 't3', title: 'Fertig', status: 'done', dueDate: '2026-12-22' }
   ];
-  assert.deepEqual(daysInWords(events, tasks, '2026-12-21'), [
+  assert.deepEqual(daysInWords(events, tasks, '2026-12-21', 3, '2026-12-20'), [
     { date: '2026-12-21', day: 'Mo 21', events: '8:30\u00a0Seminar, 10:00\u00a0Übung', tasks: '' },
     { date: '2026-12-22', day: 'Di 22', events: 'Bei den Eltern', tasks: 'Referat, Miete' },
     { date: '2026-12-23', day: 'Mi 23', events: '', tasks: '' }

@@ -104,6 +104,7 @@ export function createInitialData() {
     settings: {
       theme: 'auto',
       lastBackupAt: '',
+      daysChanged: false,
       nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
     }
   };
@@ -125,6 +126,7 @@ export function createEmptyData(existingSettings = null) {
       : {
           theme: 'auto',
           lastBackupAt: '',
+          daysChanged: false,
           nextcloud: { ...DEFAULT_NEXTCLOUD_SETTINGS }
         }
   };

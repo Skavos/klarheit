@@ -3,7 +3,7 @@
 Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud und damit auch mit Tasks.org. Oberfläche und Kommentare deutsch.
 
 ## Leitidee
-**Morgens sehen, was heute zählt, und sich darauf verlassen können.** Klarheit muss sich gegenüber Tasks.org lohnen: alles übersichtlich planen, im Zweifel schnell nachsehen und neu ordnen. „Heute“ steht im Mittelpunkt, die Listen sind Vorrat. Grundlage ist GTD, aber nur, soweit es im Alltag hilft.
+**Morgens sehen, was heute zählt, und sich darauf verlassen können.** Klarheit muss sich gegenüber Tasks.org lohnen: alles übersichtlich planen, im Zweifel schnell nachsehen und neu ordnen. „Heute“ steht im Mittelpunkt, die Liste ist Vorrat. **Jeder Tag fängt frisch an**, damit Planen nicht zur Verwaltung wird. GTD war Anregung, nicht Vorlage.
 
 ## Zusammenarbeit (in allen Apps gleich)
 - **Vor jeder Änderung: lohnt sie sich?** Gilt auch, wenn der Nutzer sie selbst vorschlägt, und für eigene Vorschläge. „Never change a running system“: Was läuft, bleibt, wenn der Nutzen nicht klar größer ist.
@@ -34,32 +34,34 @@ Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufga
 
 ## Klarheit: Begriffe und Regeln
 Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hieß „Später“, siehe `docs/ENTSCHEIDUNGEN.md`). Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
-- **Eine Aufgabe** hat Titel, Beschreibung, **Start**, **Fällig**, **Heute wichtig**, Liste. Bei Bedarf Wann und wo, Projekt, Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten.
-- **Start:** ab dann steht sie auf „Heute“, bis sie erledigt oder verschoben ist. Nichts verschwindet von selbst.
-- **Fällig:** eine echte Frist. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. „Verschieben“ ändert immer nur den Start, bei Serien nur dieses eine Mal.
-- **Heute wichtig:** höchstens drei, gilt einen Tag, lässt sich immer ändern, auch wenn drei ausgesucht sind.
-- **Steht auch an:** alles, was begonnen hat, fällig ist oder früher wichtig war, und nicht bei „Heute wichtig“ steht.
-- **Irgendwann** (im Code `someday`) ist Someday/Maybe: steht nie auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas wichtig, kommt es nach „Zu tun“.
-- **Projekt:** hat nur „Fällig“. Seine Aufgaben ohne eigene Frist zeigen das Datum des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
-- **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen wichtig ist. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
-- **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Listen“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
-- **Höchstens ein Hinweis** auf „Heute“ (`pickPrompt`): Tag abschließen, Angaben umgezogen, Willkommen zurück, Sicherung. Sonst keine Anstöße.
-- Weitere Wörter: Eingang (nicht Inbox), Zu tun, Warten, Nächste Tage, Suchen, Sicherung, Abgleichen, Darstellung.
+- **Eine Aufgabe** hat Titel, Beschreibung, **Für heute ausgesucht**, **Frist**, **Fester Tag**, Wann und wo, Liegt in, bei Bedarf Projekt und Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten. Mehr Zeitwörter gibt es nicht.
+- **Ausgesucht:** höchstens drei, gilt genau einen Tag. Offenes geht über Nacht von selbst in die Liste und wird am nächsten Tag **einmal** wieder vorgeschlagen, danach nicht mehr eigens.
+- **Von selbst auf „Heute“** („Außerdem“, klein darunter) steht nur, was an genau diesem Tag seine Frist, seinen festen Tag oder seine Wiederholung hat. Alles andere liegt in der Liste (`today.js`).
+- **Frist:** bis wann es wirklich fertig sein muss. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. **Fester Tag:** nur, wenn es an genau diesem Tag dran ist.
+- **Heute nicht:** ein Tipp, keine Frage nach einem anderen Tag. **Anderer Tag** ändert immer nur den festen Tag, bei Serien nur dieses eine Mal.
+- **Vorschläge:** fünf auf einmal, überall dieselben (`suggestions`): offen geblieben, nahe Fristen, Neues, dann reihum der Rest. Nichts wird vorausgewählt, und morgens wird nur einmal gefragt.
+- **Eine Liste:** „Mit Frist“ und „Ohne Frist“, zugeklappt darunter Projekte, Warten, Kommt von selbst, Irgendwann, Erledigte. Neues landet dort, einsortieren muss man nichts. `Inbox` und `Next Actions` aus Nextcloud stehen hier zusammen, umsortiert wird dort nichts.
+- **Irgendwann** (im Code `someday`) ist Someday/Maybe: kommt nie von selbst auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas ausgesucht, liegt es danach in der Liste.
+- **Projekt:** hat nur eine Frist. Seine Aufgaben ohne eigene Frist zeigen die des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
+- **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen zählt. Wer es auslässt, bekommt die Vorschläge am Morgen. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
+- **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Liste“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
+- **Höchstens ein Hinweis** auf „Heute“ (`pickPrompt`): Tag abschließen, was sich mit einer neuen Fassung geändert hat, Sicherung. Sonst keine Anstöße.
+- Weitere Wörter: Liste, Warten, Außerdem, Nächste Tage, Suchen, Sicherung, Abgleichen, Darstellung.
 
 ## Bedienung
 - „Heute“ passt an einem normalen Tag auf einen Bildschirm (412 × 830). Ein Scrollen um ein paar Punkte stört, lieber eine Zeile weniger. Volle Tage und große Schrift scrollen, statt etwas zu verstecken.
 - **Man muss der Logik trauen können** (auf Wunsch): Ein Tipp auf eine Aufgabe klappt sie auf und sagt in einem Satz, warum sie auf „Heute“ steht oder wann sie kommt (`whyHere` in `why.js`, Tag für Tag nachgerechnet). Oben steht auf jeder Seite, wann zuletzt abgeglichen wurde oder wie viele Änderungen noch warten (`syncLine.js`), nie „Abgeglichen“, solange etwas aussteht.
-- Feste Reihenfolge auf „Heute“: Hinweis, Termine, Heute wichtig, Steht auch an, Nächste Tage. Die Navigation unten ist immer da.
+- Feste Reihenfolge auf „Heute“: Hinweis, Termine, Ausgesuchtes (oder die Frage „Was zählt heute?“), Außerdem, Nächste Tage. Die Navigation unten ist immer da.
 - Aktionen stehen als Wort da, nicht als Symbol zum Raten. Kein Stern. Eine Aktion, die es einmal gibt, darf nicht je nach Zustand verschwinden.
-- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor. Alles Weitere, auch Verschieben, Bearbeiten und Löschen, steht in der aufgeklappten Zeile. Es ist immer nur eine offen.
+- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor. Alles Weitere, auch „Heute nicht“, „Anderer Tag“, Bearbeiten und Löschen, steht in der aufgeklappten Zeile. Der Kreis links heißt immer „erledigt“, der rechts „ausgesucht“. Es ist immer nur eine offen.
 - Termine stehen kurz da, eine Zeile je Termin, ein Tipp zeigt Ende und Ort. Uhrzeiten müssen lesbar sein.
 - **Eingetipptes geht nie verloren:** Entwürfe bleiben über Schließen und Neuladen, Zutippen lässt sich zurücknehmen, neue Versionen übernehmen nie mitten im Tippen (`main.jsx`).
 - Notizen gehören nach Obsidian, Erinnerungen macht Tasks.org. Beides nicht nachbauen.
 
 ## Gestaltung „Sehtafel“
 Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
-- Größe sagt, was zählt: Heute Wichtiges groß, was auch ansteht normal, die nächsten Tage klein.
-- Unter dem Wichtigen liegt eine einzige orange Linie, wie auf der Tafel beim Augenarzt. Sonst trennt nur Abstand, keine Linien zwischen Zeilen, keine Kästen.
+- Größe sagt, was zählt: Für heute Ausgesuchtes groß, was von selbst dasteht normal, die nächsten Tage klein.
+- Unter dem Ausgesuchten liegt eine einzige orange Linie, wie auf der Tafel beim Augenarzt. Sonst trennt nur Abstand, keine Linien zwischen Zeilen, keine Kästen.
 - Schwarz ist Text und Hauptaktion. Orange ist die Linie und alles, was man antippen kann, nie etwas Versäumtes. Rot nur für Löschen und Störungen.
 - Eine Schrift: Commissioner. Rund ist nur, was man abhakt oder aussucht, und das Plus.
 - „Tag abschließen“ stellt scharf: Heute verschwimmt, morgen wird klar (`refocus.js`). Sonst bewegt sich nichts von selbst.

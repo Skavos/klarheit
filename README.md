@@ -5,14 +5,15 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 
 ## Was Klarheit kann
 
-- **Heute:** Termine, höchstens drei wichtige Aufgaben, was sonst ansteht, und die nächsten Tage. Ein Tipp auf eine Aufgabe sagt, warum sie dasteht.
-- **Eine Aufgabe ist einfach:** Titel, Beschreibung, Start, Fällig, Heute wichtig, Liste. Bei Bedarf Wann und wo, Projekt und Wiederholung.
-  - **Start:** ab dann steht sie auf „Heute“, bis sie erledigt oder verschoben ist.
-  - **Fällig:** eine echte Frist. „Verschieben“ ändert sie nie.
-  - **Heute wichtig:** höchstens drei, gilt für einen Tag.
-- **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen wichtig ist.
+- **Heute:** Termine, höchstens drei ausgesuchte Aufgaben, was genau heute dran ist, und die nächsten Tage. Ein Tipp auf eine Aufgabe sagt, warum sie dasteht.
+- **Jeder Tag fängt frisch an:** Was offen bleibt, geht über Nacht in die Liste und wird am nächsten Tag einmal wieder vorgeschlagen. Morgens stehen fünf Vorschläge da.
+- **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Beschreibung, Frist, fester Tag, Wann und wo, Projekt und Wiederholung.
+  - **Frist:** bis wann es wirklich fertig sein muss. Am Tag der Frist steht sie von selbst auf „Heute“.
+  - **Fester Tag:** nur, wenn sie an genau diesem Tag dran ist.
+  - **Heute nicht:** ein Tipp legt sie für heute weg, ohne dass man einen anderen Tag nennen muss.
+- **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen zählt.
 - **Woche planen:** aussuchen, was fertig werden soll, und jedem einen Tag geben.
-- **Listen:** Eingang, Zu tun, Projekte, Warten, Irgendwann. **Suchen** geht über alle, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
+- **Eine Liste:** oben mit Frist, darunter ohne, zugeklappt Projekte, Warten und Irgendwann. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
 - **Sicherung aller Apps:** Klarheit, Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand, Am Zug und Siebenschläfer legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
@@ -50,13 +51,13 @@ npm run build    # fertige App in dist/
 ```
 
 Ein Push auf `main` testet und veröffentlicht über `.github/workflows/deploy.yml`.
-Am Computer: `N` neue Aufgabe, `E` neuer Termin, `R` abgleichen, `1` `2` `3` Ansichten, `Esc` Fenster schließen.
+Am Computer: `N` neue Aufgabe, `E` neuer Termin, `R` abgleichen, `1` `2` Ansichten, `Esc` Fenster schließen.
 
 ```text
 src/
 ├── components/  Seiten und Fenster, gemeinsame Bausteine in ui/
 ├── hooks/       Datenspeicher, Entwürfe, Tastatur, Zurück-Geste, Sicherung
-├── utils/       Logik ohne Oberfläche: dates (Tageslogik), sync, merge, caldav, cloudBackup, apps
+├── utils/       Logik ohne Oberfläche: dates und today (Tageslogik), why (Sätze dazu), sync, merge, caldav, cloudBackup, apps
 ├── data/        Beispieldaten
 ├── index.css    Farben, Schriften, Regeln der Gestaltung
 └── sichern.js   die unsichtbare Seite für die anderen Apps

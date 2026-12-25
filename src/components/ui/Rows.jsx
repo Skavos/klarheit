@@ -116,7 +116,7 @@ export function SwitchRow({ label, checked, onChange }) {
   return (
     <div className="strip">
       <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className={`${row} hover:bg-elevated`}>
-        <span className={checked ? 'text-[0.9375rem] font-semibold text-primary' : name}>{label}</span>
+        <span className={`min-w-0 flex-1 !shrink text-left ${checked ? 'text-[0.9375rem] font-semibold text-primary' : name}`}>{label}</span>
         <span
           aria-hidden="true"
           className={`flex h-7 w-12 shrink-0 items-center border-2 p-[3px] ${checked ? 'justify-end border-focus bg-focus' : 'justify-start border-strong'}`}

@@ -8,27 +8,31 @@ Was entschieden wurde und warum. Es gilt immer nur, was hier steht, ältere Fass
 Klarheit war zuerst zu voll und hatte zu viele Begriffe (Fokus, geplant für, Zieldatum, erst zeigen ab, Wochencheck). Dann wurde es zu stark gekürzt: „Woche planen“, „Aufräumen“ und „Wann und wo“ fielen weg und fehlten.
 Das Ergebnis der Rückmeldung: **Gestört hatten getrennte Begriffe, langes Suchen und volle Seiten, nicht die Funktionen selbst.** Tasks.org ist Anregung, nicht Ziel.
 
+Danach blieb „das Gefühl von fast nur Verwaltung“: Start, Fällig, „Mit Datum“, „Startet später“ und „Steht auch an“ musste man auseinanderhalten, und was heute nicht passte, musste man auf einen anderen Tag legen. Der Nutzer hat daraufhin aus drei Konzepten gewählt: **Jeder Tag fängt frisch an.**
+
 ## Aufgaben und Planen
 
 | Entscheidung | Grund |
 | :--- | :--- |
-| Nur zwei Tage: Start und Fällig | Nutzer: „Geplant für“, „Nachfragen am“, „Erst zeigen ab“, „Zieldatum“ waren nicht auseinanderzuhalten. Tasks.org hat auch nur diese zwei. |
-| „Verschieben“ ändert nur den Start | Es überschrieb früher die echte Frist. |
-| Begonnenes bleibt auf „Heute“, bis es erledigt oder verschoben ist | Nutzer: Es verschwand nach sieben Tagen, darauf kann man sich nicht verlassen. |
-| Höchstens drei „Heute wichtig“, die vierte fragt nach | Drei ist eine Faustregel, keine gemessene Zahl. Die Grenze soll man sehen, nicht als Fehler erleben. |
-| „Ändern“ steht immer da, auch bei drei | Nutzer: Der Knopf war weg, sobald drei ausgesucht waren. |
-| „Steht auch an“ zeigt drei Zeilen und „weitere“ | Wertvoll, aber nicht so wichtig wie das Ausgesuchte. Die Zeile nennt auch die Zahl der darin heute fälligen Einträge, damit keine heutige Frist unbemerkt bleibt. |
-| „Irgendwann“ nie auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
+| Jeder Tag fängt frisch an: Offenes geht über Nacht in die Liste | Nutzer, aus drei Konzepten. Druck machten ihm Aufgaben, die dastehen und nicht gehen, eine lange Liste, Übriges und ständiges Entscheiden. Früher blieb alles Begonnene stehen, weil es einmal nach sieben Tagen unbemerkt verschwand. Jetzt ist der Platz immer derselbe (die Liste), und am nächsten Tag steht es einmal oben in den Vorschlägen. |
+| „Heute nicht“ fragt nicht nach einem Tag | Der Nutzer hat es offengelassen: jeden Morgen wiederkommen nervt, sofort planen heißt sofort entscheiden. Deshalb genau ein neuer Vorschlag am nächsten Tag, dann Ruhe. Gemerkt wird es nur auf dem Gerät (`notOn`), in Nextcloud ändert sich nichts. |
+| Fünf Vorschläge, höchstens drei, nichts vorausgewählt | Nutzer. Drei ist eine Faustregel, keine gemessene Zahl. Was keine Frist hat, kommt reihum dran, damit nichts vergessen in der Liste liegt (Test). |
+| Aussuchen, wann es passt: abends, sonst morgens | Nutzer. Gefragt wird einmal am Tag, ab 18 Uhr nicht mehr. „Nichts aussuchen“ ist eine gleichwertige Antwort. |
+| Ohne Aussuchen steht nur da, was genau heute dran ist: Frist, fester Tag, Wiederholung | Nutzer. Eine Wiederholung kommt an jedem ihrer Tage, auch wenn das letzte Mal offen blieb. |
+| Nur zwei Angaben zur Zeit: Frist und fester Tag | Nutzer: Bei Start und Fällig war unklar, welche Frist gilt, und ob ein Startdatum überhaupt sinnvoll ist. In Nextcloud bleiben es DTSTART und DUE, Tasks.org merkt nichts. |
+| „Anderer Tag“ ändert nur den festen Tag und öffnet gleich den Kalender des Handys | „Verschieben“ überschrieb früher die echte Frist. Der Nutzer plant fast nie Tage voraus, darum gibt es keine Knöpfe „Morgen“ und „Montag“ mehr. |
+| Eine Liste statt Eingang und fünf Reiter | Nutzer. Einsortieren war Arbeit ohne Nutzen. In Nextcloud bleiben alle Listen, wie sie sind; Neues geht dort nach `Next Actions` statt in die `Inbox`. |
+| Sind drei ausgesucht, fragt die vierte nach; „Ändern“ steht immer da | Die Grenze soll man sehen, nicht als Fehler erleben. Der Knopf war einmal weg, sobald drei ausgesucht waren. |
+| „Irgendwann“ nie von selbst auf „Heute“ | Nutzer: Someday/Maybe, da schaut man nur manchmal hinein. Kommt dort eine Frist näher, fragt „Aufräumen“. |
 | Aufgaben eines Projekts zeigen dessen Datum, ohne es zu speichern | Nutzer: ist meistens so gemeint. In Tasks.org entstehen so keine erfundenen Fristen. |
-| Ein Projekt hat nur „Fällig“ | Mit „wichtig“ belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
-| Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, „Fällig“ bleibt. Bei gleicher Frist hat der spätere Start Vorrang, damit bewegliche Aufgaben keine knappen Plätze belegen. Auch eine überschrittene Projektfrist steht beim Tagesvorschlag. Kein eigener Hinweis. |
-| Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Zu tun und Projekte 14 Tage, Warten 7, Irgendwann 30 (`RESTING`). |
+| Ein Projekt hat nur eine Frist | Ausgesucht belegte es einen der drei Plätze, ein Start konnte seine Frist verstecken. |
+| Woche planen in zwei Schritten: aussuchen, dann Tage | Die Tage sind ein Vorschlag, höchstens drei Aufgaben am Tag, die Frist bleibt. Bei gleicher Frist hat der spätere feste Tag Vorrang, damit bewegliche Aufgaben keine knappen Plätze belegen. Auch eine überschrittene Projektfrist steht beim Tagesvorschlag. Kein eigener Hinweis. |
+| Aufräumen zeigt nur, was eine Entscheidung braucht | Ruhezeit nach „Behalten“: Liste und Projekte 14 Tage, Warten 7, Irgendwann 30 (`RESTING`). |
 | „Wann und wo“ freiwillig, ein eigenes Feld | Nutzer: hat gefehlt. Steht in Nextcloud als Zeile in der Beschreibung und kommt von dort zurück. |
 | Tag abschließen ab 18 Uhr, nach dem letzten Termin, spätestens 21 Uhr | Nutzer mag es sehr. Ein Knopf, der den ganzen Tag dasteht, wurde ausprobiert und wieder entfernt. |
-| Die Liste „Später“ heißt „Irgendwann“ | „Später“ stand direkt neben „Morgen“, „Montag“ und „Datum“ und las sich wie ein Tag. Dazu gab es die Gruppe „Startet später“. In Nextcloud bleibt der Name der Liste. |
-| Im Eingang heißt der Knopf „Heute wichtig“ statt „Heute“ | Er tat schon immer genau das. Mit „Heute“ allein war offen, ob nur der Start gemeint ist. |
-| Begriffe bleiben deutsch | Der Nutzer hat gefragt, ob Englisch besser wäre. „Inbox“, „Next“ und „Someday“ muss man erst lernen, „Eingang“ und „Zu tun“ nicht. |
-| Suche über alle Listen | Etwas wiederzufinden hieß vorher, jede Liste zu öffnen. |
+| Die Liste „Später“ heißt „Irgendwann“ | „Später“ las sich neben „Morgen“ und „Datum“ wie ein Tag. In Nextcloud bleibt der Name der Liste. |
+| Begriffe bleiben deutsch | Der Nutzer hat gefragt, ob Englisch besser wäre. „Inbox“, „Next“ und „Someday“ muss man erst lernen, „Liste“ und „Irgendwann“ nicht. |
+| Suche über alles, auch Erledigtes | Etwas wiederzufinden hieß vorher, jede Liste zu öffnen. |
 | „Nächste Tage“ in Worten, 13 Tage weit | So weit werden Termine geladen. Liegt ein neuer Termin später, sagt es die Rückmeldung. |
 
 ## Oberfläche
@@ -79,12 +83,15 @@ Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `
 - **Geratene Projektschritte** über Stichwörter: rieten falsch, und das merkt man nicht.
 - **Wochencheck und Hinweis auf die Wochenplanung:** überladen und drängend.
 - **Gezeichneter Wochenstreifen:** Uhrzeiten waren nicht zu lesen.
-- **Stern bei „Heute wichtig“, Zahlen an den Listen, leere Balken als freie Plätze.**
-- **Hervorgehobenes Datumsfeld** nach „Morgen“ oder „Montag“: wirkte wie doppelt ausgewählt.
+- **Stern, Zahlen an den Listen, leere Balken als freie Plätze.**
+- **Alles Offene bleibt auf „Heute“ stehen, bis es verschoben ist,** und die Gruppen „Mit Datum“, „Startet später“, „Steht auch an“: Das war die Verwaltung, die gestört hat.
+- **„Dann mach es morgen“** als Antwort auf „heute nicht“: verschiebt den Druck nur um einen Tag.
+- **Nach Bereichen ordnen** (Uni, Haushalt) und **eine feste Tagesliste, die abends zugeht**, als Grundlage: beide vorgestellt, nicht gewählt. Bereiche wären wieder Einsortieren.
+- **Sammelaktion „Älteres verschieben“ nach einer Pause:** nicht mehr nötig, es staut sich nichts an.
 - **Streifen der Fluglotsen** als Aussehen: Das Vorbild war nicht zu erkennen.
 - **Abreißkalender** als Aussehen (grüner Karton, Blatt, große Tageszahl, rote Sonntage): zu viel Rahmen um wenig Inhalt.
 - **Andere Systeme statt des jetzigen** (Dezember 2026 verglichen, für keins gibt es einen echten Vergleichstest):
-  - Eisenhower-Matrix: jede Aufgabe zweimal bewerten. Den Kern, Wichtiges vor Eiligem, macht „Heute wichtig“.
+  - Eisenhower-Matrix: jede Aufgabe zweimal bewerten. Den Kern, Wichtiges vor Eiligem, macht das Aussuchen.
   - Kanban-Tafel: braucht Breite und ständiges Umschieben. Den Kern, wenig gleichzeitig, macht die Grenze von drei.
   - Zeitblöcke: Jede Störung wirft den Plan um. Termine und Aufgaben stehen schon zusammen, „Wann und wo“ gibt es bei Bedarf.
   - Bullet Journal: lebt vom Schreiben mit der Hand.
@@ -97,14 +104,17 @@ Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `
 
 Gelesen wurden meist nur Zusammenfassungen und Auszüge.
 
-- **Abends für morgen planen** nimmt störende Gedanken an Unerledigtes ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/)) und hilft beim Abschalten ([Smit 2015](https://bps.org.uk/research-digest/heres-simple-way-improve-your-worklife-boundaries), 103 Beschäftigte). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). Steht für „Tag abschließen“.
+- **Abends für morgen planen** nimmt störende Gedanken an Unerledigtes ([Masicampo & Baumeister 2011](https://pubmed.ncbi.nlm.nih.gov/21688924/), eine Wiederholung der Studie wurde nicht gefunden) und hilft beim Abschalten ([Smit 2015](https://bps.org.uk/research-digest/heres-simple-way-improve-your-worklife-boundaries), 103 Beschäftigte). Aufschreiben, was ansteht, verkürzte in einer kleinen Laborstudie das Einschlafen ([Scullin 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC5758411)). Steht für „Tag abschließen“.
+- **Unerledigtes nimmt man mit in den Feierabend:** In einer Tagebuchstudie hing es mit Grübeln und schlechterem Schlaf zusammen ([Syrek u. a. 2017](https://pubmed.ncbi.nlm.nih.gov/27101340/), 59 Beschäftigte), eine [Zusammenfassung von 2026](https://research.rug.nl/en/publications/unfinished-work-tasks-and-work-related-thoughts-during-off-job-ti/) findet den Zusammenhang wieder. Steht dafür, dass „Heute“ jeden Morgen leer beginnt.
+- **Ziele mit Spielraum** halten Menschen nach einem Aussetzer eher durch, 55 statt 37 % ([Sharif & Shu](https://anderson-review.ucla.edu/emergency-reserves/); eine kleine Wiederholung mit Studierenden fand nichts). Steht für „Heute nicht“ ohne Folgen.
+- **So machen es andere:** Microsoft To Do leert „Mein Tag“ jede Nacht und [schlägt Übriges wieder vor](https://support.microsoft.com/en-us/ToDo/my-day-and-suggestions). [Things](https://culturedcode.com/things/support/articles/4001304/) und [Todoist](https://www.todoist.com/help/articles/introduction-to-deadlines-in-todoist-uMqbSLM6U?lang=en) trennen den Tag, an dem man etwas tut, von der Frist. Eine Studie, die solche Systeme direkt vergleicht, gibt es nicht.
 - **Zu Wochenbeginn planen** verringerte in einem Feldexperiment Unerledigtes und Grübeln ([Uhlig u. a. 2023](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10952538/), 208 Beschäftigte). Für das bloße Durchsehen aller Listen gibt es so einen Beleg nicht. Steht für „Woche planen“.
-- **Ein breiterer Blick auf kommende Tage** macht Pläne besser: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 % ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). Pläne mit Blick auf Störungen halten besser ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579)). Steht für „Nächste Tage“ mit Terminen und Aufgaben zusammen.
+- **Ein breiterer Blick auf kommende Tage** macht Pläne besser: Mit Papierkalender wurden 53 % der Pläne rechtzeitig umgesetzt, am Handy 33 % ([Huang, Yang & Morwitz 2023](https://business.columbia.edu/press-release/cbs-press-releases/defying-digital-age-using-paper-calendar-could-make-you-more)). Den Tag zu planen hilft wenig, wenn viel dazwischenkommt; Störungen gleich einzuplanen hilft trotzdem ([Parke u. a. 2018](https://pubmed.ncbi.nlm.nih.gov/29154579), kein Experiment). Steht für „Nächste Tage“ mit Terminen und Aufgaben zusammen.
 - **Wenn-dann-Pläne wirken** ([642 Tests, d = 0,27 bis 0,66](https://informahealthcare.com/doi/full/10.1080/10463283.2024.2334563?src=exp-la)), bei vielen Zielen gleichzeitig meist nicht ([Dalton & Spiller 2012](https://ideas.repec.org/a/oup/jconrs/doi10.1086-664500.html)). Steht für „Wann und wo“, freiwillig und nur wo es passt.
 - **Wiederholtes Verschieben** spricht eher für bestehende Absicht als für Aufgeben ([24.265 Aufgaben, Vorabdruck](https://arxiv.org/pdf/2609.15904)). Steht dafür, nichts daraus zu machen.
 - **Vertraut und wenig Unruhe** gefällt in Sekundenbruchteilen am besten ([Tuch u. a. 2012](https://research.google/pubs/pub38315/)). Steht für wenig Rahmen und eine Schrift.
-- **Größeres wird zuerst angesehen** ([Überblick 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3856423), meist Werbung und Bilder). Steht für die großen Zeilen bei „Heute wichtig“. Für Aufgabenlisten selbst ist es nicht gemessen.
-- **Eiliges verdrängt Wichtiges**, auch wenn es weniger bringt ([Zhu u. a. 2018](https://hub.jhu.edu/2018/05/31/meeting-deadlines-time-management-behaviors)). Steht dafür, dass das Ausgesuchte größer ist als das Fällige.
+- **Größeres wird zuerst angesehen** ([Überblick 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3856423), meist Werbung und Bilder). Steht für die großen Zeilen auf „Heute“. Für Aufgabenlisten selbst ist es nicht gemessen.
+- **Eiliges verdrängt Wichtiges**, auch wenn es weniger bringt ([Zhu u. a. 2018](https://hub.jhu.edu/2018/05/31/meeting-deadlines-time-management-behaviors)). Steht dafür, dass das Ausgesuchte größer ist als die Fristen.
 - **Eine kurze Begründung schafft Vertrauen**, zu viel Erklärung nimmt es wieder ([Kizilcec 2016](https://www.cs.mcgill.ca/~jeromew/data/COMP766/CHI2016/p2390-kizilcec.pdf), 103 Personen, Benotung im Onlinekurs). Steht für einen Satz statt einer Erklärseite.
 - **Aufgaben verwalten Menschen sehr verschieden**, ein Werkzeug passt nicht allen ([Haraty u. a. 2012](https://www.cs.ubc.ca/~joanna/papers/GI2012_Haraty.pdf)). Steht dafür, die eigenen Gewohnheiten höher zu gewichten als ein Lehrbuch.
 - **Humanistische Schriften** sind auf einen Blick etwas besser lesbar ([kleiner Effekt](https://pmc.ncbi.nlm.nih.gov/articles/PMC5213401)). Steht für Commissioner.

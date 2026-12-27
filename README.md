@@ -16,7 +16,7 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 - **Eine Liste:** oben mit Frist, darunter ohne, Projekte mit ihren Aufgaben zusammen. Warten, Irgendwann und Erledigte liegen am Ende hinter je einer Zeile. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
-- **Sicherung aller Apps:** Klarheit, Kilo, Recall, Dagobert, BJJ, Looping, Beckenrand, Am Zug und Siebenschläfer legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
+- **Sicherung aller Apps:** Klarheit, Kilo, Dagobert, Looping und Am Zug legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
 
 Notizen bleiben in Obsidian, Erinnerungen macht Tasks.org.
 
@@ -38,6 +38,8 @@ Alle eigenen Apps liegen unter derselben Adresse und teilen sich den Speicher de
 - **Nichts wird überschrieben:** Jede Sicherung ist eine neue Datei, z. B. `kilo-2026-12-23-1420-handy.json`, und zählt erst, wenn sie zurückgelesen wurde und genau stimmt. Es bleiben je Tag (14 Tage) und je Monat (12 Monate) die neueste und die größte. Eine leere App wird nie gesichert.
 - **Laden:** Datei aus Nextcloud aufs Handy holen, dann in der App „Sicherung laden“ (Looping: „Spielstand einfügen“, „Datei laden“; Beckenrand und Am Zug: „Einfügen“, „Datei wählen“).
 - **Nicht dabei:** Nextcloud-Passwort, Gemini-Key, Calm Launcher (hat absichtlich kein Internet). Die Dateien sind nicht extra verschlüsselt.
+
+Recall, BJJ, Beckenrand und Siebenschläfer sind archiviert (`ARCHIVED` in `src/utils/apps.js`): Klarheit sichert und zeigt sie nicht mehr, ihre letzten Dateien bleiben in Nextcloud liegen.
 
 Eine neue App in `src/utils/apps.js` eintragen, die Regeln stehen in `src/utils/cloudBackup.js`.
 

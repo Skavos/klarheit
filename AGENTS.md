@@ -78,7 +78,7 @@ Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
 - **Nie ändern:** `klarheit_gtd_v2` (`STORAGE_KEY`), `klarheit_sync_queue_v1`, `nextcloud-sicherung` mit seinen Feldern, `App-Sicherungen`. Unlesbarer Speicher wird beiseitegelegt, nie überschrieben.
 - Zwei offene Fenster dürfen sich nicht überschreiben: vor dem Speichern übernehmen, was das andere geschrieben hat.
 - **Der Worker** (`cloudflare-worker/worker.js`) läuft beim Nutzer und wird von Hand eingefügt. Änderungen daran vermeiden und vorher ansagen. Er kann keine Ordner anlegen.
-- **Sicherung aller Apps** (`sichern.html`, `src/utils/cloudBackup.js`, Formate in `src/utils/apps.js`): nur in eine Richtung, nie etwas überschreiben, jede Datei zurücklesen. Neue App oder neue Pflichttabelle: in `apps.js` eintragen und im Test. Nie eine fremde Datenbank anlegen.
+- **Sicherung aller Apps** (`sichern.html`, `src/utils/cloudBackup.js`, Formate in `src/utils/apps.js`): nur in eine Richtung, nie etwas überschreiben, jede Datei zurücklesen. Neue App oder neue Pflichttabelle: in `apps.js` eintragen und im Test. Archivierte stehen dort in `ARCHIVED`, ihre Formate bleiben. Nie eine fremde Datenbank anlegen.
 - Keine Adresse, kein Passwort und kein Nutzername im Code. Zugangsdaten liegen nur im Speicher des Browsers und nie in einer Sicherung.
 
 ## Prüfen

@@ -7,7 +7,7 @@ import Chip, { ChipRow } from './ui/Chip';
 import Disclosure from './ui/Disclosure';
 import { useConfirm } from './ui/ConfirmDialog';
 import { discoverCollections, autoMapTaskLists, describeSyncError } from '../utils/caldav';
-import { OTHER_APPS } from '../utils/apps';
+import { ACTIVE_APPS } from '../utils/apps';
 import { FOLDER, problemText } from '../utils/cloudBackup';
 import { formatRelativeTime, formatDateNumeric } from '../utils/dates';
 
@@ -19,7 +19,7 @@ const GTD_LIST_SLOTS = [
   { key: 'someday', label: 'Irgendwann' }
 ];
 
-const APP_NAMES = Object.fromEntries([...OTHER_APPS.map((a) => [a.id, a.name]), ['klarheit', 'Klarheit']]);
+const APP_NAMES = Object.fromEntries([...ACTIVE_APPS.map((a) => [a.id, a.name]), ['klarheit', 'Klarheit']]);
 
 export default function SettingsSheet({
   open,

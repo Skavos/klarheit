@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { OTHER_APPS } from '../utils/apps';
+import { ACTIVE_APPS, withoutArchived } from '../utils/apps';
 import { backupOf } from '../utils/backup';
 import { watchBackup } from '../utils/autoBackup';
 import { createCloudBackup, loadState, STATE_KEY } from '../utils/cloudBackup';
@@ -8,7 +8,7 @@ import { toISODate } from '../utils/dates';
 
 const START_MS = 4000; // erst die App zeigen und abgleichen
 
-/** Sichert Klarheit und noch einmal alle anderen Apps, die sich auch selbst sichern (sichern.js). Regeln in utils/cloudBackup.js. */
+/** Sichert Klarheit und noch einmal alle anderen benutzten Apps, die sich auch selbst sichern (sichern.js). Regeln in utils/cloudBackup.js. */
 export function useCloudBackup({ data, updateSettings }) {
   const [state, setState] = useState(() => loadState());
   const [running, setRunning] = useState(false);
@@ -19,7 +19,7 @@ export function useCloudBackup({ data, updateSettings }) {
 
   engineRef.current ??= createCloudBackup({
     apps: [
-      ...OTHER_APPS,
+      ...ACTIVE_APPS,
       {
         id: 'klarheit',
         name: 'Klarheit',
@@ -60,5 +60,5 @@ export function useCloudBackup({ data, updateSettings }) {
     return () => window.removeEventListener('storage', changed);
   }, []);
 
-  return { ...state, running, step, saveNow };
+  return { ...state, apps: withoutArchived(state.apps), running, step, saveNow };
 }

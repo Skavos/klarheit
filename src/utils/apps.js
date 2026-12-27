@@ -213,3 +213,12 @@ const amzug = {
 };
 
 export const OTHER_APPS = [kilo, recall, dagobert, bjj, looping, beckenrand, amzug, siebenschlaefer];
+
+/**
+ * Archiviert: Klarheit sichert sie nicht mehr mit und zeigt sie nicht mehr. Öffnet man eine doch noch einmal,
+ * sichert sie sich über sichern.html weiter selbst. Wird eine wieder benutzt, reicht es, sie hier zu streichen.
+ */
+const ARCHIVED = [recall, bjj, beckenrand, siebenschlaefer];
+export const ACTIVE_APPS = OTHER_APPS.filter((app) => !ARCHIVED.includes(app));
+/** Was von diesen Apps im gemeinsamen Stand steht (`apps` in STATE_KEY); Archiviertes bleibt dort stehen, zählt hier aber nicht */
+export const withoutArchived = (saved) => Object.fromEntries(Object.entries(saved).filter(([id]) => !ARCHIVED.some((app) => app.id === id)));

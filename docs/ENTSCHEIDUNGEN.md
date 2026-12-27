@@ -84,6 +84,7 @@ Jeder davon ist passiert oder im Code gefunden worden. Dafür gibt es Tests in `
 | Jede Sicherung ist eine neue Datei, zurückgelesen und verglichen | Eine Sicherung, die man nicht lesen kann, ist keine. |
 | Aufheben: je Tag 14 Tage, je Monat 12 Monate, jeweils die neueste und die größte | Auch ein versehentlich geleerter Stand verdrängt so den guten nicht. |
 | Der Ordner `App-Sicherungen` wird einmal von Hand angelegt | Der Worker lässt keine neuen Ordner zu, und ihn zu ändern hieße neu einfügen. |
+| Archivierte Apps (Recall, BJJ, Beckenrand, Siebenschläfer) fallen aus Liste und Lauf, ihre Formate bleiben im Code | Nutzer benutzt sie nicht mehr. Wer eine doch öffnet, verliert nichts, und zurückholen ist ein Wort. |
 | Calm Launcher ist nicht dabei | Er hat absichtlich kein Internet. |
 
 ## Verworfen, nicht wieder vorschlagen

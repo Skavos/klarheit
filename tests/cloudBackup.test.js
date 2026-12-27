@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cloud, phone, seed, change, dump } from './helpers/files.js';
-import { OTHER_APPS } from '../src/utils/apps.js';
+import { ACTIVE_APPS, OTHER_APPS, withoutArchived } from '../src/utils/apps.js';
 import { backupOf } from '../src/utils/backup.js';
 import { pack, packAside } from '../src/utils/pack.js';
 import { createCloudBackup, backupTrouble, fileName, folderPath, loadState, nextName, outdated, STATE_KEY } from '../src/utils/cloudBackup.js';
@@ -573,4 +573,22 @@ test('Man sieht, welche App gerade dran ist, und am Ende nie eine hängende Anze
   await add('neu');
   w.rules.push({ method: 'PUT', drop: true });
   assert.deepEqual(await run(), [`Kilo ${place('kilo')}`, null], 'auch nach einem Abbruch');
+});
+
+test('Archivierte Apps: Klarheit sichert und meldet sie nicht mehr, sie selbst können es noch', async () => {
+  phone();
+  await Promise.all([kilo(), recall(), dagobert(), bjj()]);
+  looping();
+  assert.deepEqual(ACTIVE_APPS.map((a) => a.name), ['Kilo', 'Dagobert', 'Looping', 'Am Zug']);
+  const all = await setUp({ apps: ACTIVE_APPS });
+  await all.backup.run();
+  assert.deepEqual((await all.w.names()).map((n) => n.split('-')[0]), ['dagobert', 'kilo', 'looping']);
+  const own = await setUp({ ...alone('bjj'), w: all.w });
+  await own.backup.run();
+  assert.equal((await all.w.latest('bjj')).data.trainings.length, 1);
+  // Der gemeinsame Stand behält sie, Klarheits Liste und Hinweis nicht
+  const old = { ...loadState(), apps: { ...loadState().apps, bjj: { problem: 'unreadable', since: 1 } } };
+  assert.notEqual(backupTrouble(old, own.now()), '');
+  const shown = { ...old, apps: withoutArchived(old.apps) };
+  assert.deepEqual([Object.keys(shown.apps).sort(), backupTrouble(shown, own.now())], [['dagobert', 'kilo', 'looping'], '']);
 });

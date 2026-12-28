@@ -511,7 +511,7 @@ function AppShell() {
           className={`mx-auto flex max-w-xl flex-col bg-surface px-[20px] sm:min-h-[calc(100dvh-4.5rem)] sm:px-[12px] page-height pb-2`}
         >
           <header className="pb-2 pt-2">
-            <div className="-mr-3 flex flex-wrap items-center justify-between">
+            <div className="-mr-[12px] flex flex-wrap items-center justify-between">
               <h1 className="page-title flex min-h-[44px] items-center">
                 {view === 'today' ? `${dayClosed ? 'Morgen, ' : ''}${formatHeaderDate(parseISO(shownDay))}` : 'Liste'}
               </h1>

@@ -110,8 +110,6 @@ export default function TodayView({
   // Darunter, ohne Aussuchen: Frist an diesem Tag, fester Tag, Wiederholung
   const fixed = useMemo(() => fixedTasks(tasks, day), [tasks, day]);
   const list = useMemo(() => suggestions(tasks, today, since), [tasks, today, since]);
-  // Was heute schon oben steht, muss unter „Nächste Tage“ nicht noch einmal kommen
-  const laterTasks = useMemo(() => tasks.filter((t) => !isActiveFocusToday(t, today)), [tasks, today]);
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
 
   // Solange heute Abend noch ein Termin kommt, ist der Tag nicht vorbei (spätestens ab 21 Uhr doch)
@@ -146,7 +144,8 @@ export default function TodayView({
     </section>
   );
 
-  const nextDays = <NextDays events={events} tasks={laterTasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
+  // Wie im Tagesfenster entscheidet der jeweilige Tag: Ausgesuchtes kann später noch eine Frist haben.
+  const nextDays = <NextDays events={events} tasks={tasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
 
   const alsoSection = fixed.length > 0 && (
     <Section title="Außerdem">

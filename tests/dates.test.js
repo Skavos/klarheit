@@ -131,6 +131,14 @@ test('isBackupDue: nach 30 Tagen, nach dem Wegtippen 30 Tage Ruhe, mit Nextcloud
   assert.equal(isBackupDue({ taskCount: 15 }, today), true);
 });
 
+test('Nächste Tage: Was heute ausgesucht ist, behält den festen Tag und die Frist, solange es offen ist', () => {
+  const task = { id: 'a', title: 'Material holen', status: 'next', isFocus: true, focusDate: today, startDate: '2026-12-21', dueDate: '2026-12-22' };
+  const preview = (changes) => daysInWords([], [{ ...task, ...changes }], '2026-12-21', 3, today).map((d) => d.tasks);
+  assert.deepEqual(preview({}), ['Material holen', 'Material holen', '']);
+  assert.deepEqual(preview({ startDate: '2026-12-22' }), ['', 'Material holen', '']);
+  assert.deepEqual(preview({ status: 'done' }), ['', '', '']);
+});
+
 test('daysInWords: Termine mit Uhrzeit, Aufgaben des Tages, freie Tage leer', () => {
   const ev = (title, date, startTime, extra = {}) => ({ id: title, title, date, startTime, endTime: '', allDay: false, ...extra });
   const events = [

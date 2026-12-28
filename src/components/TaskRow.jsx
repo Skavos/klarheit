@@ -79,7 +79,7 @@ export default function TaskRow({
             {task.hasRecurrence && <Repeat className="-mt-0.5 ml-1.5 inline-block h-3.5 w-3.5 text-muted" strokeWidth={2} aria-label="Wiederholt sich" />}
           </p>
           {big ? (
-            <MetaRow className="!text-[0.9375rem]">
+            <MetaRow expanded={open} className="!text-[0.9375rem]">
               {note.text && !note.name && <MetaItem strong>{note.text}</MetaItem>}
               {task.whenWhere?.trim() && <MetaItem>{task.whenWhere.trim()}</MetaItem>}
               {projectName && <MetaItem>{projectName}</MetaItem>}

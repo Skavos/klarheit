@@ -4,6 +4,8 @@ Was geprüft ist, was nicht, und wie man mit Menschen testen kann. Entscheidunge
 
 ## Geprüft
 
+- **Tagesvorschau in Firefox und Chromium am Rechner** mit Testdaten. Beim Anlegen „Heute“ und einen späteren festen Tag in beiden Reihenfolgen wählen, dazu eine Frist am Folgetag. Nach Neuladen bleiben alle drei Angaben erhalten. Vorschau und geöffnetes Tagesfenster zeigen die offene Aufgabe an beiden späteren Tagen. Abhaken und Rückgängig aktualisieren die Vorschau. Auch nach „Tag abschließen“ geprüft.
+- **Aufgeklappte Tagesaufgabe** in beiden Browsern bei 360 × 640 und 412 × 830, hell und dunkel, 100 und 200 % Schrift. „Wann und wo“ und Projekt sind vollständig lesbar. Kein seitlicher Überstand in „Heute“ und „Liste“. Zurück über den Browserverlauf, Tastatur über eine verkleinerte Fensterhöhe simuliert. Produktionsfassung offline neu geladen, offener Entwurf blieb erhalten.
 - **Tests** (`npm test`): Tageslogik, Reihenfolge der Hinweise, Abgleich, Sicherung aller Apps, „Wann und wo“ über Nextcloud hin und zurück, alle Farbpaare, der Satz „warum steht das hier“ (20.000 zufällige Aufgaben, Tag für Tag nachgerechnet) und die Zeile zum Abgleich. Dazu die Vorschläge: Offenes genau einmal, „Heute nicht“, und jede Aufgabe ohne Tag steht reihum unter den ersten fünf.
 - **Zufällige Abläufe:** 3000 Folgen von Änderungen über mehrere Tage. Danach steht jede offene Aufgabe in genau einer Gruppe, und die Frist hat sich nie von selbst geändert. Ein halbes Jahr Tag für Tag durchgespielt: keine verschwindet, keine steht doppelt, auf „Heute“ steht nur, was dort genau an diesem Tag hingehört. 1000 zufällige Wochen, nie mehr als drei Aufgaben am Tag.
 - **Abgleich:** drei Geräte mit abreißenden Verbindungen, am Ende überall derselbe Stand, nichts doppelt, nichts verloren. Dazu gegen SabreDAV 4.7, den CalDAV-Teil von Nextcloud, hinter dem echten Worker-Code.
@@ -15,7 +17,7 @@ Was geprüft ist, was nicht, und wie man mit Menschen testen kann. Entscheidunge
 
 ## Nicht geprüft
 
-Eine vollständige Nextcloud zusammen mit Tasks.org, Firefox, das Handy selbst, TalkBack, andere Menschen.
+Eine vollständige Nextcloud zusammen mit Tasks.org, Firefox für Android, das Handy selbst, TalkBack, andere Menschen.
 
 ## Kernaufgaben in Tipps
 

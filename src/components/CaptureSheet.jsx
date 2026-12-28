@@ -73,9 +73,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     setMode(next);
   };
 
-  // Ausgesucht und ein fester Tag, der erst danach kommt, schließen sich aus: das zuletzt Gewählte gilt
-  const setStart = (value) => set({ startDate: value, ...(value > day ? { isFocus: false } : {}) });
-  const setPicked = (on) => set({ isFocus: on, ...(on && startDate > day ? { startDate: '' } : {}), ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
+  const setStart = (value) => set({ startDate: value });
+  const setPicked = (on) => set({ isFocus: on, ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
 
   const handleSubmit = (e) => {
     e.preventDefault();

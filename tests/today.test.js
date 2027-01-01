@@ -196,6 +196,11 @@ test('Unter dem Kalender: verstrichene Fristen, morgen, die nächsten Fristen, n
   // Höchstens zwei Fristen, aber morgen fehlt keine
   const many = (date) => ['a', 'b', 'c'].map((id) => task(id, { dueDate: date }));
   assert.deepEqual([rowsOf(many('2026-12-15')).length, rowsOf(many('2026-12-17')).length], [3, 2]);
+  // Hinter viel Verstrichenem steht trotzdem, was als Nächstes kommt: Der Kalender ist zugeklappt
+  const late = ['2026-12-08', '2026-12-09', '2026-12-10'].map((dueDate) => task(dueDate, { dueDate }));
+  assert.deepEqual(rowsOf([...late, wed]), ['war 8. Dez.: 2026-12-08 due', 'war 9. Dez.: 2026-12-09 due', 'Mi 16: Mittwoch due']);
+  // Ist eine Wiederholung das Einzige mit Frist, steht sie da, sonst wäre „Keine weiteren Fristen“ falsch
+  assert.deepEqual(rowsOf([task('Blumen', { hasRecurrence: true, rrule: 'FREQ=WEEKLY', dueDate: '2026-12-20' })]), ['So 20: Blumen due']);
   // Eine Wiederholung kommt von selbst, außer sie blieb offen oder ist morgen dran. „Irgendwann“ und Erledigtes nie
   const weekly = { hasRecurrence: true, rrule: 'FREQ=WEEKLY' };
   assert.deepEqual(rowsOf([task('kommt', { ...weekly, dueDate: '2026-12-20' }), task('offen', { ...weekly, dueDate: '2026-12-11' })]), ['war 11. Dez.: offen due']);

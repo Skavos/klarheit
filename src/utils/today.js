@@ -144,7 +144,7 @@ const DEADLINES = 2;
 
 /**
  * Unter dem Kalender in Worten, der Reihe nach: verstrichene Fristen, der nächste Tag, die nächsten Fristen.
- * Zwei Fristen, und alle vom nächsten Tag. [{ key, date, when: 'Fr 19', text, mark, task? }]
+ * Zwei Fristen, immer auch die nächste, und alle vom nächsten Tag. [{ key, date, when: 'Fr 19', text, mark, task? }]
  */
 export function comingUp(events, tasks, day = toISODate(), { today = toISODate(), above = [] } = {}) {
   const next = addDays(day, 1);
@@ -156,8 +156,13 @@ export function comingUp(events, tasks, day = toISODate(), { today = toISODate()
     return `${weekday.slice(0, 2)} ${number}`;
   };
   // Was ab morgen von selbst wiederkommt, ist keine Frist, an die man denken muss, außer es ist gleich so weit
-  const open = otherDeadlines(tasks, day).filter((t) => !above.includes(t.id) && !(t.hasRecurrence && t.dueDate > next));
-  const deadlines = open.filter((t, i) => i < DEADLINES || t.dueDate === next).map((task) => ({ key: task.id, date: task.dueDate, when: when(task.dueDate), text: task.title, mark: 'due', task }));
+  // oder es gibt sonst nichts: „Keine weiteren Fristen“ soll stimmen
+  const all = otherDeadlines(tasks, day).filter((t) => !above.includes(t.id));
+  const once = all.filter((t) => !(t.hasRecurrence && t.dueDate > next));
+  const open = once.length > 0 ? once : all.slice(0, 1);
+  // Auch hinter viel Verstrichenem steht, was als Nächstes kommt
+  const first = open.find((t) => t.dueDate > day);
+  const deadlines = open.filter((t, i) => i < DEADLINES || t === first || t.dueDate === next).map((task) => ({ key: task.id, date: task.dueDate, when: when(task.dueDate), text: task.title, mark: 'due', task }));
 
   const onIt = tasksOnDay(tasks, next, today).filter(({ task }) => task.dueDate !== next);
   const inWords = daysInWords(events, onIt.map(({ task }) => task), next, 1, today)[0];

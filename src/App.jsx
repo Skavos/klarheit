@@ -471,7 +471,7 @@ function AppShell() {
   const navItem = 'flex min-h-[44px] w-full items-center text-base';
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-primary sm:flex-row">
+    <div className="flex min-h-screen flex-col bg-page text-primary sm:flex-row">
       {/* Desktop: Seitenleiste */}
       <aside className="hidden shrink-0 p-8 sm:flex sm:w-60 sm:flex-col sm:justify-between">
         <div className="space-y-6">
@@ -508,9 +508,9 @@ function AppShell() {
       <main className="min-w-0 flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:px-10 sm:pb-12 sm:pt-6">
         <div
           ref={pageRef}
-          className={`mx-auto flex max-w-xl flex-col bg-surface px-[20px] sm:min-h-[calc(100dvh-4.5rem)] sm:px-[12px] page-height pb-2`}
+          className={`mx-auto page flex max-w-xl flex-col bg-page sm:min-h-[calc(100dvh-4.5rem)] page-height pb-2`}
         >
-          <header className="pb-2 pt-2">
+          <header className="plain pb-2 pt-2">
             <div className="-mr-[12px] flex flex-wrap items-center justify-between">
               <h1 className="page-title flex min-h-[44px] items-center">
                 {view === 'today' ? `${dayClosed ? 'Morgen, ' : ''}${formatHeaderDate(parseISO(shownDay))}` : 'Liste'}
@@ -549,19 +549,19 @@ function AppShell() {
           </header>
 
           {syncStatus.storageFull && (
-            <p className="mb-5 text-sm text-danger">
+            <p className="plain mb-5 text-sm text-danger">
               Der Speicher ist voll. Neue Änderungen gehen beim Schließen verloren. Speichere in den Einstellungen eine Sicherung und lösche dann alte erledigte Aufgaben.
             </p>
           )}
 
           {syncStatus.unreadable && (
-            <p className="mb-5 text-sm text-danger">
+            <p className="plain mb-5 text-sm text-danger">
               Die gespeicherten Daten waren nicht lesbar. Eine Kopie bleibt auf diesem Gerät. Lade in den Einstellungen deine letzte Sicherung und verbinde Nextcloud neu.
             </p>
           )}
 
           {!syncStatus.offline && syncStatus.error && (
-            <div className="mb-3 flex items-stretch text-sm">
+            <div className="plain mb-3 flex items-stretch text-sm">
               <span className="flex min-w-0 flex-1 items-center break-words pr-3 text-danger">{syncStatus.error}</span>
               <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="word -mr-2.5 shrink-0">
                 {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
@@ -656,8 +656,8 @@ function AppShell() {
 
       {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Zeilen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-surface sm:hidden">
-          <div className="flex h-16 items-stretch pl-[8px] pr-[12px]">
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-page sm:hidden">
+          <div className="flex h-16 items-stretch pl-[14px] pr-[14px]">
             {NAV_ITEMS.map(({ id, label }) => {
               const active = view === id;
               return (

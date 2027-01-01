@@ -138,7 +138,7 @@ export default function TodayView({
 
   // Termine stehen fest und erklären sich selbst: keine sichtbare Überschrift, nur Uhrzeit und Titel
   const eventsSection = (
-    <section aria-label="Termine">
+    <section aria-label="Termine" className="plain">
       <DayEvents
         events={openEvents}
         today={today}
@@ -156,6 +156,7 @@ export default function TodayView({
   const alsoSection = fixed.length > 0 && (
     // Ohne Überschrift: Die Linie trennt es vom Ausgesuchten, und rechts steht, warum es dasteht
     <section aria-label="Von selbst dran" className="rack">
+      <div className="chart-line" />
       {fixed.map(({ task, reason }) => (
         <TaskRow key={task.id} {...rowProps(task)} reason={reason} />
       ))}
@@ -165,28 +166,29 @@ export default function TodayView({
   // Tag ist abgeschlossen: nur noch, was morgen zählt
   if (dayClosed) {
     return (
-      <div className="flex flex-1 flex-col gap-2">
+      <div className="flex flex-1 flex-col gap-2.5">
         {eventsSection}
-        <Section title="Morgen" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für morgen ändern' : 'Für morgen aussuchen' }}>
-          {important.length === 0 ? (
-            <p className="row-text">Noch nichts ausgesucht. Das geht auch morgen früh.</p>
-          ) : (
-            <div className="rack">
-              {important.map((task) => (
-                <TaskRow key={task.id} {...rowProps(task)} big />
-              ))}
-            </div>
-          )}
-        </Section>
-        <div className="chart-line" />
-        {alsoSection}
+        <div className="card">
+          <Section title="Morgen" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenDayClose} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für morgen ändern' : 'Für morgen aussuchen' }}>
+            {important.length === 0 ? (
+              <p className="row-text">Noch nichts ausgesucht. Das geht auch morgen früh.</p>
+            ) : (
+              <div className="rack">
+                {important.map((task) => (
+                  <TaskRow key={task.id} {...rowProps(task)} big />
+                ))}
+              </div>
+            )}
+          </Section>
+          {alsoSection}
+        </div>
         {calendar}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-2">
+    <div className="flex flex-1 flex-col gap-2.5">
       {/* Der eine Hinweis liegt immer hier, darunter bleibt die Reihenfolge jeden Tag gleich */}
       {prompt === 'close' && (
         <Prompt
@@ -210,29 +212,29 @@ export default function TodayView({
 
       {eventsSection}
 
-      {ask ? (
-        <Ask list={list} later={later} today={today} heavyDay={heavyDay} projectNames={projectNames} onApply={onApplyPicks} />
-      ) : (
-        <Section title="Heute" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für heute ändern' : 'Für heute aussuchen' }}>
-          {important.length > 0 && (
-            <div className="rack">
-              {important.map((task) => (
-                <TaskRow key={task.id} {...rowProps(task)} big />
-              ))}
-            </div>
-          )}
-          {important.length === 0 && importantDone === 0 && <p className="row-text">{due ? 'Nichts ausgesucht.' : 'Nichts ausgesucht, nichts fällig.'}</p>}
-          {/* Ist noch eine Frist offen, wäre „Erledigt, was heute zählt.“ falsch. Mit der letzten wird der Satz wahr und scharf */}
-          {important.length === 0 && importantDone > 0 && (
-            <p key={due ? 'offen' : 'fertig'} className={`task-big pb-3 ${wasOpen.current ? 'sharpen' : ''}`}>
-              {due ? 'Ausgesuchtes erledigt.' : 'Erledigt, was heute zählt.'}
-            </p>
-          )}
-        </Section>
-      )}
-      <div className="chart-line" />
-
-      {alsoSection}
+      <div className="card">
+        {ask ? (
+          <Ask list={list} later={later} today={today} heavyDay={heavyDay} projectNames={projectNames} onApply={onApplyPicks} />
+        ) : (
+          <Section title="Heute" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für heute ändern' : 'Für heute aussuchen' }}>
+            {important.length > 0 && (
+              <div className="rack">
+                {important.map((task) => (
+                  <TaskRow key={task.id} {...rowProps(task)} big />
+                ))}
+              </div>
+            )}
+            {important.length === 0 && importantDone === 0 && <p className="row-text">{due ? 'Nichts ausgesucht.' : 'Nichts ausgesucht, nichts fällig.'}</p>}
+            {/* Ist noch eine Frist offen, wäre „Erledigt, was heute zählt.“ falsch. Mit der letzten wird der Satz wahr und scharf */}
+            {important.length === 0 && importantDone > 0 && (
+              <p key={due ? 'offen' : 'fertig'} className={`task-big pb-3 ${wasOpen.current ? 'sharpen' : ''}`}>
+                {due ? 'Ausgesuchtes erledigt.' : 'Erledigt, was heute zählt.'}
+              </p>
+            )}
+          </Section>
+        )}
+        {alsoSection}
+      </div>
 
       {calendar}
 
@@ -249,6 +251,7 @@ export default function TodayView({
 
       {(done.length > 0 || pastEvents.length > 0) && (
         <Disclosure
+          className="plain"
           open={showDone}
           onToggle={() => setShowDone((v) => !v)}
           label={[

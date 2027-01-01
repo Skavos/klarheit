@@ -6,13 +6,13 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
-      // Rund ist nur, was man abhakt oder aussucht
-      borderRadius: { lg: '0', '2xl': '0' },
+      borderRadius: { lg: '12px', '2xl': '18px' },
       fontFamily: {
         sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },
       colors: {
         surface: 'var(--bg-surface)',
+        page: 'var(--bg-page)',
         elevated: 'var(--bg-surface-elevated)',
         subtle: 'var(--border-subtle)',
         strong: 'rgb(var(--border-strong-rgb) / <alpha-value>)',

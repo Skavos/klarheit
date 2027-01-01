@@ -119,9 +119,9 @@ export function SwitchRow({ label, checked, onChange }) {
         <span className={`min-w-0 flex-1 !shrink text-left ${checked ? 'text-[0.9375rem] font-semibold text-primary' : name}`}>{label}</span>
         <span
           aria-hidden="true"
-          className={`flex h-7 w-12 shrink-0 items-center border-2 p-[3px] ${checked ? 'justify-end border-focus bg-focus' : 'justify-start border-strong'}`}
+          className={`flex h-7 w-12 shrink-0 items-center rounded-full border-2 p-[3px] ${checked ? 'justify-end border-focus bg-focus' : 'justify-start border-strong'}`}
         >
-          <span className={`h-full w-[18px] ${checked ? 'bg-surface' : 'bg-[var(--border-strong)]'}`} />
+          <span className={`h-full w-[18px] rounded-full ${checked ? 'bg-surface' : 'bg-[var(--border-strong)]'}`} />
         </span>
       </button>
     </div>

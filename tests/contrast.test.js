@@ -40,13 +40,18 @@ const themes = { hell: light, dunkel: { ...light, ...tokens('.dark') } };
 for (const [name, t] of Object.entries(themes)) {
   const backgrounds = {
     surface: parse(t['bg-surface']),
-    elevated: parse(t['bg-surface-elevated'])
+    elevated: parse(t['bg-surface-elevated']),
+    page: parse(t['bg-page']),
+    card: parse(t['bg-card']),
+    'card-quiet': parse(t['bg-card-quiet']),
+    'card-pressed': parse(t['bg-card-pressed'])
   };
+  const solid = Object.entries(backgrounds);
   backgrounds['accent-soft auf surface'] = over(parse(t['accent-soft']), backgrounds.surface);
 
   test(`Kontrast ${name}: Haupt- und Sekundärtext ≥ 7:1 (AAA)`, () => {
     for (const fg of ['text-primary', 'text-secondary']) {
-      for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
+      for (const [bgName, bg] of solid) {
         const r = ratio(parse(t[fg]), bg);
         assert.ok(r >= 7, `${fg} auf ${bgName}: ${r.toFixed(2)}`);
       }
@@ -54,7 +59,7 @@ for (const [name, t] of Object.entries(themes)) {
   });
 
   test(`Linie und Rückmeldung ${name}: die Linie ≥ 3:1, die Rückmeldung ≥ 7:1`, () => {
-    for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
+    for (const [bgName, bg] of solid) {
       const r = ratio(parse(t.mark), bg);
       assert.ok(r >= 3, `mark auf ${bgName}: ${r.toFixed(2)}`);
     }
@@ -75,7 +80,7 @@ for (const [name, t] of Object.entries(themes)) {
   });
 
   test(`Kontrast ${name}: Eingaberahmen & Checkboxen ≥ 3:1`, () => {
-    for (const [bgName, bg] of Object.entries(backgrounds).slice(0, 2)) {
+    for (const [bgName, bg] of solid) {
       const r = ratio(parse(t['border-strong']), bg);
       assert.ok(r >= 3, `border-strong auf ${bgName}: ${r.toFixed(2)}`);
     }

@@ -79,7 +79,7 @@ export default function MonthView({ events, tasks, day, onOpenDay, onSelectTask,
   const wide = rows.some((r) => r.when.startsWith('war'));
   const line = (r) => <Line key={r.key} r={r} wide={wide} onPress={() => (r.task ? onSelectTask(r.task) : onOpenDay(r.date))} />;
   return (
-    <Section title="Kalender" action="Woche planen" onAction={onPlanWeek}>
+    <Section className="card card-quiet" title="Kalender" action="Woche planen" onAction={onPlanWeek}>
       {deadlines.map(line)}
       {deadlines.length === 0 && <p className="row-text">Keine weiteren Fristen.</p>}
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={open ? 'vier-wochen' : undefined} className="word tap -ml-2.5 min-h-[44px]">

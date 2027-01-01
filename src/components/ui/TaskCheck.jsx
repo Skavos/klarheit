@@ -11,7 +11,7 @@ export function Ring({ done = false, size = 22, className = '' }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={`tick shrink-0 overflow-visible ${done ? 'tick-done' : ''} ${className}`}>
       <circle className="fill" cx="12" cy="12" r="11" />
-      <circle cx="12" cy="12" r="10.4" strokeWidth={size > 24 ? 2 : 2.1} />
+      <circle cx="12" cy="12" r="10.4" strokeWidth={size > 24 ? 1.5 : 1.7} />
       <path d="M7.4 12.5l3.2 3.2 6-6.7" />
     </svg>
   );
@@ -69,9 +69,9 @@ export default function TaskCheck({ done = false, onToggle, label, big = false, 
       onClick={handleClick}
       aria-label={label || (done ? 'Als offen markieren' : 'Abhaken')}
       aria-pressed={shownDone}
-      className={`check relative z-10 flex min-h-[48px] w-[44px] shrink-0 items-start justify-start self-stretch ${big ? 'pt-[11px]' : 'pt-[12px]'} ${className}`}
+      className={`check relative z-10 flex min-h-[48px] w-[44px] shrink-0 items-start justify-start self-stretch ${big ? 'pt-[9px]' : 'pl-[2px] pt-[12px]'} ${className}`}
     >
-      <Ring done={shownDone} size={big ? 27 : 22} />
+      <Ring done={shownDone} size={big ? 26 : 22} />
     </button>
   );
 }

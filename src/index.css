@@ -7,14 +7,16 @@
  *
  * Vorbild: die Sehtafel beim Augenarzt. Klarheit heißt scharf sehen.
  *   - Größe sagt, was zählt: für heute Ausgesuchtes groß, was von selbst dasteht normal, der Kalender klein.
- *   - Unter dem Ausgesuchten liegt EINE farbige Linie, wie auf der Tafel. Sonst trennt nur Abstand, keine Linien und Kästen.
+ *   - Kästen nach Wichtigkeit, höchstens zwei je Seite und der Hinweis: Der hellste trägt, was zählt (Heute, Mit Frist), der leise, was
+ *     warten kann (Kalender, Ohne Frist). Auskünfte wie Termine stehen ohne Kasten. Kein Kasten im Kasten.
+ *   - Im wichtigsten Kasten liegt EINE farbige Linie, wie auf der Tafel: darüber Ausgesuchtes, darunter, was von selbst dran ist.
  *   - Schwarz auf Weiß (dunkel: wie der Launcher Calm). Orange ist die Linie und alles, was man antippen kann.
  *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
  *   - Eine Schrift: Commissioner.
- *   - Rund ist nur, was abgehakt oder ausgesucht wird, und das Plus. Alles andere ist eckig oder nur Text.
+ *   - Ganz rund ist, was man abhakt oder aussucht, und das Plus. Flächen haben weiche Ecken, je größer, desto runder.
  *   - Ein Datum hat eines von drei Zeichen, volles Kästchen, leeres Kästchen, Punkt. Form statt Farbe.
  *   - Scharf stellen ist die eine Bewegung: „Tag abschließen“ lässt heute verschwimmen und morgen klar werden, und ist
- *     das letzte Ausgesuchte abgehakt, wird der Satz dazu scharf. Sonst bewegt sich nichts von selbst.
+ *     das letzte Ausgesuchte abgehakt, wird der Satz dazu scharf. Aufgeklapptes gleitet auf. Sonst bewegt sich nichts von selbst.
  *   - Was der Finger trifft, antwortet sofort (press.js): Zeilen werden hinterlegt, Wörter blasser, Knöpfe geben nach.
  *   - Keine Schatten, keine Verläufe.
  *
@@ -24,6 +26,11 @@
   color-scheme: light;
   --bg-surface: #FFFFFF;
   --bg-surface-elevated: #F2F3F2; /* aufgeklappt, gedrückt, gesperrt, Eingabefelder */
+  --bg-page: #F2F3F2; /* hinter den Kästen */
+  --bg-card: #FFFFFF; /* der wichtigste Kasten */
+  --bg-card-quiet: #F9FAF9; /* was warten kann */
+  --bg-card-pressed: #F2F3F2;
+  --edge: 20px; /* Abstand einer Zeile zum Rand ihrer Fläche: so weit reicht das Hinterlegte */
   --bg-toast: #121513;
   --text-toast: #FFFFFF;
   --mark: #E95E12; /* die Linie */
@@ -51,6 +58,10 @@
   color-scheme: dark;
   --bg-surface: #0E1012;
   --bg-surface-elevated: #1B1F22;
+  --bg-page: #0E1012;
+  --bg-card: #1D2125;
+  --bg-card-quiet: #14171A;
+  --bg-card-pressed: #282D31;
   --bg-toast: #E8EAED;
   --text-toast: #0E1012;
   --mark: #F27A33;
@@ -77,13 +88,13 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
-    background-color: var(--bg-surface);
+    background-color: var(--bg-page);
     color: var(--text-primary);
   }
 
   body {
     overscroll-behavior-y: none;
-    background-color: var(--bg-surface);
+    background-color: var(--bg-page);
     color: var(--text-primary);
     /* Ein langer Link (z. B. als Ort eines Termins) macht sonst die ganze Seite breiter als das Handy */
     overflow-wrap: break-word;
@@ -107,6 +118,29 @@
     min-height: calc(100dvh - 4.25rem - env(safe-area-inset-bottom));
   }
 
+  /*
+   * Kästen nach Wichtigkeit: Der hellste hebt sich am meisten ab und trägt, was heute zählt. Der leise kann warten.
+   * Alles ohne Kasten ist nur Auskunft. Sein Text steht auf derselben Kante wie der in den Kästen.
+   */
+  .page {
+    --edge: 16px;
+    --bg-surface-elevated: var(--bg-card);
+    @apply px-[10px];
+  }
+  .plain {
+    padding-inline: var(--edge);
+  }
+  .card {
+    --bg-surface-elevated: var(--bg-card-pressed);
+    background: var(--bg-card);
+    border-radius: 18px;
+    padding: 6px var(--edge) 8px;
+    overflow: clip;
+  }
+  .card-quiet {
+    background: var(--bg-card-quiet);
+  }
+
   /* Zeilen: Abstand statt Linien */
   .rack {
     @apply flex flex-col;
@@ -115,22 +149,25 @@
     @apply relative;
     /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
     hyphens: auto;
-    hyphenate-limit-chars: 12 5 4;
+    hyphenate-limit-chars: 18 5 4;
   }
   .strip:focus-visible,
   .strip :focus-visible {
     outline-offset: -3px;
   }
-  /* Angetippte Zeile: über die ganze Breite hinterlegt, so gehört der Satz sichtbar zu ihr */
+  /* Angetippte Zeile: hinterlegt mit runden Ecken, ohne den Kasten zu durchschneiden. Der Text bleibt an seiner Kante */
   .strip-open {
-    @apply mx-[-20px] bg-elevated px-[20px] sm:mx-[-12px] sm:px-[12px];
+    @apply bg-elevated;
+    border-radius: 12px;
+    margin-inline: calc(8px - var(--edge));
+    padding-inline: calc(var(--edge) - 8px);
   }
   /* Aufgaben unter ihrem Projekt: eingerückt, die angetippte trotzdem über die ganze Breite */
   .steps > .strip {
     padding-left: 16px;
   }
   .steps > .strip-open {
-    @apply pl-[36px] sm:pl-[28px];
+    padding-left: calc(var(--edge) + 8px);
   }
   .row-text {
     @apply pb-3 text-[0.9375rem] leading-snug text-secondary;
@@ -138,18 +175,23 @@
   /* Die Linie der Sehtafel: darüber steht, was heute zählt */
   .chart-line {
     height: 3px;
+    margin: 6px 0;
+    border-radius: 2px;
     background: var(--mark);
   }
   /* Zeichen für ein Datum, überall gleich (DayMark.jsx): voll = Frist, leer = fester Tag, Punkt = Termin */
   .mark-due {
+    border-radius: 3px;
     background: var(--accent-fill);
   }
   .mark-fixed {
+    border-radius: 3px;
     box-shadow: inset 0 0 0 2px var(--border-strong);
   }
   .mark-event {
     width: 5px;
     height: 5px;
+    border-radius: 50%;
     background: var(--text-muted);
   }
   .day-mark {
@@ -172,6 +214,7 @@
   }
   .day-box {
     @apply flex h-[30px] w-[38px] max-w-full items-center justify-center leading-none;
+    border-radius: 9px;
     font-size: min(1rem, 5vw); /* sieben Spalten bleiben auch bei sehr großer Schrift nebeneinander */
   }
   .day-box.mark-due {
@@ -188,17 +231,21 @@
     @apply font-bold text-primary;
   }
   .day-line {
-    width: 30px;
+    width: 24px;
     height: 3px;
+    border-radius: 2px;
     background: var(--mark);
   }
   /* Der eine Hinweis: über die ganze Breite, damit er nicht wie eine Zeile aussieht */
   .notice {
-    @apply mx-[-20px] bg-elevated px-[20px] sm:mx-[-12px] sm:px-[12px];
+    @apply bg-elevated;
+    border-radius: 18px;
+    padding-inline: var(--edge);
   }
   /* Aufgeklapptes auf der Seite: Platz für die Navigation darunter */
   .reveal {
-    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+    scroll-margin-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    animation: unfold 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   /* Umschalter: Gewähltes fett und mit der Linie unterstrichen */
   .thumb {
@@ -214,7 +261,8 @@
 
   /* Typografie */
   .page-title {
-    @apply text-[1.0625rem] font-bold leading-snug text-primary;
+    @apply text-[1.375rem] font-bold leading-tight text-primary;
+    letter-spacing: -0.012em;
   }
   .sheet-title {
     @apply text-[1.375rem] font-bold leading-tight text-primary;
@@ -226,7 +274,7 @@
   /* Für heute ausgesucht: die oberste, größte Reihe */
   .task-big {
     @apply font-bold text-primary;
-    font-size: min(1.625rem, 8.4vw); /* bei sehr großer Schrift nicht mehr als die übrigen Zeilen, sonst bricht jedes Wort */
+    font-size: min(1.5rem, 8vw); /* bei sehr großer Schrift nicht mehr als die übrigen Zeilen, sonst bricht jedes Wort */
     line-height: 1.17;
     letter-spacing: -0.012em;
   }
@@ -236,7 +284,7 @@
 
   /* Eingaben: helle Fläche mit Grundlinie (≥ 3:1) statt Kasten */
   .input {
-    @apply w-full min-h-[48px] border-0 border-b-2 border-strong bg-elevated px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-[var(--mark)] focus:outline-none;
+    @apply rounded-t-lg w-full min-h-[48px] border-0 border-b-2 border-strong bg-elevated px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-[var(--mark)] focus:outline-none;
   }
 
   /* Buttons */
@@ -319,7 +367,7 @@
   /* Abhaken: Der Kreis füllt sich von innen, der Haken zeichnet sich, der Titel wird durchgestrichen, dann rückt der Rest nach */
   .tick circle {
     fill: none;
-    stroke: var(--text-primary);
+    stroke: var(--border-strong);
   }
   .tick .fill {
     fill: var(--accent-fill);
@@ -351,6 +399,12 @@
   }
   .sharpen {
     animation: sharpen 700ms ease-out;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
   }
 }
 @keyframes sharpen {
@@ -399,7 +453,7 @@ button.w-full[data-down]:not(.btn),
 .strip > div > button[data-down]:not(.check) {
   opacity: 1;
   background-color: var(--bg-surface-elevated);
-  box-shadow: -20px 0 var(--bg-surface-elevated), 20px 0 var(--bg-surface-elevated);
+  box-shadow: calc(-1 * var(--edge)) 0 var(--bg-surface-elevated), var(--edge) 0 var(--bg-surface-elevated);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -408,7 +462,8 @@ button.w-full[data-down]:not(.btn),
   .row-out {
     transition: none;
   }
-  .sharpen {
+  .sharpen,
+  .reveal {
     animation: none;
   }
   .btn[data-down],

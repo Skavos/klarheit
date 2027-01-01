@@ -37,13 +37,13 @@ function Search({ tasks, rowProps, onClose }) {
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
       </div>
-      {query.trim() && results.length === 0 && <p className="text-[0.9375rem] text-secondary">Nichts gefunden.</p>}
-      <div className="rack">
+      {query.trim() && results.length === 0 && <p className="plain text-[0.9375rem] text-secondary">Nichts gefunden.</p>}
+      <div className={results.length > 0 && query.trim() ? 'card rack' : ''}>
         {results.slice(0, MAX_RESULTS).map((task) => (
           <TaskRow key={task.id} {...rowProps(task)} search showList />
         ))}
       </div>
-      {results.length > MAX_RESULTS && <p className="text-sm text-secondary">Und {results.length - MAX_RESULTS} weitere. Ein genaueres Wort hilft.</p>}
+      {results.length > MAX_RESULTS && <p className="plain text-sm text-secondary">Und {results.length - MAX_RESULTS} weitere. Ein genaueres Wort hilft.</p>}
     </div>
   );
 }
@@ -127,7 +127,7 @@ export default function ListView({ tasks, projectNames, searching, onCloseSearch
 
   const section = (id, title) =>
     lists[id].length > 0 && (
-      <Section title={title}>
+      <Section className={`card ${id === 'due' ? '' : 'card-quiet'}`} title={title}>
         <div className="rack">
           {lists[id].map(({ task, project, steps, next }) =>
             project ? (
@@ -148,17 +148,17 @@ export default function ListView({ tasks, projectNames, searching, onCloseSearch
   const inside = opened ? lists[drawer].slice(0, drawer === 'done' ? doneLimit : undefined) : [];
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-2.5">
       {lists.due.length === 0 && lists.free.length === 0 && (
-        <p className="text-[0.9375rem] leading-relaxed text-secondary">Hier ist gerade nichts. Mit + schreibst du etwas auf.</p>
+        <p className="plain text-[0.9375rem] leading-relaxed text-secondary">Hier ist gerade nichts. Mit + schreibst du etwas auf.</p>
       )}
       {section('due', 'Mit Frist')}
       {section('free', 'Ohne Frist')}
-      <button type="button" onClick={onNewProject} className="word -ml-2.5 -mt-2 self-start">
+      <button type="button" onClick={onNewProject} className="word ml-1.5 self-start">
         Neues Projekt
       </button>
 
-      <div>
+      <div className="plain">
         {DRAWERS.filter((d) => lists[d.id].length > 0).map((d) => (
           <Drawer key={d.id} label={d.label} tasks={lists[d.id]} onOpen={() => openDrawer(d.id)} />
         ))}

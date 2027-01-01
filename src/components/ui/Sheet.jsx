@@ -111,7 +111,7 @@ export default function Sheet({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full flex-col border-t border-subtle bg-surface sm:border ${
+        className={`flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface sm:rounded-2xl ${
           SIZES[size]
         } ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
       >

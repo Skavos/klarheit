@@ -1,4 +1,4 @@
-import { addDays, buildDays, byDate, dayParts, daysBetween, deadlineOf, isActiveFocusToday, isDeferred, isUpcomingFocus, seriesLead, toISODate } from './dates.js';
+import { addDays, buildDays, byDate, dayParts, daysBetween, deadlineOf, formatDate, isActiveFocusToday, isDeferred, isUpcomingFocus, parseISO, seriesLead, toISODate } from './dates.js';
 import { seriesDayAfter } from './caldav.js';
 
 /*
@@ -99,39 +99,88 @@ export function anyDue(tasks, day) {
   return tasks.some((t) => t.status !== 'done' && t.dueDate && t.dueDate <= day);
 }
 
-/**
- * „Weitere Fristen“: was eine Frist hat und weder an diesem Tag noch bis `shownUntil` unter „Nächste Tage“ steht, die
- * früheste zuerst. Auch Überfälliges und was für heute weggelegt ist, sonst sähe ein Tag damit aus wie ein freier.
- * Eine Wiederholung kommt von selbst wieder; hier steht nur eine, die offen blieb.
- */
-export function moreDeadlines(tasks, day = toISODate(), shownUntil = day) {
+/** Was an einem kommenden Tag gezeichnet wird: 'due' volles Kästchen, 'fixed' leeres, '' nichts. Eine Frist geht vor. */
+const markOf = (onIt, date) => (onIt.some(({ task }) => task.dueDate === date) ? 'due' : onIt.length > 0 ? 'fixed' : '');
+
+/** Offene Fristen, die nicht an diesem Tag auf der Seite stehen, die früheste zuerst. Auch Überfälliges und Weggelegtes. */
+function otherDeadlines(tasks, day) {
   const goals = new Map(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.dueDate]));
   return tasks
     .filter((t) => t.dueDate && !['done', 'someday'].includes(t.status) && !onDay(t, day))
-    .filter((t) => !(t.hasRecurrence && t.dueDate > day))
-    .filter((t) => !(t.dueDate > day && t.dueDate <= shownUntil && onDay(t, t.dueDate)))
     // Hat das Projekt dieselbe Frist, genügt das Projekt
     .filter((t) => goals.get(t.projectId) !== t.dueDate)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
+export const CALENDAR_WEEKS = 4;
+
 /**
- * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', due: 'Miete überweisen', tasks: 'Auto putzen' }]
- * `due`: was an diesem Tag seine Frist hat, `tasks`: alles Übrige
+ * Der Kalender auf der ersten Seite: vier Wochen ab dem Montag dieser Woche.
+ * [{ date, text, label, past, current, opens, mark, hasEvent }]. `day` ist der Tag, um den es auf der Seite geht: Was an ihm
+ * dran ist, steht schon darüber. Gezeichnet werden nur Fristen von ihm.
  */
+export function calendarDays(events, tasks, day = toISODate(), today = toISODate()) {
+  const monday = addDays(day, -((parseISO(day).getDay() + 6) % 7));
+  return buildDays(events, monday, CALENDAR_WEEKS * 7).map(({ date, events: dayEvents }) => {
+    const past = date < day;
+    const onIt = past ? [] : tasksOnDay(tasks, date, today);
+    const mark = markOf(onIt, date);
+    const hasEvent = !past && dayEvents.length > 0;
+    const number = Number(date.slice(8));
+    return {
+      date,
+      text: number === 1 ? `1.${Number(date.slice(5, 7))}.` : String(number),
+      label: [formatDate(date, { weekday: true, today }), mark === 'due' && 'Frist', mark === 'fixed' && 'Fester Tag', hasEvent && 'Termin'].filter(Boolean).join(', '),
+      past,
+      current: date === day,
+      opens: date > day,
+      mark: date === day && mark !== 'due' ? '' : mark,
+      hasEvent
+    };
+  });
+}
+
+const DEADLINES = 2;
+
+/**
+ * Unter dem Kalender in Worten, der Reihe nach: verstrichene Fristen, der nächste Tag, die nächsten Fristen.
+ * Zwei Fristen, und alle vom nächsten Tag. [{ key, date, when: 'Fr 19', text, mark, task? }]
+ */
+export function comingUp(events, tasks, day = toISODate(), { today = toISODate(), above = [] } = {}) {
+  const next = addDays(day, 1);
+  const when = (date) => {
+    if (date < today) return `war ${formatDate(date, { today })}`;
+    if (date === today && day === today) return 'heute';
+    if (date >= addDays(today, 7)) return formatDate(date, { today });
+    const { weekday, day: number } = dayParts(date);
+    return `${weekday.slice(0, 2)} ${number}`;
+  };
+  // Was ab morgen von selbst wiederkommt, ist keine Frist, an die man denken muss, außer es ist gleich so weit
+  const open = otherDeadlines(tasks, day).filter((t) => !above.includes(t.id) && !(t.hasRecurrence && t.dueDate > next));
+  const deadlines = open.filter((t, i) => i < DEADLINES || t.dueDate === next).map((task) => ({ key: task.id, date: task.dueDate, when: when(task.dueDate), text: task.title, mark: 'due', task }));
+
+  const onIt = tasksOnDay(tasks, next, today).filter(({ task }) => task.dueDate !== next);
+  const inWords = daysInWords(events, onIt.map(({ task }) => task), next, 1, today)[0];
+  const tomorrow = [
+    inWords.events && { key: 'termine', date: next, when: when(next), text: inWords.events, mark: 'event' },
+    inWords.tasks && { key: 'aufgaben', date: next, when: when(next), text: inWords.tasks, mark: 'fixed', ...(onIt.length === 1 ? { task: onIt[0].task } : {}) }
+  ].filter(Boolean);
+  return [...deadlines.filter((d) => d.date < next), ...tomorrow, ...deadlines.filter((d) => d.date >= next)];
+}
+
+/** Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }] */
 export function daysInWords(events, tasks, fromIso, count = 3, today = toISODate()) {
   return buildDays(events, fromIso, count).map(({ date, events: dayEvents }) => {
     const { day, weekday } = dayParts(date);
-    const onIt = tasksOnDay(tasks, date, today).map(({ task }) => task);
-    const titles = (list) => list.map((t) => t.title).join(', ');
     return {
       date,
       day: `${weekday.slice(0, 2)} ${day}`,
       events: dayEvents
         .map((ev) => (ev.allDay || !ev.startTime ? ev.title : `${ev.startTime.replace(/^0/, '')}\u00a0${ev.title}`))
         .join(', '),
-      due: titles(onIt.filter((t) => t.dueDate === date)),
-      tasks: titles(onIt.filter((t) => t.dueDate !== date))
+      tasks: tasksOnDay(tasks, date, today)
+        .map(({ task }) => task.title)
+        .join(', ')
     };
   });
 }

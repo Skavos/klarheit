@@ -155,6 +155,15 @@ test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', ()
   assert.deepEqual(rowNote(task({ goalDate: '2027-01-07' }), { today }), rowNote(task({ dueDate: '2027-01-07' }), { today }));
   for (const f of ['goalDate', 'dueDate']) assert.equal(note({ [f]: '2027-01-07' }, { group: 'due', above: '2027-01-07' }), '');
   assert.equal(note({ dueDate: '2027-01-05' }, { group: 'due', above: '2027-01-07' }), '5. Jan.');
+  // Auf der ersten Seite sagt das Wort, warum sie von selbst dasteht, und das Zeichen ist überall dasselbe
+  const full = (fields, opts) => rowNote(task(fields), { today, ...opts });
+  assert.deepEqual(full({ dueDate: today }, { reason: 'due' }), { text: 'Frist', strong: true, mark: 'due' });
+  for (const reason of ['start', 'series']) assert.deepEqual(full({ startDate: today }, { reason }), { text: 'Fester Tag', mark: 'fixed' });
+  assert.equal(note({ startDate: today, dueDate: '2026-12-22' }, { reason: 'start' }), 'Frist 22. Dez.', 'eine Frist geht vor');
+  assert.equal(full({ dueDate: '2026-12-18' }).mark, 'due');
+  assert.equal(full({ startDate: '2026-12-16' }, { group: 'comes' }).mark, 'fixed');
+  assert.equal(full({ dueDate: '2026-12-16' }, { group: 'comes' }).mark, 'due');
+  assert.equal(full({}, { left: today }).mark, undefined, 'kein Datum, das noch gilt');
   // Unter dem Projekt und schon verplant: Der Tag steht da, aber nie statt einer eigenen Frist
   const inProject = { group: 'due', above: '2027-01-07' };
   assert.equal(note({ goalDate: '2027-01-07', startDate: '2026-12-16' }, inProject), 'kommt Mi.');

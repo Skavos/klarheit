@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { world, L } from './helpers/dav.js';
-import { addDays, toISODate } from '../src/utils/dates.js';
+import { DAYS_AHEAD, addDays, toISODate } from '../src/utils/dates.js';
 import { migrateQueue, addOp } from '../src/utils/sync.js';
 
 const today = toISODate();
@@ -407,4 +407,15 @@ test('Warteschlange aus der alten Version wird übernommen', () => {
   assert.deepEqual(queue.map((o) => [o.key, o.action, o.href]), [['task:a', 'put', '/x/a.ics'], ['task:b', 'put', '/x/b.ics'], ['task:c', 'delete', '/x/c.ics'], ['event:d', 'put', '']]);
   assert.equal(migrateQueue(queue).length, 4);
   assert.deepEqual(addOp(addOp([], { kind: 'task', id: 'n', action: 'put' }), { kind: 'task', id: 'n', action: 'delete' }), []);
+});
+
+test('Termine reichen bis zum letzten Tag im Kalender, sonst sähe er dort frei aus', async () => {
+  const w = await world();
+  for (const ahead of [20, DAYS_AHEAD, DAYS_AHEAD + 10]) {
+    const day = compact(addDays(today, ahead));
+    await w.server.put(`${L.personal}${ahead}.ics`, [`UID:${ahead}`, `SUMMARY:in ${ahead}`, `DTSTART;VALUE=DATE:${day}`, `DTEND;VALUE=DATE:${compact(addDays(today, ahead + 1))}`], 'VEVENT');
+  }
+  const a = w.device();
+  await a.sync();
+  assert.deepEqual(a.data().events.map((e) => e.title).sort(), ['in 20', `in ${DAYS_AHEAD}`]);
 });

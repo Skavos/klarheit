@@ -1,5 +1,6 @@
 import React from 'react';
 import { Ring } from './TaskCheck';
+import { Note } from './DayMark';
 import { rowNote } from '../../utils/why';
 import { LIST_NAMES } from '../../utils/today';
 
@@ -19,9 +20,7 @@ export default function PickRow({ task, picked, disabled = false, projectName = 
     >
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 py-[11px] pr-3.5">
         <span className="min-w-0 flex-[1_1_9rem] break-words text-[1.0625rem] leading-snug text-primary">{task.title}</span>
-        {note.text && (
-          <span className={`text-[0.9375rem] tabular-nums ${note.strong ? 'font-semibold text-primary' : 'font-normal text-muted'} ${note.name ? 'max-w-[40%] truncate' : 'shrink-0'}`}>{note.text}</span>
-        )}
+        <Note note={note} />
       </span>
       <Ring done={picked} className="mt-[11px]" />
     </button>

@@ -396,8 +396,8 @@ export function sortEvents(a, b) {
 }
 
 /** Lückenlose Tagesliste (inkl. freier Tage) für Tageskarten */
-// So weit reichen die geladenen Termine vollständig (Nextcloud liefert 14 Tage, der letzte nur angefangen)
-export const DAYS_AHEAD = 13;
+// So weit werden Termine geladen: bis zum letzten Tag im Kalender, auch wenn die Seite sonntags schon morgen zeigt
+export const DAYS_AHEAD = 28;
 
 export function buildDays(events, fromIso, count) {
   const days = [];

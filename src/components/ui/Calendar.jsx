@@ -1,5 +1,6 @@
 import React from 'react';
 import Section from './Section';
+import { Note } from './DayMark';
 import { formatDate, formatDurationHours, eventTimeState, toISODate, addDays, minutesNow } from '../../utils/dates';
 
 const PRIMARY_CAL = /^(personal|persönlich|privat)$/i;
@@ -59,8 +60,12 @@ export function EventList({ events, onSelectEvent, showCalendarName, emptyText =
   );
 }
 
+/** Rechts im Kalender: warum sie an diesem Tag steht, mit demselben Zeichen wie überall */
+const dayNote = (task, date, reason) =>
+  task.dueDate === date ? { text: 'Frist', strong: true, mark: 'due' } : { text: reason === 'important' ? 'Ausgesucht' : 'Fester Tag', mark: 'fixed' };
+
 /**
- * Kommende Tage mit Terminen UND Aufgaben („Nächste Tage“). `onAdd`: für diesen Tag etwas Neues.
+ * Kommende Tage mit Terminen UND Aufgaben („Kalender“). `onAdd`: für diesen Tag etwas Neues.
  * days: [{ date, events, bookedMinutes, tasks: [{ task, reason }] }]
  */
 export function DayList({ days, onSelectEvent, onSelectTask, onAdd, showCalendarName }) {
@@ -105,9 +110,10 @@ export function DayList({ days, onSelectEvent, onSelectTask, onAdd, showCalendar
                     {...(onSelectTask ? { type: 'button', onClick: () => onSelectTask(task) } : {})}
                     className={`strip flex w-full flex-wrap items-stretch text-left ${onSelectTask ? 'hover:bg-elevated' : ''}`}
                   >
-                    <span className="flex w-14 shrink-0 items-center text-sm text-secondary">{reason === 'due' && 'Frist'}</span>
-                    <span className="flex min-h-[48px] min-w-0 flex-[1_1_8rem] items-center py-2 text-base leading-snug text-primary">
-                      <span className="min-w-0 break-words">{task.title}</span>
+                    <span className="w-14 shrink-0" />
+                    <span className="flex min-h-[48px] min-w-0 flex-1 flex-wrap items-baseline gap-x-3 py-3 text-base leading-snug text-primary">
+                      <span className="min-w-0 flex-[1_1_8rem] break-words">{task.title}</span>
+                      <Note note={dayNote(task, day.date, reason)} />
                     </span>
                   </Tag>
                   );

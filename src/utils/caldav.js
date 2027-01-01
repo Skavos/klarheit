@@ -1,4 +1,4 @@
-import { toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor, seriesLead } from './dates.js';
+import { DAYS_AHEAD, toISODate, addDays, daysBetween, toCalDavUtcStamp, seriesAnchor, seriesLead } from './dates.js';
 
 export const RECURRENCE_OPTIONS = [
   { value: '', label: 'Nie' },
@@ -1171,7 +1171,7 @@ export function serializeEventToVeventIcs(ev) {
 export async function pullAllFromNextcloud(config) {
   const today = toISODate();
   const rangeStart = addDays(today, -1);
-  const rangeEnd = addDays(today, 14);
+  const rangeEnd = addDays(today, DAYS_AHEAD + 1); // der letzte Tag kommt womöglich nur angefangen
   const failed = [];
   let firstError = null;
   const guarded = (href, promise) =>

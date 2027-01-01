@@ -3,7 +3,7 @@ import { X, ChevronRight } from 'lucide-react';
 import TaskRow from './TaskRow';
 import DayEvents from './DayEvents';
 import { EventList } from './ui/Calendar';
-import NextDays from './NextDays';
+import MonthView from './MonthView';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
 import Suggestions, { togglePick } from './Suggestions';
@@ -151,16 +151,15 @@ export default function TodayView({
   );
 
   // Wie im Tagesfenster entscheidet der jeweilige Tag: Ausgesuchtes kann später noch eine Frist haben.
-  const nextDays = <NextDays events={events} tasks={tasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onSelectTask={onSelectTask} onPlanWeek={onPlanWeek} above={offered} />;
+  const calendar = <MonthView events={events} tasks={tasks} day={day} onOpenDay={onOpenUpcoming} onSelectTask={onSelectTask} onPlanWeek={onPlanWeek} above={offered} />;
 
   const alsoSection = fixed.length > 0 && (
-    <Section title="Außerdem">
-      <div className="rack">
-        {fixed.map(({ task }) => (
-          <TaskRow key={task.id} {...rowProps(task)} />
-        ))}
-      </div>
-    </Section>
+    // Ohne Überschrift: Die Linie trennt es vom Ausgesuchten, und rechts steht, warum es dasteht
+    <section aria-label="Von selbst dran" className="rack">
+      {fixed.map(({ task, reason }) => (
+        <TaskRow key={task.id} {...rowProps(task)} reason={reason} />
+      ))}
+    </section>
   );
 
   // Tag ist abgeschlossen: nur noch, was morgen zählt
@@ -181,7 +180,7 @@ export default function TodayView({
         </Section>
         <div className="chart-line" />
         {alsoSection}
-        {nextDays}
+        {calendar}
       </div>
     );
   }
@@ -235,7 +234,7 @@ export default function TodayView({
 
       {alsoSection}
 
-      {nextDays}
+      {calendar}
 
       {/* Eilt nie: steht deshalb unten und nicht vor den Aufgaben */}
       {prompt === 'backup' && (

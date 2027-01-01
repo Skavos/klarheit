@@ -3,6 +3,7 @@ import { Repeat } from 'lucide-react';
 import TaskCheck from './ui/TaskCheck';
 import LinkText from './ui/LinkText';
 import OtherDay from './ui/OtherDay';
+import DayMark, { Note } from './ui/DayMark';
 import { MetaRow, MetaItem } from './ui/Meta';
 import { useReveal } from '../hooks/useReveal';
 import { useOpenRow } from '../hooks/useOpenRow';
@@ -25,6 +26,7 @@ export default function TaskRow({
   search = false,
   above = '', // Frist, die schon darüber beim Projekt steht
   showList = false, // Liste dazuschreiben, wenn sie nicht aus der Überschrift hervorgeht
+  reason = '', // warum sie von selbst auf der ersten Seite steht: 'due' | 'start' | 'series'
   forDay = '', // Tag, um den es gerade geht, wenn nicht heute (Tag ist abgeschlossen)
   onToggleDone,
   onSelect,
@@ -43,7 +45,7 @@ export default function TaskRow({
   const asleep = task.status === 'someday';
   const from = isDone ? task.originList : task.status;
   const list = showList && LIST_NAMES[from] !== LIST_NAMES.next ? LIST_NAMES[from] : '';
-  const note = rowNote(task, { today, forDay, group, search, above, list, projectName });
+  const note = rowNote(task, { today, forDay, group, search, above, list, projectName, reason });
 
   const act = (fn) => {
     setOpened(false);
@@ -80,14 +82,17 @@ export default function TaskRow({
           </p>
           {big ? (
             <MetaRow expanded={open} className="!text-[0.9375rem]">
-              {note.text && !note.name && <MetaItem strong>{note.text}</MetaItem>}
+              {note.text && !note.name && (
+                <MetaItem strong>
+                  {note.text}
+                  {note.mark && <DayMark kind={note.mark} />}
+                </MetaItem>
+              )}
               {task.whenWhere?.trim() && <MetaItem>{task.whenWhere.trim()}</MetaItem>}
               {projectName && <MetaItem>{projectName}</MetaItem>}
             </MetaRow>
           ) : (
-            note.text && (
-              <span className={`text-[0.9375rem] tabular-nums ${note.strong ? 'font-semibold text-primary' : 'text-muted'} ${note.name ? 'max-w-[40%] truncate' : 'shrink-0'}`}>{note.text}</span>
-            )
+            <Note note={note} />
           )}
         </div>
       </div>

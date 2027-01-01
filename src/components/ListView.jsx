@@ -5,6 +5,7 @@ import { useCloseRow } from '../hooks/useOpenRow';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
+import { Note } from './ui/DayMark';
 import { toISODate } from '../utils/dates';
 import { LIST_NAMES, listByProject } from '../utils/today';
 import { rowNote, whereNow } from '../utils/why';
@@ -54,7 +55,7 @@ function ProjectBlock({ project, steps, next, today, forDay, rowProps, onSelect,
     <div className="py-2">
       <button type="button" onClick={() => onSelect(project)} aria-label={`${project.title}, Projekt öffnen`} className="flex min-h-[44px] w-full flex-wrap items-baseline gap-x-3 py-[11px] text-left hover:bg-elevated">
         <span className="min-w-0 flex-[1_1_9rem] break-words text-[1.0625rem] font-bold leading-snug text-primary">{project.title}</span>
-        {note.text && <span className="shrink-0 text-[0.9375rem] font-semibold tabular-nums text-primary">{note.text}</span>}
+        <Note note={note} />
       </button>
       {steps.length > 0 ? (
         <div className="rack steps">
@@ -77,7 +78,7 @@ function ProjectBlock({ project, steps, next, today, forDay, rowProps, onSelect,
   );
 }
 
-/** Seltenes am Ende: Name und was darin liegt, wie bei „Nächste Tage“. Ein Tipp öffnet es als Fenster. */
+/** Seltenes am Ende: Name und was darin liegt, ohne hineinzuschauen. Ein Tipp öffnet es als Fenster. */
 function Drawer({ label, tasks, onOpen }) {
   return (
     <button type="button" onClick={onOpen} aria-label={`${label} öffnen`} className="flex min-h-[44px] w-full items-baseline gap-3 py-[11px] text-left text-[0.9375rem] leading-snug hover:bg-elevated">

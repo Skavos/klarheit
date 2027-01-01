@@ -60,7 +60,7 @@ function AppShell() {
   const [capturePreset, setCapturePreset] = useState(null);
   const [focusPickerOpen, setFocusPickerOpen] = useState(false);
   const [searching, setSearching] = useState(false);
-  const [upcomingDay, setUpcomingDay] = useState(''); // „Nächste Tage“, aufgeschlagen bei diesem Tag
+  const [upcomingDay, setUpcomingDay] = useState(''); // „Kalender“, aufgeschlagen bei diesem Tag
   const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [weekPlanOpen, setWeekPlanOpen] = useState(false); // 'resume': da weiter, wo man aufgehört hat
   const [tidyOpen, setTidyOpen] = useState(false);

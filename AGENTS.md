@@ -39,34 +39,36 @@ Persönliche PWA für **einen** Nutzer (Android, GitHub Pages): Tagesplan, Aufga
 Der Nutzer hat diese Begriffe selbst festgelegt (Ausnahme: „Irgendwann“ hieß „Später“, siehe `docs/ENTSCHEIDUNGEN.md`). Keine neuen dazuerfinden, sie waren früher das Hauptproblem.
 - **Eine Aufgabe** hat Titel, Beschreibung, **Für heute ausgesucht**, **Frist**, **Fester Tag**, Wann und wo, Liegt in, bei Bedarf Projekt und Wiederholung. Überall dieselben Wörter und dieselbe Reihenfolge, beim Anlegen wie beim Bearbeiten. Mehr Zeitwörter gibt es nicht.
 - **Ausgesucht:** höchstens drei, gilt genau einen Tag und ändert weder Frist noch festen Tag. Offenes geht über Nacht von selbst in die Liste und wird am nächsten Tag **einmal** wieder vorgeschlagen, danach nicht mehr eigens. Nur nahe und gerade verstrichene Fristen kommen weiter vor.
-- **Von selbst auf „Heute“** („Außerdem“, klein darunter) steht nur, was an genau diesem Tag seine Frist, seinen festen Tag oder seine Wiederholung hat. Alles andere liegt in der Liste (`today.js`).
+- **Von selbst auf „Heute“** (ohne Überschrift unter der orangen Linie) steht nur, was an genau diesem Tag seine Frist, seinen festen Tag oder seine Wiederholung hat. Alles andere liegt in der Liste (`today.js`).
 - **Frist:** bis wann es wirklich fertig sein muss. Sie ändert sich nur, wenn man sie in der Aufgabe ändert. **Fester Tag:** nur, wenn es an genau diesem Tag dran ist.
 - **Heute nicht:** ein Tipp, keine Frage nach einem anderen Tag. **Anderer Tag** ändert immer nur den festen Tag, bei Serien nur dieses eine Mal.
 - **Vorschläge:** fünf auf einmal, überall dieselben (`suggestions`): offen geblieben, nahe Fristen, Neues, dann reihum der Rest. Was schon einen späteren Tag hat, kommt erst mit „Andere zeigen“ und sagt es („kommt Mo.“, `plannedLater`). Nichts wird vorausgewählt, und morgens wird nur einmal gefragt.
 - **Eine Liste:** „Mit Frist“ und „Ohne Frist“, beides ganz offen, nie „weitere“. Was zu einem Projekt gehört, steht eingerückt unter seinem Namen, an der Stelle seiner frühesten Frist (`listByProject`). Am Ende je eine Zeile mit Vorschau: Warten, Kommt von selbst, Irgendwann, Erledigte. Ein Tipp öffnet sie als Fenster. Neues landet dort, einsortieren muss man nichts. `Inbox` und `Next Actions` aus Nextcloud stehen hier zusammen, umsortiert wird dort nichts.
-- **Irgendwann** (im Code `someday`) ist Someday/Maybe: kommt nie von selbst auf „Heute“ oder „Nächste Tage“, auch nicht mit Datum. Wird etwas ausgesucht, liegt es danach in der Liste.
+- **Irgendwann** (im Code `someday`) ist Someday/Maybe: kommt nie von selbst auf „Heute“ oder in den Kalender, auch nicht mit Datum. Wird etwas ausgesucht, liegt es danach in der Liste.
 - **Projekt:** hat nur eine Frist. Seine Aufgaben ohne eigene Frist zeigen die des Projekts (`withGoalDates`), gespeichert wird das nicht. Dazu gehört nur, was man zugeordnet hat.
 - **Tag abschließen:** ab 18 Uhr und nach dem letzten Termin, spätestens 21 Uhr. Erledigtes ansehen, aussuchen, was morgen zählt. Danach geht es überall um morgen, auch in der Liste und bei „+“ (`shownDay` in `App.jsx`). Wer es auslässt, bekommt die Vorschläge am Morgen. Der Nutzer mag das sehr. Kein Knopf, der immer dasteht.
-- **Woche planen** (auf „Heute“ bei „Nächste Tage“) und **Aufräumen** (bei „Liste“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
+- **Woche planen** (auf „Heute“ beim Kalender) und **Aufräumen** (bei „Liste“) bleiben schlank, aber sie bleiben: Sie waren schon einmal gestrichen und haben gefehlt.
 - **Höchstens ein Hinweis** auf „Heute“ (`pickPrompt`): Tag abschließen, was sich mit einer neuen Fassung geändert hat, Sicherung. Sonst keine Anstöße.
-- Weitere Wörter: Liste, Warten, Außerdem, Nächste Tage, Weitere Fristen, Suchen, Sicherung, Abgleichen, Darstellung.
+- Weitere Wörter: Liste, Warten, Kalender, Suchen, Sicherung, Abgleichen, Darstellung.
 
 ## Bedienung
 - „Heute“ passt an einem normalen Tag auf einen Bildschirm (412 × 830). Ein Scrollen um ein paar Punkte stört, lieber eine Zeile weniger. Volle Tage und große Schrift scrollen, statt etwas zu verstecken.
 - **Man muss der Logik trauen können** (auf Wunsch): Ein Tipp auf eine Aufgabe klappt sie auf und sagt in einem Satz, warum sie auf „Heute“ steht oder wann sie kommt (`whyHere` in `why.js`, Tag für Tag nachgerechnet). Oben steht auf jeder Seite, wann zuletzt abgeglichen wurde oder wie viele Änderungen noch warten (`syncLine.js`), nie „Abgeglichen“, solange etwas aussteht.
-- Feste Reihenfolge auf „Heute“: Hinweis, Termine, Ausgesuchtes (oder die Frage „Was zählt heute?“), Außerdem, Nächste Tage, Weitere Fristen. Die Navigation unten ist immer da.
-- **Weitere Fristen** (auf Wunsch, `moreDeadlines`): klein unter „Nächste Tage“, höchstens zwei Zeilen, auch Überfälliges, Weggelegtes und Projekte, aber nichts, was schon weiter oben steht. „Nichts fällig“ und „Erledigt, was heute zählt.“ stehen nur da, wenn keine Frist bis heute offen ist (`anyDue`), sonst „Ausgesuchtes erledigt.“
+- Feste Reihenfolge auf „Heute“: Hinweis, Termine, Ausgesuchtes (oder die Frage „Was zählt heute?“), die Linie, was von selbst dran ist, Kalender. Mehr Gruppen gibt es nicht, fünf waren nicht zu verstehen. Die Navigation unten ist immer da.
+- **Kalender** (auf Wunsch, `MonthView.jsx`, `calendarDays`): vier Wochen ab Montag, ein Tipp öffnet den Tag. Darunter in Worten (`comingUp`): verstrichene Fristen, morgen, die nächsten Fristen, höchstens zwei Fristen und alle von morgen, auch Weggelegtes und Projekte, aber nichts, was schon weiter oben steht. Termine werden für alle gezeichneten Tage geladen (`DAYS_AHEAD`), sonst sähen Tage frei aus.
+- „Nichts fällig“ und „Erledigt, was heute zählt.“ stehen nur da, wenn keine Frist bis heute offen ist (`anyDue`), sonst „Ausgesuchtes erledigt.“
 - Aktionen stehen als Wort da, nicht als Symbol zum Raten. Kein Stern. Eine Aktion, die es einmal gibt, darf nicht je nach Zustand verschwinden.
-- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor, die eigene und die vom Projekt sehen gleich aus. Steht die Frist schon beim Projekt darüber, steht dort der feste Tag („kommt Mo.“). Alles Weitere steht in der aufgeklappten Zeile, dazu drei Aktionen: „Heute“ oder „Heute nicht“, „Anderer Tag“ (in „Irgendwann“ stattdessen „In die Liste“), „Bearbeiten“. Seltenes (nach „Irgendwann“ legen, Löschen) steht unter „Bearbeiten“ und in „Aufräumen“. Der Kreis links heißt immer „erledigt“, der rechts „ausgesucht“. Es ist immer nur eine offen.
+- Eine Aufgabe ist eine Zeile, rechts steht höchstens eine Angabe (`rowNote`), eine Frist geht vor, die eigene und die vom Projekt sehen gleich aus. Betrifft sie ein Datum, steht ihr Zeichen dahinter. Steht die Frist schon beim Projekt darüber, steht dort der feste Tag („kommt Mo.“). Alles Weitere steht in der aufgeklappten Zeile, dazu drei Aktionen: „Heute“ oder „Heute nicht“, „Anderer Tag“ (in „Irgendwann“ stattdessen „In die Liste“), „Bearbeiten“. Seltenes (nach „Irgendwann“ legen, Löschen) steht unter „Bearbeiten“ und in „Aufräumen“. Der Kreis links heißt immer „erledigt“, der rechts „ausgesucht“. Es ist immer nur eine offen.
 - Termine stehen kurz da, eine Zeile je Termin, ein Tipp zeigt Ende und Ort. Uhrzeiten müssen lesbar sein.
 - **Eingetipptes geht nie verloren:** Entwürfe bleiben über Schließen und Neuladen, Zutippen lässt sich zurücknehmen, neue Versionen übernehmen nie mitten im Tippen (`main.jsx`).
 - Notizen gehören nach Obsidian, Erinnerungen macht Tasks.org. Beides nicht nachbauen.
 
 ## Gestaltung „Sehtafel“
 Regeln und Farben stehen oben in `src/index.css`, das ist die einzige Quelle.
-- Größe sagt, was zählt: Für heute Ausgesuchtes groß, was von selbst dasteht normal, die nächsten Tage klein.
+- Größe sagt, was zählt: Für heute Ausgesuchtes groß, was von selbst dasteht normal, der Kalender klein.
 - Unter dem Ausgesuchten liegt eine einzige orange Linie, wie auf der Tafel beim Augenarzt. Sonst trennt nur Abstand, keine Linien zwischen Zeilen, keine Kästen.
 - Schwarz ist Text und Hauptaktion. Orange ist die Linie und alles, was man antippen kann, nie etwas Versäumtes. Rot nur für Löschen und Störungen.
+- **Drei Zeichen für ein Datum** (`DayMark.jsx`), überall gleich und immer ganz rechts: volles Kästchen = Frist, leeres = fester Tag, Punkt = Termin. Die Form unterscheidet sie, nicht die Farbe. Mehr kommen nicht dazu, und außer im Kalender steht immer das Wort oder der Tag dabei.
 - Eine Schrift: Commissioner. Rund ist nur, was man abhakt oder aussucht, und das Plus.
 - Scharf stellen ist die eine Bewegung: beim „Tag abschließen“ verschwimmt heute und morgen wird klar (`refocus.js`), und nach dem letzten Ausgesuchten wird der Satz dazu scharf. Sonst bewegt sich nichts von selbst. Was der Finger trifft, antwortet sofort (`press.js`). Kein Ton.
 - Dunkel passt zum Launcher Calm, nichts blitzt beim Wechseln hell auf.

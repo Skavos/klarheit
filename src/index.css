@@ -6,12 +6,13 @@
  * Design-Tokens, einzige Quelle.
  *
  * Vorbild: die Sehtafel beim Augenarzt. Klarheit heißt scharf sehen.
- *   - Größe sagt, was zählt: für heute Ausgesuchtes groß, was von selbst dasteht normal, die nächsten Tage klein.
+ *   - Größe sagt, was zählt: für heute Ausgesuchtes groß, was von selbst dasteht normal, der Kalender klein.
  *   - Unter dem Ausgesuchten liegt EINE farbige Linie, wie auf der Tafel. Sonst trennt nur Abstand, keine Linien und Kästen.
  *   - Schwarz auf Weiß (dunkel: wie der Launcher Calm). Orange ist die Linie und alles, was man antippen kann.
  *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
  *   - Eine Schrift: Commissioner.
  *   - Rund ist nur, was abgehakt oder ausgesucht wird, und das Plus. Alles andere ist eckig oder nur Text.
+ *   - Ein Datum hat eines von drei Zeichen, volles Kästchen, leeres Kästchen, Punkt. Form statt Farbe.
  *   - Scharf stellen ist die eine Bewegung: „Tag abschließen“ lässt heute verschwimmen und morgen klar werden, und ist
  *     das letzte Ausgesuchte abgehakt, wird der Satz dazu scharf. Sonst bewegt sich nichts von selbst.
  *   - Was der Finger trifft, antwortet sofort (press.js): Zeilen werden hinterlegt, Wörter blasser, Knöpfe geben nach.
@@ -136,6 +137,58 @@
   }
   /* Die Linie der Sehtafel: darüber steht, was heute zählt */
   .chart-line {
+    height: 3px;
+    background: var(--mark);
+  }
+  /* Zeichen für ein Datum, überall gleich (DayMark.jsx): voll = Frist, leer = fester Tag, Punkt = Termin */
+  .mark-due {
+    background: var(--accent-fill);
+  }
+  .mark-fixed {
+    box-shadow: inset 0 0 0 2px var(--border-strong);
+  }
+  .mark-event {
+    width: 5px;
+    height: 5px;
+    background: var(--text-muted);
+  }
+  .day-mark {
+    @apply ml-2 inline-flex shrink-0 items-center justify-center self-center;
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  .day-mark > .mark-due,
+  .day-mark > .mark-fixed {
+    width: 100%;
+    height: 100%;
+  }
+  /* Kalender: Zahl im Kästchen, darunter Punkt oder Linie. Die ganze Zelle ist antippbar */
+  .day-cell {
+    @apply flex min-h-[44px] flex-col items-center justify-center gap-[3px] tabular-nums text-secondary;
+  }
+  .day-cell > :last-child {
+    flex: none;
+    min-height: 5px;
+  }
+  .day-box {
+    @apply flex h-[30px] w-[38px] max-w-full items-center justify-center leading-none;
+    font-size: min(1rem, 5vw); /* sieben Spalten bleiben auch bei sehr großer Schrift nebeneinander */
+  }
+  .day-box.mark-due {
+    @apply font-bold text-on-accent;
+  }
+  .day-box.mark-fixed {
+    @apply font-semibold text-primary;
+  }
+  .day-past {
+    @apply text-muted;
+    opacity: 0.6;
+  }
+  .day-current {
+    @apply font-bold text-primary;
+  }
+  .day-line {
+    width: 30px;
     height: 3px;
     background: var(--mark);
   }

@@ -1,33 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import Sheet from './ui/Sheet';
 import Segmented from './ui/Segmented';
-import Field from './ui/Field';
-import AutoTextarea from './ui/AutoTextarea';
-import DateField from './ui/DateField';
-import Chip, { ChipRow } from './ui/Chip';
-import { Rows, DateRow, SelectRow, SwitchRow, TextRow } from './ui/Rows';
+import NameFields from './ui/NameFields';
+import TaskFields from './TaskFields';
 import { EventFields, useEventDraft } from './EventSheet';
 import { writeDraft } from '../hooks/useDraft';
-import { LIST_OPTIONS, WHEN_WHERE_HINT, pickedLabel, recurrenceOptions } from './TaskSheet';
-import { toISODate, dayInWords, formatDate } from '../utils/dates';
-import { onDay } from '../utils/today';
+import { dayInWords, toISODate } from '../utils/dates';
 
 const MODES = [
   { value: 'task', label: 'Aufgabe' },
   { value: 'event', label: 'Termin' }
 ];
 
-/** Wird es ein Projekt, sagt das auch der Umschalter. */
-const PROJECT_MODES = [{ ...MODES[0], label: 'Projekt' }, MODES[1]];
-
-const SAVE_LABEL = { next: 'In die Liste', projects: 'Projekt anlegen', waiting: 'In „Warten“', someday: 'In „Irgendwann“' };
-
 const EMPTY = { title: '', details: '', isFocus: false, startDate: '', dueDate: '', whenWhere: '', status: '', projectId: '', rrule: '' };
 
 /**
- * Ein Tipp auf + öffnet dieses Fenster. Dieselben Angaben wie in der Aufgabe: das Häufige als Knöpfe,
- * unter „Mehr“ alles als Zeilen.
- * day: der Tag, den die erste Seite zeigt (nach „Tag abschließen“ morgen); dafür sucht der erste Knopf aus.
+ * Ein Tipp auf + öffnet diese Seite: dieselben Angaben wie bei einer bestehenden Aufgabe, nichts davon muss sein.
+ * day: der Tag, für den ausgesucht wird (nach „Tag abschließen“ morgen).
  * preset: { mode, title, details, status, projectId, isFocus, startDate, dueDate, rrule, heading, eventDate, event }
  * (event: Entwurf eines Termins, der weitergeschrieben wird)
  * (title: vorausgefüllt, z. B. beim Teilen aus einer anderen App)
@@ -35,8 +24,6 @@ const EMPTY = { title: '', details: '', isFocus: false, startDate: '', dueDate: 
 export default function CaptureSheet({ open, onClose, onDiscard, preset = null, projects = [], calendars = [], nextcloudConnected, day, onAddTask, onAddEvent }) {
   const [mode, setMode] = useState('task');
   const [draft, setDraft] = useState(EMPTY);
-  const [showMore, setShowMore] = useState(false);
-  const [picking, setPicking] = useState(''); // '' | 'startDate' | 'dueDate'
   const set = (patch) => setDraft((prev) => ({ ...prev, ...patch }));
 
   const eventDraft = useEventDraft({ active: open, restored: preset?.event || null, defaultDate: preset?.eventDate || '', calendars });
@@ -45,8 +32,6 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     if (!open) return;
     setMode(preset?.mode || 'task');
     setDraft(Object.fromEntries(Object.entries(EMPTY).map(([key, empty]) => [key, preset?.[key] || empty])));
-    setShowMore(Boolean(preset?.details || preset?.rrule || preset?.whenWhere));
-    setPicking('');
   }, [open, preset]);
 
   // Was noch nicht gespeichert ist. Das Vorausgefüllte zählt mit: Auch ein geteilter Text soll nicht verschwinden
@@ -59,8 +44,8 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
   useEffect(() => writeDraft('neu', unsaved || null));
 
   const today = toISODate();
-  const { title, details, isFocus, startDate, dueDate, whenWhere, projectId, rrule } = draft;
-  // Ohne eigene Wahl in die Liste, sortieren muss man nichts. Der Knopf sagt, wohin es geht.
+  const { title, details, isFocus, startDate, dueDate, projectId, rrule } = draft;
+  // Ohne eigene Wahl in die Liste, sortieren muss man nichts
   const status = draft.status && draft.status !== 'inbox' ? draft.status : 'next';
   const isProject = status === 'projects';
   const goalDate = (!isProject && projects.find((p) => p.id === projectId)?.dueDate) || '';
@@ -68,13 +53,11 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
 
   // Der Titel zieht mit um, wenn aus der Aufgabe doch ein Termin wird
   const switchMode = (next) => {
+    if (next === mode) return;
     if (next === 'event') eventDraft.set({ title });
     else set({ title: eventDraft.draft.title || '' });
     setMode(next);
   };
-
-  const setStart = (value) => set({ startDate: value });
-  const setPicked = (on) => set({ isFocus: on, ...(on && draft.status === 'someday' ? { status: 'next' } : {}) });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -88,127 +71,51 @@ export default function CaptureSheet({ open, onClose, onDiscard, preset = null, 
     onClose();
   };
 
-  const canSubmit = mode === 'event' ? eventDraft.valid : Boolean(title.trim());
-
-  const dateChip = (key, label, value) => (
-    <Chip active={Boolean(value)} aria-expanded={picking === key} aria-pressed={undefined} onClick={() => setPicking(picking === key ? '' : key)}>
-      {value ? `${label}: ${dayInWords(value, today)}` : label}
-    </Chip>
-  );
-
   return (
     <Sheet
       open={open}
+      page
       onClose={() => {
         // Versehentlich zugetippt? Der Text ist nicht weg, die Rückmeldung holt ihn zurück
         if (unsaved) onDiscard?.(unsaved);
         onClose();
       }}
       title={heading}
+      head={!preset?.heading && !isProject && <Segmented options={MODES} value={mode} onChange={switchMode} label="Art" />}
       as="form"
       formProps={{ onSubmit: handleSubmit }}
       footer={
-        <div className="flex items-center justify-between gap-3">
-          {mode === 'task' ? (
-            <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="btn btn-ghost -ml-4">
-              {showMore ? 'Weniger' : 'Mehr'}
-            </button>
-          ) : (
-            <span />
-          )}
-          <button type="submit" disabled={!canSubmit} className="btn btn-primary">
-            {mode === 'event' ? 'Termin speichern' : onDay({ ...draft, status, hasRecurrence: Boolean(rrule), focusDate: day }, day) && !isProject ? (day === today ? 'Auf „Heute“' : 'Für morgen') : SAVE_LABEL[status]}
-          </button>
-        </div>
+        <button type="submit" disabled={mode === 'event' ? !eventDraft.valid : !title.trim()} className="btn btn-primary w-full">
+          Hinzufügen
+        </button>
       }
     >
-      {!preset?.heading && <Segmented options={isProject ? PROJECT_MODES : MODES} value={mode} onChange={switchMode} label="Art" />}
-
       {mode === 'event' ? (
         <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} autoFocusTitle />
       ) : (
         <>
-          <Field label="Titel">
-            {(id) => (
-              <AutoTextarea
-                key={`title-${mode}`}
-                id={id}
-                singleLine
-                value={title}
-                onChange={(v) => set({ title: v })}
-                onEnter="submit"
-                placeholder={isProject ? 'Was soll am Ende fertig sein?' : 'Was ist zu tun?'}
-                autoFocus
-                className="input"
-              />
-            )}
-          </Field>
-
-          {showMore ? (
-            <>
-              <Field label="Beschreibung">
-                {(id) => <AutoTextarea id={id} minRows={2} value={details} onChange={(v) => set({ details: v })} className="input leading-relaxed" />}
-              </Field>
-              <Rows>
-                {!isProject && <SwitchRow label={pickedLabel({}, today, day)} checked={isFocus} onChange={setPicked} />}
-                <DateRow label="Frist" value={dueDate} empty={goalDate ? `Vom Projekt: ${formatDate(goalDate)}` : 'Keine Frist'} onChange={(v) => set({ dueDate: v })} />
-                {!isProject && <DateRow label="Fester Tag" empty="Keiner" value={startDate} clearable={!(rrule && !dueDate)} onChange={setStart} />}
-                {!isProject && <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => set({ whenWhere: v })} />}
-                <SelectRow label="Liegt in" value={status} options={LIST_OPTIONS} onChange={(v) => set({ status: v, ...(v === 'someday' ? { isFocus: false } : {}) })} />
-                {!isProject && projects.length > 0 && (
-                  <SelectRow
-                    label="Projekt"
-                    value={projectId}
-                    options={[{ value: '', label: 'Keines' }, ...projects.map((p) => ({ value: p.id, label: p.title }))]}
-                    onChange={(v) => set({ projectId: v })}
-                  />
-                )}
-                {!isProject && (
-                  <SelectRow
-                    label="Wiederholt sich"
-                    value={rrule}
-                    options={recurrenceOptions(rrule)}
-                    onChange={(v) => set({ rrule: v, ...(v && !startDate && !dueDate ? { startDate: today } : {}) })}
-                  />
-                )}
-              </Rows>
-            </>
-          ) : (
-            <div className="space-y-3.5">
-              <ChipRow>
-                {!isProject && (
-                  <Chip active={isFocus} onClick={() => setPicked(!isFocus)}>
-                    {day === today ? 'Heute' : 'Morgen'}
-                  </Chip>
-                )}
-                {dateChip('dueDate', 'Frist', dueDate)}
-                {!isProject && dateChip('startDate', 'Fester Tag', startDate)}
-              </ChipRow>
-              {picking && (
-                <DateField
-                  key={picking}
-                  mode="pick"
-                  label={picking === 'startDate' ? 'Fester Tag' : 'Frist'}
-                  skipToday={picking === 'startDate'}
-                  value={draft[picking]}
-                  onChange={(d) => {
-                    if (!d) return;
-                    if (picking === 'startDate') setStart(d);
-                    else set({ dueDate: d });
-                    setPicking('');
-                  }}
-                  onClear={
-                    draft[picking]
-                      ? () => {
-                          set({ [picking]: '' });
-                          setPicking('');
-                        }
-                      : undefined
-                  }
-                />
-              )}
-            </div>
-          )}
+          <NameFields
+            title={title}
+            onTitle={(v) => set({ title: v })}
+            onEnter="submit"
+            placeholder={isProject ? 'Was soll am Ende fertig sein?' : 'Was ist zu tun?'}
+            autoFocus
+            details={details}
+            onDetails={(v) => set({ details: v })}
+          />
+          <TaskFields
+            value={{ ...draft, status, goalDate }}
+            projects={projects}
+            picked={isFocus}
+            pickedLabel={`Für ${dayInWords(day, today)} ausgesucht`}
+            onPicked={(on) => set({ isFocus: on, ...(on && draft.status === 'someday' ? { status: 'next' } : {}) })}
+            onDue={(v) => set({ dueDate: v })}
+            onStart={(v) => set({ startDate: v })}
+            onWhenWhere={(v) => set({ whenWhere: v })}
+            onProject={(v) => set({ projectId: v })}
+            onRepeat={(v) => set({ rrule: v, ...(v && !startDate && !dueDate ? { startDate: today } : {}) })}
+            onStatus={(v) => set({ status: v, ...(v === 'someday' ? { isFocus: false } : {}) })}
+          />
         </>
       )}
     </Sheet>

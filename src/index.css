@@ -5,84 +5,86 @@
 /*
  * Design-Tokens, einzige Quelle.
  *
- * Vorbild: die Sehtafel beim Augenarzt. Klarheit heißt scharf sehen.
- *   - Größe sagt, was zählt: für heute Ausgesuchtes groß, was von selbst dasteht normal, der Kalender klein.
- *   - Kästen nach Wichtigkeit, höchstens zwei je Seite und der Hinweis: Der hellste trägt, was zählt (Heute, Mit Frist), der leise, was
- *     warten kann (Kalender, Ohne Frist). Auskünfte wie Termine stehen ohne Kasten. Kein Kasten im Kasten.
- *   - Im wichtigsten Kasten liegt EINE farbige Linie, wie auf der Tafel: darüber Ausgesuchtes, darunter, was von selbst dran ist.
- *   - Schwarz auf Weiß (dunkel: wie der Launcher Calm). Orange ist die Linie und alles, was man antippen kann.
- *     Nie für Versäumtes. Rot nur für Löschen und Störungen.
- *   - Eine Schrift: Commissioner.
- *   - Ganz rund ist, was man abhakt oder aussucht, und das Plus. Flächen haben weiche Ecken, je größer, desto runder.
- *   - Ein Datum hat eines von drei Zeichen, volles Kästchen, leeres Kästchen, Punkt. Form statt Farbe.
- *   - Scharf stellen ist die eine Bewegung: „Tag abschließen“ lässt heute verschwimmen und morgen klar werden, und ist
- *     das letzte Ausgesuchte abgehakt, wird der Satz dazu scharf. Aufgeklapptes gleitet auf. Sonst bewegt sich nichts von selbst.
+ * Oben steht, wann: der Tag und seine Woche auf grauem Grund. Darunter liegt ein weißes Blatt mit dem, was an dem Tag ist.
+ *   - Schwarz auf Weiß. Gefüllt ist nur, was man tut, aussucht oder gewählt hat.
+ *   - Orange heißt Frist und sonst nichts, immer mit der Fahne. Kräftig wird das Wort erst, wenn sie heute oder vorbei ist.
+ *     Rot nur für Löschen und Störungen.
+ *   - Im Kalender zwei Zeichen: Fahne = Frist, Punkt = etwas eingetragen. In Zeilen steht immer das Wort dabei.
+ *   - Eine Schrift: Instrument Sans. Größe und Stärke ordnen, nicht Kästen und Linien.
+ *   - Auf dem Blatt stehen Zeilen, nur mit feinen Linien dazwischen. Angaben, die zusammengehören, liegen in einer grauen Gruppe.
+ *   - Ganz rund ist, was man abhakt, aussucht oder antippt (Kreis, Plus, Tag). Flächen haben weiche Ecken, je größer, desto runder.
+ *   - Scharf stellen ist die eine große Bewegung: „Tag abschließen“ lässt heute verschwimmen und morgen klar werden, und ist das
+ *     letzte Ausgesuchte abgehakt, wird der Satz dazu scharf. Sonst gleitet nur, was seinen Platz wechselt.
  *   - Was der Finger trifft, antwortet sofort (press.js): Zeilen werden hinterlegt, Wörter blasser, Knöpfe geben nach.
  *   - Keine Schatten, keine Verläufe.
  *
- * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext und Aktionen ≥ 4,5:1, Umrisse und Linie ≥ 3:1.
+ * Kontraste (tests/contrast.test.js): Text ≥ 7:1, Nebentext, Fristen und Aktionen ≥ 4,5:1, Umrisse und Fahne ≥ 3:1.
  */
 :root {
   color-scheme: light;
-  --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #F2F3F2; /* aufgeklappt, gedrückt, gesperrt, Eingabefelder */
-  --bg-page: #F2F3F2; /* hinter den Kästen */
-  --bg-card: #FFFFFF; /* der wichtigste Kasten */
-  --bg-card-quiet: #F9FAF9; /* was warten kann */
-  --bg-card-pressed: #F2F3F2;
-  --edge: 20px; /* Abstand einer Zeile zum Rand ihrer Fläche: so weit reicht das Hinterlegte */
-  --bg-toast: #121513;
+  --bg-page: #E6E8EC; /* Kopf: Tag und Woche */
+  --bg-surface: #FFFFFF; /* das Blatt und jedes Fenster */
+  --bg-surface-elevated: #F2F3F5; /* Gruppen und Eingabefelder */
+  --bg-segment: #FFFFFF; /* gewählte Seite eines Umschalters */
+  --press: rgba(23, 24, 28, 0.06); /* unter dem Finger */
+  --soft: rgba(23, 24, 28, 0.065); /* runde Knöpfe, Umschalter */
+  --bg-toast: #25272D;
   --text-toast: #FFFFFF;
-  --mark: #E95E12; /* die Linie */
-  --border-subtle: rgba(18, 21, 19, 0.14);
-  --border-strong: #6A706C;
-  --border-strong-rgb: 106 112 108;
-  --text-primary: #121513;
-  --text-secondary: #3F4542;
-  --text-muted: #5B615E;
-  --accent-fill: #121513;
-  --accent-fill-rgb: 18 21 19;
-  --accent-text: #B23F00;
-  --accent-soft: rgba(233, 94, 18, 0.14);
+  --mark: #DD5600; /* die Fahne */
+  --due: #B04100; /* das Wort dazu, wenn die Frist heute oder vorbei ist */
+  --border-subtle: rgba(23, 24, 28, 0.11);
+  --border-strong: #7C7F89;
+  --border-strong-rgb: 124 127 137;
+  --text-primary: #17181C;
+  --text-secondary: #44474F;
+  --text-muted: #5F626B;
+  --accent-fill: #17181C;
+  --accent-fill-rgb: 23 24 28;
+  --accent-text: #17181C;
+  --accent-soft: rgba(23, 24, 28, 0.1);
   --warning: #5E3C00;
   --warning-soft: rgba(94, 60, 0, 0.1);
-  --danger: #A0102E;
-  --danger-rgb: 160 16 46;
-  --danger-fill: #A0102E;
-  --danger-soft: rgba(160, 16, 46, 0.08);
+  --danger: #C02036;
+  --danger-rgb: 192 32 54;
+  --danger-fill: #C02036;
+  --danger-soft: rgba(192, 32, 54, 0.08);
   --text-on-accent: #FFFFFF;
-  --scrim: rgba(18, 21, 19, 0.5);
+  --scrim: rgba(15, 16, 20, 0.38);
+  --edge: 20px; /* vom Text bis zum Rand seiner Fläche: So weit reicht das Hinterlegte */
+  --lead: min(3.25rem, 19vw); /* Spalte links: Kreis, Uhrzeit, Zeichen */
+  --py: 13px;
 }
 
 .dark {
   color-scheme: dark;
-  --bg-surface: #0E1012;
-  --bg-surface-elevated: #1B1F22;
-  --bg-page: #0E1012;
-  --bg-card: #1D2125;
-  --bg-card-quiet: #14171A;
-  --bg-card-pressed: #282D31;
-  --bg-toast: #E8EAED;
-  --text-toast: #0E1012;
-  --mark: #F27A33;
-  --border-subtle: rgba(232, 234, 237, 0.16);
-  --border-strong: #878D93;
-  --border-strong-rgb: 135 141 147;
-  --text-primary: #E8EAED;
-  --text-secondary: #C3C7CC;
-  --text-muted: #A3A8AE;
-  --accent-fill: #E8EAED;
-  --accent-fill-rgb: 232 234 237;
-  --accent-text: #FFA56B;
-  --accent-soft: rgba(242, 122, 51, 0.16);
+  --bg-page: #08090A;
+  --bg-surface: #191B1F;
+  --bg-surface-elevated: #25282D;
+  --bg-segment: #4A4D55;
+  --press: rgba(255, 255, 255, 0.07);
+  --soft: rgba(255, 255, 255, 0.09);
+  --bg-toast: #E9E9EE;
+  --text-toast: #17181C;
+  --mark: #FF8B38;
+  --due: #FFA663;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: #858994;
+  --border-strong-rgb: 133 137 148;
+  --text-primary: #F2F2F5;
+  --text-secondary: #C9CBD2;
+  --text-muted: #A5A8B2;
+  --accent-fill: #F2F2F5;
+  --accent-fill-rgb: 242 242 245;
+  --accent-text: #F2F2F5;
+  --accent-soft: rgba(255, 255, 255, 0.13);
   --warning: #E3B563;
   --warning-soft: rgba(227, 181, 99, 0.12);
-  --danger: #FF8FA6;
-  --danger-rgb: 255 143 166;
-  --danger-fill: #FF8FA6;
-  --danger-soft: rgba(255, 143, 166, 0.1);
-  --text-on-accent: #0E1012;
-  --scrim: rgba(0, 0, 0, 0.7);
+  --danger: #FF8194;
+  --danger-rgb: 255 129 148;
+  --danger-fill: #FF8194;
+  --danger-soft: rgba(255, 129, 148, 0.1);
+  --text-on-accent: #141519;
+  --scrim: rgba(0, 0, 0, 0.6);
 }
 
 @layer base {
@@ -96,272 +98,584 @@
     overscroll-behavior-y: none;
     background-color: var(--bg-page);
     color: var(--text-primary);
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    letter-spacing: -0.006em;
     /* Ein langer Link (z. B. als Ort eines Termins) macht sonst die ganze Seite breiter als das Handy */
     overflow-wrap: break-word;
+  }
+
+  button {
+    touch-action: manipulation;
   }
 
   /* sonst lässt der Browser darunter ein paar Pixel Luft, und die Abstände stimmen nicht überein */
   textarea {
     display: block;
   }
+  ::placeholder {
+    color: var(--text-muted) !important;
+    opacity: 1;
+  }
 
   :focus-visible {
     outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
-
+  /* Beim Tippen zeigt schon die Schreibmarke, wo man ist */
+  textarea:focus-visible,
+  input:is([type='text'], [type='search'], [type='url'], [type='password']):focus-visible {
+    outline: none;
+  }
 }
 
 @layer components {
-  /* Füllt den Bildschirm genau bis zur Navigation: „Heute“ soll ohne Scrollen auskommen */
-  .page-height {
-    min-height: calc(100dvh - 4.25rem - env(safe-area-inset-bottom));
-  }
-
-  /*
-   * Kästen nach Wichtigkeit: Der hellste hebt sich am meisten ab und trägt, was heute zählt. Der leise kann warten.
-   * Alles ohne Kasten ist nur Auskunft. Sein Text steht auf derselben Kante wie der in den Kästen.
-   */
+  /* ---------- Seite: grauer Kopf, weißes Blatt ---------- */
   .page {
-    --edge: 16px;
-    --bg-surface-elevated: var(--bg-card);
-    @apply px-[10px];
+    @apply mx-auto flex w-full max-w-xl flex-col;
+    min-height: 100dvh;
   }
-  .plain {
-    padding-inline: var(--edge);
+  .when {
+    position: relative;
+    z-index: 20;
+    background: var(--bg-page);
+    padding: calc(20px + env(safe-area-inset-top)) var(--edge) 2px;
   }
-  .card {
-    --bg-surface-elevated: var(--bg-card-pressed);
-    background: var(--bg-card);
-    border-radius: 18px;
-    padding: 6px var(--edge) 8px;
-    overflow: clip;
+  /* Die runden Ecken des Blatts gehören zum Kopf: So bleiben sie stehen, wenn der Inhalt darunter rollt */
+  .when::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(100% - 0.5px);
+    height: 28px;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 28px 28px, transparent 27.5px, var(--bg-page) 28px) 0 0 / 28px 28px no-repeat,
+      radial-gradient(circle at 0 28px, transparent 27.5px, var(--bg-page) 28px) 100% 0 / 28px 28px no-repeat;
   }
-  .card-quiet {
-    background: var(--bg-card-quiet);
+  .what {
+    @apply flex flex-1 flex-col bg-surface;
+    padding: 8px var(--edge) calc(5.5rem + env(safe-area-inset-bottom)); /* unten Platz für die Navigation */
+  }
+  @media (min-height: 46em) {
+    .when {
+      position: sticky;
+      top: 0;
+    }
+  }
+  /* Aufgezogen schiebt der Finger im Kopf den Kalender wieder zu, statt die Seite darunter zu rollen */
+  .when-wide {
+    touch-action: pinch-zoom;
+  }
+  /* Vier Wochen brauchen mehr Höhe, sonst bliebe für den Tag darunter nichts übrig */
+  @media (max-height: 50em) {
+    .when-wide {
+      position: relative;
+    }
+  }
+  .top {
+    @apply flex items-start gap-1.5;
   }
 
-  /* Zeilen: Abstand statt Linien */
-  .rack {
+  /* ---------- Schrift ---------- */
+  .page-title {
+    @apply font-bold text-primary;
+    font-size: min(2.375rem, 11.5vw);
+    line-height: 1.08;
+    letter-spacing: -0.032em;
+    text-wrap: balance;
+  }
+  .page-sub {
+    @apply text-muted;
+    margin-top: 3px;
+  }
+  .sheet-title {
+    @apply font-bold leading-tight text-primary;
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+  }
+  .mini-title {
+    @apply font-bold leading-tight text-primary;
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+  }
+  .section-title {
+    @apply font-bold leading-tight text-primary;
+    font-size: 1.25rem;
+    letter-spacing: -0.018em;
+  }
+  .label {
+    @apply text-[0.9375rem] font-semibold leading-snug text-muted;
+  }
+  /* Der Titel einer Aufgabe auf ihrer eigenen Seite */
+  .big-title {
+    @apply font-bold text-primary;
+    font-size: min(1.5rem, 8vw);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+  .note {
+    @apply text-[0.9375rem] leading-snug text-muted;
+  }
+  .empty {
+    @apply px-4 text-center text-muted;
+    font-size: 1.25rem;
+    padding-block: 40px;
+    text-wrap: balance;
+  }
+
+  /* ---------- Zeilen ---------- */
+  .rows {
     @apply flex flex-col;
   }
-  .strip {
-    @apply relative;
+  .row {
+    @apply relative flex w-full items-start text-left;
     /* lange deutsche Wörter trennen statt mitten im Wort umbrechen */
     hyphens: auto;
     hyphenate-limit-chars: 18 5 4;
   }
-  .strip:focus-visible,
-  .strip :focus-visible {
-    outline-offset: -3px;
+  /* Feine Linie vom Text bis zum Rand, nach der letzten Zeile keine */
+  .row::after {
+    content: '';
+    position: absolute;
+    left: var(--cut, var(--lead));
+    right: calc(-1 * var(--edge));
+    bottom: 0;
+    height: 1px;
+    background: var(--border-subtle);
   }
-  /* Angetippte Zeile: hinterlegt mit runden Ecken, ohne den Kasten zu durchschneiden. Der Text bleibt an seiner Kante */
-  .strip-open {
-    @apply bg-elevated;
-    border-radius: 12px;
-    margin-inline: calc(8px - var(--edge));
-    padding-inline: calc(var(--edge) - 8px);
+  .rows > .row:last-child::after,
+  .rows > .project:last-child > .row:last-child::after {
+    display: none;
   }
-  /* Aufgaben unter ihrem Projekt: eingerückt, die angetippte trotzdem über die ganze Breite */
-  .steps > .strip {
-    padding-left: 16px;
-  }
-  .steps > .strip-open {
-    padding-left: calc(var(--edge) + 8px);
+  /* Die ganze Zeile ist antippbar, Kreis, Plus und Links liegen darüber */
+  .hit {
+    @apply absolute inset-0;
   }
   .row-text {
-    @apply pb-3 text-[0.9375rem] leading-snug text-secondary;
+    @apply pointer-events-none relative min-w-0 flex-1;
+    padding: var(--py) 0;
   }
-  /* Die Linie der Sehtafel: darüber steht, was heute zählt */
-  .chart-line {
-    height: 3px;
-    margin: 6px 0;
-    border-radius: 2px;
-    background: var(--mark);
+  .hit:focus-visible,
+  .press:focus-visible {
+    outline-offset: -2px;
   }
-  /* Zeichen für ein Datum, überall gleich (DayMark.jsx): voll = Frist, leer = fester Tag, Punkt = Termin */
-  .mark-due {
-    border-radius: 3px;
+  .lead {
+    @apply flex shrink-0 items-center text-muted;
+    width: var(--lead);
+  }
+  .title {
+    @apply block text-primary;
+    overflow-wrap: anywhere;
+  }
+  .picked .title {
+    font-weight: 600;
+  }
+  .done .title {
+    @apply text-muted;
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+  .sub {
+    @apply flex flex-wrap text-[0.9375rem] text-muted;
+    gap: 0 12px;
+    margin-top: 2px;
+    line-height: 1.35;
+  }
+  .sub > span {
+    @apply inline-flex max-w-full items-center gap-[5px];
+  }
+  .hot {
+    color: var(--due);
+    font-weight: 600;
+  }
+  .flag {
+    stroke: var(--mark);
+    fill: var(--mark);
+  }
+  /* Termin: links die Uhrzeit, rechts leise der Ort */
+  .rail {
+    @apply shrink-0 tabular-nums;
+    min-width: var(--lead);
+    padding-right: 8px;
+    white-space: nowrap;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+  .rail-quiet {
+    @apply text-muted;
+    font-weight: 550;
+  }
+  .event {
+    @apply items-baseline;
+    min-height: 44px;
+    padding-block: 11px;
+  }
+  .aside {
+    @apply ml-auto shrink-0 truncate pl-3 text-[0.9375rem] text-muted;
+    max-width: 45%;
+  }
+  /* Eine Zeile, die etwas tut */
+  .act {
+    @apply items-center font-semibold text-accent;
+    min-height: 50px;
+  }
+  .act > .lead {
+    color: inherit;
+  }
+  .act:disabled {
+    @apply text-muted;
+  }
+  /* Aufgaben unter ihrem Projekt: eingerückt */
+  .project > .row + .row {
+    padding-left: min(1.625rem, 8vw);
+    --cut: calc(var(--lead) + min(1.625rem, 8vw));
+  }
+  .pie circle {
+    fill: none;
+    stroke: var(--accent-fill);
+    stroke-width: 1.8;
+  }
+  .pie .pie-rest {
+    fill: var(--accent-soft);
+    stroke: none;
+  }
+  .pie path {
+    fill: var(--accent-fill);
+  }
+  /* Rundes Plus oder Haken am Ende einer Zeile: aussuchen */
+  .add {
+    @apply grid shrink-0 place-items-center rounded-full;
+    width: 30px;
+    height: 30px;
+    background: var(--soft);
+    color: var(--accent-text);
+  }
+  .add-on {
+    background: var(--accent-fill);
+    color: var(--text-on-accent);
+  }
+
+  /* ---------- Gruppe: Angaben, die zusammengehören ---------- */
+  .box {
+    @apply bg-elevated;
+    --edge: 16px;
+    --lead: min(2.25rem, 11vw);
+    border-radius: 18px;
+    padding: 0 var(--edge);
+    overflow: clip;
+  }
+  /* Ist es zu eng für beides (große Schrift), rutscht der Wert unter den Namen */
+  .field {
+    @apply relative flex w-full flex-wrap items-center text-left;
+    min-height: 50px;
+    padding-block: 5px;
+  }
+  .box > * + *::before {
+    content: '';
+    position: absolute;
+    left: var(--cut, var(--lead));
+    right: calc(-1 * var(--edge));
+    top: 0;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+  .box > * {
+    position: relative;
+  }
+  .box > .row::after {
+    display: none;
+  }
+  .box > .row + *::before {
+    left: 0;
+  }
+  .plain-box {
+    --cut: 0px;
+  }
+  .value {
+    @apply flex-1 pl-3 text-right text-muted;
+    min-width: 6.5rem;
+  }
+  .value-set {
+    @apply text-primary;
+    font-weight: 550;
+  }
+  .switch {
+    @apply ml-auto shrink-0 rounded-full;
+    width: 52px;
+    height: 32px;
+    padding: 3px;
+    background: var(--border-strong);
+    transition: background-color 180ms;
+  }
+  .switch > span {
+    @apply block rounded-full bg-white;
+    width: 26px;
+    height: 26px;
+    transition: translate 180ms;
+  }
+  [aria-checked='true'] > .switch {
     background: var(--accent-fill);
   }
-  .mark-fixed {
-    border-radius: 3px;
-    box-shadow: inset 0 0 0 2px var(--border-strong);
+  [aria-checked='true'] > .switch > span {
+    translate: 20px 0;
+    background: var(--text-on-accent);
   }
-  .mark-event {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--text-muted);
+
+  /* ---------- Kalender oben: eine Woche, aufgezogen vier ---------- */
+  .week-head,
+  .week-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .day-mark {
-    @apply ml-2 inline-flex shrink-0 items-center justify-center self-center;
-    width: 0.8rem;
-    height: 0.8rem;
+  .week-head > span {
+    @apply pb-1 text-center font-medium text-muted;
+    font-size: min(0.8125rem, 3.8vw);
   }
-  .day-mark > .mark-due,
-  .day-mark > .mark-fixed {
-    width: 100%;
-    height: 100%;
+  .calendar {
+    margin-inline: -9px;
+    overflow: clip;
   }
-  /* Kalender: Zahl im Kästchen, darunter Punkt oder Linie. Die ganze Zelle ist antippbar */
-  .day-cell {
-    @apply flex min-h-[44px] flex-col items-center justify-center gap-[3px] tabular-nums text-secondary;
+  .week-days {
+    height: 232px;
+    transition: translate 300ms cubic-bezier(0.2, 0.85, 0.25, 1), height 300ms cubic-bezier(0.2, 0.85, 0.25, 1);
   }
-  .day-cell > :last-child {
-    flex: none;
-    min-height: 5px;
+  .calendar-week > .week-days {
+    height: 58px;
+    translate: 0 calc(var(--week) * -58px);
   }
-  .day-box {
-    @apply flex h-[30px] w-[38px] max-w-full items-center justify-center leading-none;
-    border-radius: 9px;
-    font-size: min(1rem, 5vw); /* sieben Spalten bleiben auch bei sehr großer Schrift nebeneinander */
+  .calendar-week > .week-head {
+    position: relative;
+    z-index: 1;
+    background: var(--bg-page);
   }
-  .day-box.mark-due {
-    @apply font-bold text-on-accent;
+  .day {
+    @apply flex flex-col items-center;
+    height: 58px;
+    padding-top: 2px;
   }
-  .day-box.mark-fixed {
-    @apply font-semibold text-primary;
+  .day > b {
+    @apply grid place-items-center rounded-full tabular-nums text-primary;
+    width: 42px;
+    height: 42px;
+    font-size: min(1.25rem, 5.6vw); /* sieben Spalten bleiben auch bei sehr großer Schrift nebeneinander */
+    font-weight: 550;
+    letter-spacing: 0;
   }
-  .day-past {
+  .day-weekend > b {
+    @apply text-muted;
+    font-weight: 450;
+  }
+  .day-today > b {
+    @apply text-primary;
+    font-weight: 700;
+  }
+  .day-past > b {
     @apply text-muted;
     opacity: 0.6;
   }
-  .day-current {
+  .day-picked > b {
+    background: var(--accent-fill);
+    color: var(--text-on-accent);
+    font-weight: 650;
+    opacity: 1;
+  }
+  .day-signs {
+    @apply flex items-center justify-center;
+    gap: 3px;
+    height: 11px;
+  }
+  .day-signs > i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+  .pull {
+    @apply relative grid w-full place-items-center text-muted;
+    height: 30px;
+  }
+  .pull::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0 -10px;
+  }
+
+  /* ---------- Navigation ---------- */
+  .tabs {
+    @apply fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-surface;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+  .tab {
+    @apply flex items-center justify-center gap-[9px] text-muted;
+    height: 54px;
+    font-size: min(1rem, 4.6vw);
+    font-weight: 550;
+  }
+  .tab-on {
     @apply font-bold text-primary;
   }
-  .day-line {
-    width: 24px;
-    height: 3px;
-    border-radius: 2px;
-    background: var(--mark);
+  .tab-on svg:not(.day-sign) {
+    stroke-width: 2.6;
   }
-  /* Der eine Hinweis: über die ganze Breite, damit er nicht wie eine Zeile aussieht */
+  .day-sign rect {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+  }
+  .day-sign text {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0;
+    fill: currentColor;
+  }
+  .tab-on .day-sign rect {
+    fill: currentColor;
+  }
+  .tab-on .day-sign text {
+    fill: var(--bg-surface);
+  }
+  .plus {
+    @apply grid shrink-0 place-items-center rounded-full bg-focus text-on-accent;
+    width: 58px;
+    height: 58px;
+  }
+
+  /* ---------- Eingaben ---------- */
+  .input {
+    @apply w-full border-0 bg-elevated px-4 py-3 text-primary;
+    min-height: 50px;
+    border-radius: 16px;
+  }
+  .input:focus {
+    box-shadow: inset 0 0 0 2px var(--accent-text);
+    outline: none;
+  }
+  .search {
+    @apply flex items-center gap-2 bg-surface pl-3 pr-1 text-muted;
+    min-height: 44px;
+    border-radius: 13px;
+  }
+  .search > input {
+    @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-primary;
+    height: 44px;
+  }
+  .search > input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .segments {
+    display: flex;
+    padding: 2px;
+    border-radius: 13px;
+    background: var(--soft);
+  }
+  .segment {
+    @apply min-w-0 flex-1 px-2 text-center text-primary;
+    min-height: 44px;
+    border-radius: 11px;
+    font-size: min(1rem, 4.6vw);
+  }
+  .segment-on {
+    @apply font-semibold;
+    background: var(--bg-segment);
+  }
+
+  /* ---------- Knöpfe ---------- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-5 font-semibold leading-tight disabled:cursor-default;
+    min-height: 50px;
+    border-radius: 16px;
+  }
+  .btn-primary {
+    @apply bg-focus text-on-accent;
+  }
+  .btn:disabled {
+    @apply bg-elevated text-muted;
+  }
+  .btn-secondary {
+    @apply bg-elevated text-primary;
+  }
+  .btn-danger-solid {
+    @apply bg-danger-fill text-on-accent;
+  }
+  .round {
+    @apply grid shrink-0 place-items-center rounded-full text-primary;
+    width: 44px;
+    height: 44px;
+  }
+  .round-soft {
+    background: var(--soft);
+  }
+  /* Aktion in einem Wort */
+  .word {
+    @apply inline-flex shrink-0 items-center gap-1 text-left font-semibold text-accent;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .word:disabled {
+    @apply text-muted;
+  }
+  .danger-row {
+    @apply w-full text-center text-danger;
+    min-height: 48px;
+    font-weight: 550;
+  }
+  .more {
+    @apply flex items-center gap-1.5 text-left text-muted;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  /* Tage in „Woche planen“, Zeiten, Kalender */
+  .choice {
+    @apply flex flex-col items-center justify-center bg-elevated text-center tabular-nums leading-tight text-primary;
+    min-height: 48px;
+    border-radius: 12px;
+    font-weight: 550;
+  }
+  .choice > small {
+    @apply font-normal text-muted;
+    font-size: min(0.8125rem, 3.6vw);
+  }
+  .choice-on,
+  .choice-on > small {
+    @apply text-on-accent;
+  }
+  .choice-on {
+    background: var(--accent-fill);
+  }
+  .choice:disabled {
+    @apply text-muted line-through;
+  }
+
+  /* Der eine Hinweis */
   .notice {
-    @apply bg-elevated;
+    @apply flex items-stretch bg-elevated;
+    --edge: 16px;
     border-radius: 18px;
-    padding-inline: var(--edge);
+    padding-left: var(--edge);
+    overflow: clip;
   }
-  /* Aufgeklapptes auf der Seite: Platz für die Navigation darunter */
-  .reveal {
-    scroll-margin-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-    animation: unfold 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  /* Umschalter: Gewähltes fett und mit der Linie unterstrichen */
-  .thumb {
-    @apply font-bold text-primary;
-    text-decoration: underline 3px var(--mark);
-    text-underline-offset: 8px;
+
+  /* Auf einer ganzen Seite ohne Fußleiste ist unten Platz */
+  body:has([data-sheet='page']) .toast {
+    bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
   }
   /* Kurze Fenster ohne Fußleiste: Die Rückmeldung steht oben, sonst verdeckt sie Titel und Schließen */
   body:has([data-sheet='short']) .toast {
     top: max(0.75rem, env(safe-area-inset-top));
     bottom: auto !important;
   }
-
-  /* Typografie */
-  .page-title {
-    @apply text-[1.375rem] font-bold leading-tight text-primary;
-    letter-spacing: -0.012em;
-  }
-  .sheet-title {
-    @apply text-[1.375rem] font-bold leading-tight text-primary;
-    letter-spacing: -0.01em;
-  }
-  .section-title {
-    @apply text-[0.9375rem] font-semibold leading-snug text-muted;
-  }
-  /* Für heute ausgesucht: die oberste, größte Reihe */
-  .task-big {
-    @apply font-bold text-primary;
-    font-size: min(1.5rem, 8vw); /* bei sehr großer Schrift nicht mehr als die übrigen Zeilen, sonst bricht jedes Wort */
-    line-height: 1.17;
-    letter-spacing: -0.012em;
-  }
-  .field-label {
-    @apply mb-1.5 block text-sm font-medium text-secondary;
-  }
-
-  /* Eingaben: helle Fläche mit Grundlinie (≥ 3:1) statt Kasten */
-  .input {
-    @apply rounded-t-lg w-full min-h-[48px] border-0 border-b-2 border-strong bg-elevated px-3 py-2.5 text-base text-primary placeholder:text-muted focus:border-[var(--mark)] focus:outline-none;
-  }
-
-  /* Buttons */
-  .btn {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-4 text-[0.9375rem] font-semibold leading-tight transition-[opacity,background-color,color] disabled:cursor-default;
-  }
-  .btn-primary {
-    @apply bg-focus text-on-accent hover:opacity-90;
-  }
-  /* Gesperrt: neutral und lesbar statt blasser Akzentfarbe */
-  .btn:disabled {
-    @apply border-transparent bg-elevated text-muted hover:opacity-100;
-  }
-  .btn-secondary {
-    @apply border border-strong text-primary hover:bg-elevated;
-  }
-  .btn-ghost {
-    @apply font-semibold text-accent hover:bg-elevated;
-  }
-  .btn-danger {
-    @apply font-medium text-danger hover:bg-danger/10;
-  }
-  .btn-danger-solid {
-    @apply bg-danger-fill text-on-accent hover:opacity-90;
-  }
-  .btn-sm {
-    @apply tap min-h-[40px] px-3 text-sm;
-  }
-  .icon-btn {
-    @apply inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-elevated hover:text-primary;
-  }
-
-  /* Aktion in Worten am Ende einer Zeile */
-  .text-btn {
-    @apply relative z-10 -mr-3 ml-auto min-h-[48px] shrink-0 px-3 text-sm font-semibold text-accent hover:bg-elevated;
-  }
-  .edge-btn {
-    @apply relative z-10 ml-auto flex min-h-[48px] w-[48px] shrink-0 items-center justify-end text-muted hover:bg-elevated;
-  }
-
-  /* Aktionen in Worten nebeneinander, linksbündig mit dem Text darüber */
-  .words {
-    @apply -ml-2.5 flex flex-wrap items-center;
-  }
-  .word {
-    @apply inline-flex min-h-[46px] items-center px-2.5 text-[0.9375rem] font-semibold text-accent;
-  }
-
-  /* Auswahl (Liste, Tag, Filter) */
-  .chip {
-    @apply tap inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-strong px-3 text-sm text-primary transition-colors hover:bg-elevated;
-  }
-  .chip-active {
-    @apply border-focus bg-focus font-semibold text-on-accent hover:bg-focus;
-  }
 }
 
 @layer utilities {
-  /* Unsichtbares Touch-Padding: 40 px Optik → 48 px Trefferfläche */
-  .tap {
-    position: relative;
-  }
-  .tap::after {
-    content: '';
-    position: absolute;
-    inset: -4px 0;
-  }
-
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
-
   .safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
   }
 
   /* Abhaken: Der Kreis füllt sich von innen, der Haken zeichnet sich, der Titel wird durchgestrichen, dann rückt der Rest nach */
@@ -379,7 +693,9 @@
   .tick path {
     fill: none;
     stroke: var(--text-on-accent);
-    stroke-width: 2.6;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     stroke-dasharray: 16;
     stroke-dashoffset: 16;
     transition: stroke-dashoffset 160ms 110ms ease;
@@ -390,7 +706,7 @@
   .tick-done path {
     stroke-dashoffset: 0;
   }
-  .settling .strike {
+  .settling .title {
     @apply text-muted line-through;
   }
   .row-out {
@@ -400,16 +716,36 @@
   .sharpen {
     animation: sharpen 700ms ease-out;
   }
-}
-@keyframes unfold {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
+  .sheet-in {
+    animation: rise 320ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+  .page-in {
+    animation: slide 260ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+  .scrim-in {
+    animation: fade 200ms ease-out;
   }
 }
 @keyframes sharpen {
   from {
     filter: blur(11px);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
 
@@ -418,11 +754,13 @@ button,
 label {
   transition: opacity 120ms ease-out;
 }
-.btn {
+.btn,
+.plus,
+.choice {
   transition: scale 130ms ease-out, opacity 120ms ease-out;
 }
-.plus > span {
-  transition: scale 130ms ease-out;
+.add {
+  transition: scale 130ms ease-out, background-color 160ms;
 }
 [data-down] {
   opacity: 0.5;
@@ -430,44 +768,72 @@ label {
 }
 .btn[data-down],
 .plus[data-down],
-.check[data-down] {
+.check[data-down],
+.choice[data-down],
+.day[data-down],
+.hit[data-down],
+.press[data-down] {
   opacity: 1;
 }
-.btn[data-down] {
+.btn[data-down],
+.choice[data-down] {
   scale: 0.97;
 }
-.btn[data-down]:not(.btn-primary, .btn-danger-solid) {
-  background-color: var(--bg-surface-elevated);
-}
-.plus[data-down] > span {
-  scale: 0.9;
+.plus[data-down],
+[data-down] > .add {
+  scale: 0.92;
   transition-duration: 0ms;
+}
+.day[data-down]:not(.day-picked) > b {
+  background: var(--soft);
 }
 /* Der Kreis fängt an sich zu füllen, noch bevor der Finger wieder weg ist */
 .check[data-down] .tick:not(.tick-done) .fill {
   transform: scale(0.45);
   transition-duration: 60ms;
 }
-/* Zeilen: hinterlegt bis an den Rand wie die aufgeklappte (kein Schatten, nur breiter als die Zeile) */
-button.w-full[data-down]:not(.btn),
-.strip > div > button[data-down]:not(.check) {
-  opacity: 1;
-  background-color: var(--bg-surface-elevated);
-  box-shadow: calc(-1 * var(--edge)) 0 var(--bg-surface-elevated), var(--edge) 0 var(--bg-surface-elevated);
+/* Zeilen: hinterlegt bis an den Rand ihrer Fläche (kein Schatten, nur breiter als die Zeile) */
+.press[data-down],
+.row:has(> .hit[data-down]) {
+  background-color: var(--press);
+  box-shadow: calc(-1 * var(--edge)) 0 var(--press), var(--edge) 0 var(--press);
+}
+@media (hover: hover) {
+  .press:hover,
+  .row:has(> .hit:hover) {
+    background-color: var(--press);
+    box-shadow: calc(-1 * var(--edge)) 0 var(--press), var(--edge) 0 var(--press);
+  }
+  .round:hover {
+    background: var(--soft);
+  }
+}
+
+@media (min-width: 640px) {
+  .what {
+    padding-bottom: 20px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tick .fill,
   .tick path,
-  .row-out {
+  .row-out,
+  .week-days,
+  .switch,
+  .switch > span {
     transition: none;
   }
   .sharpen,
-  .reveal {
+  .sheet-in,
+  .page-in,
+  .scrim-in {
     animation: none;
   }
   .btn[data-down],
-  .plus[data-down] > span {
+  .plus[data-down],
+  .choice[data-down],
+  [data-down] > .add {
     scale: 1;
     opacity: 0.75;
   }

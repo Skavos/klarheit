@@ -16,7 +16,7 @@ export function refocus(page) {
     width: `${width}px`,
     maxWidth: 'none',
     margin: '0',
-    background: 'var(--bg-surface)',
+    background: 'var(--bg-page)',
     zIndex: '25', // über der neuen Seite, unter der Navigation
     pointerEvents: 'none'
   });

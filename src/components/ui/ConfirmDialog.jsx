@@ -38,7 +38,7 @@ export function ConfirmProvider({ children }) {
         showClose={false}
         role="alertdialog"
         footer={
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <button type="button" autoFocus onClick={() => settle(false)} className="btn btn-secondary">
               {dialog?.cancelLabel}
             </button>
@@ -52,7 +52,7 @@ export function ConfirmProvider({ children }) {
           </div>
         }
       >
-        {dialog?.message && <p className="text-sm leading-relaxed text-secondary">{dialog.message}</p>}
+        {dialog?.message && <p className="px-4 pb-2 leading-snug text-secondary">{dialog.message}</p>}
       </Sheet>
     </ConfirmContext.Provider>
   );

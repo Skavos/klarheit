@@ -1,42 +1,46 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import TaskCheck from './ui/TaskCheck';
-import OtherDay from './ui/OtherDay';
-import { MetaRow, MetaItem } from './ui/Meta';
-import { useReveal } from '../hooks/useReveal';
-import { toISODate, formatDate } from '../utils/dates';
+import Info from './ui/Info';
+import LinkText from './ui/LinkText';
+import AddRow from './ui/AddRow';
+import DatePage from './ui/DatePage';
+import { toISODate } from '../utils/dates';
 import { LIST_NAMES, restingDays, tidyGroups } from '../utils/today';
-import { rowNote } from '../utils/why';
+import { untilText } from '../utils/why';
 
 const STEPS = [
   { id: 'lying', title: 'Liegen geblieben' },
   { id: 'projects', title: 'Projekte' },
-  { id: 'waiting', title: 'Warten' },
-  { id: 'someday', title: 'Irgendwann' }
+  { id: 'waiting', title: LIST_NAMES.waiting },
+  { id: 'someday', title: LIST_NAMES.someday }
 ];
 
-const unchanged = (days) => `seit ${days} Tagen unverändert`;
+/** Warum gefragt wird: die Frist oder wie lange sich nichts getan hat */
+const reason = (item, days, today) => (item.dueDate && item.dueDate <= today ? { kind: 'due', text: untilText(item.dueDate, today), hot: true } : { kind: '', text: `Seit ${days} Tagen unverändert` });
 
-/** Nur die aktive Zeile zeigt ihre Antworten, noch ein Tipp öffnet die Aufgabe. `panel` klappt darunter auf. */
-function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelect, actions, panel }) {
-  const panelRef = useReveal(Boolean(panel));
+/** Eine Gruppe je Eintrag: worum es geht, darunter die Antworten in Worten. Ein Tipp auf den Titel öffnet ihn. */
+function Item({ item, info, checkLabel, onToggleDone, onSelect, actions, children }) {
   return (
-    <div className={`strip ${active ? 'strip-open' : ''}`}>
-      <div className="relative flex items-stretch">
+    <div className="box">
+      <div className="row [--cut:0px]">
         <TaskCheck onToggle={() => onToggleDone(item)} label={checkLabel || `„${item.title}“ abhaken`} />
-        <button type="button" onClick={() => (active ? onSelect(item) : onActivate())} aria-label={active ? `${item.title} öffnen` : `${item.title} aufräumen`} className="absolute inset-0" />
-        <div className="pointer-events-none min-w-0 flex-1 py-[11px]">
-          <p className="strike break-words text-[1.0625rem] leading-snug text-primary">{item.title}</p>
-          {meta}
+        <button type="button" onClick={() => onSelect(item)} aria-label={`${item.title} öffnen`} className="hit" />
+        <div className="row-text">
+          <span className="title">
+            <LinkText text={item.title} />
+          </span>
+          <Info items={info} />
         </div>
       </div>
-      {active && <div className="words -mt-1.5 pl-[44px]">{actions}</div>}
-      {active && panel && (
-        <div ref={panelRef} className="pb-2 pl-[44px]">
-          {panel}
-        </div>
-      )}
+      {children}
+      <div className="flex flex-wrap items-center gap-x-[18px]">
+        {actions.filter(Boolean).map(({ label, danger, onClick }) => (
+          <button key={label} type="button" onClick={onClick} className={`word !text-[0.9375rem] ${danger ? '!text-danger' : ''}`}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -47,9 +51,9 @@ function Row({ item, active, onActivate, meta, checkLabel, onToggleDone, onSelec
  */
 export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onMoveTask, onPark, onWake, onToggleDone, onDeleteTask, onSelectTask }) {
   const [step, setStep] = useState('');
-  const [chosenId, setChosenId] = useState('');
   const [openId, setOpenId] = useState(''); // Projekt mit aufgeklapptem Eingabefeld
   const [text, setText] = useState('');
+  const [moving, setMoving] = useState(null); // Aufgabe, die einen anderen Tag bekommt
 
   const today = toISODate();
   const groups = useMemo(() => tidyGroups(tasks, today), [tasks, today]);
@@ -71,40 +75,19 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
     setOpenId('');
     setStep(s.id);
   };
-  const toggleOpen = (id) => {
-    setText('');
-    setOpenId(openId === id ? '' : id);
-  };
 
-  const addToProject = (e, project) => {
-    e.preventDefault();
+  const addToProject = (project) => {
     if (!text.trim()) return;
     onAddTask({ title: text, status: 'next', projectId: project.id });
     setOpenId('');
   };
 
-  const keep = (task) => (
-    // Ändert nichts außer dem Tag der letzten Änderung: gefragt wird erst nach einer Weile wieder
-    <button key="keep" type="button" className="word" onClick={() => onMove(task, {}, 'Bleibt, wo sie ist')}>
-      Behalten
-    </button>
-  );
-  const move = (task) => <OtherDay key="move" task={task} onChange={(d) => onMoveTask(task, d)} />;
-  const todo = (task) => (
-    <button key="todo" type="button" className="word" onClick={() => onWake(task)}>
-      In die Liste
-    </button>
-  );
-  const park = (task) => (
-    <button key="park" type="button" className="word" onClick={() => onPark(task)}>
-      {LIST_NAMES.someday}
-    </button>
-  );
-  const remove = (task) => (
-    <button key="delete" type="button" onClick={() => onDeleteTask(task)} className="word !text-danger">
-      Löschen
-    </button>
-  );
+  // Ändert nichts außer dem Tag der letzten Änderung: gefragt wird erst nach einer Weile wieder
+  const keep = (task) => ({ label: 'Behalten', onClick: () => onMove(task, {}, 'Bleibt, wo sie ist') });
+  const move = (task) => ({ label: 'Anderer Tag', onClick: () => setMoving(task) });
+  const todo = (task) => ({ label: 'In die Liste', onClick: () => onWake(task) });
+  const park = (task) => ({ label: LIST_NAMES.someday, onClick: () => onPark(task) });
+  const remove = (task) => ({ label: 'Löschen', danger: true, onClick: () => onDeleteTask(task) });
 
   const taskActions = {
     lying: (t) => [!(t.dueDate && t.dueDate < today) && keep(t), move(t), park(t), remove(t)],
@@ -113,16 +96,6 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
   };
 
   const items = step ? groups[step] : [];
-  // Aktiv ist die angetippte Zeile, sonst die oberste; nach jeder Antwort rückt die nächste nach
-  const ids = items.map((x) => (x.project || x).id);
-  const activeId = ids.includes(chosenId) ? chosenId : ids[0];
-  const rowState = (id) => ({
-    active: id === activeId,
-    onActivate: () => {
-      setOpenId('');
-      setChosenId(id);
-    }
-  });
 
   return (
     <Sheet
@@ -131,106 +104,76 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
       onClose={onClose}
       fixedHeight={Boolean(step)}
       size="lg"
-      eyebrow={step && <p className="text-sm text-secondary">Aufräumen</p>}
       title={step ? STEPS[at].title : 'Aufräumen'}
+      subtitle={step && 'Aufräumen'}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {prev ? (
-            <button type="button" onClick={() => go(prev)} className="btn btn-ghost -ml-4">
-              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+        <div className="flex gap-2.5">
+          {prev && (
+            <button type="button" onClick={() => go(prev)} className="btn btn-secondary">
               Zurück
             </button>
-          ) : (
-            <span />
           )}
-          <button type="button" onClick={() => (next ? go(next) : onClose())} className="btn btn-primary min-w-[120px]">
+          <button type="button" onClick={() => (next ? go(next) : onClose())} className="btn btn-primary flex-1">
             {next ? `Weiter: ${next.title}` : 'Fertig'}
           </button>
         </div>
       }
+      bodyClassName="flex flex-col gap-2.5"
     >
-      {items.length === 0 && <p className="text-base text-primary">{step ? 'Hier ist nichts mehr offen.' : 'Es gibt gerade nichts aufzuräumen.'}</p>}
+      {items.length === 0 && <p className="px-4 py-2">{step ? 'Hier ist nichts mehr offen.' : 'Es gibt gerade nichts aufzuräumen.'}</p>}
 
-      {taskActions[step] && (
-        <div className="rack">
-          {items.map((t) => (
-            <Row
-              key={t.id}
-              {...rowState(t.id)}
-              item={t}
-              meta={
-                t.dueDate ? (
-                  <MetaRow>
-                    <MetaItem strong>{rowNote(t, { today }).text}</MetaItem>
-                    {t.status === 'waiting' && <MetaItem>{LIST_NAMES.waiting}</MetaItem>}
-                  </MetaRow>
-                ) : (
-                  <MetaRow>
-                    <MetaItem strong>{unchanged(restingDays(t, today))}</MetaItem>
-                    {t.details.trim() && <MetaItem>{t.details.trim().split('\n')[0]}</MetaItem>}
-                  </MetaRow>
-                )
-              }
+      {taskActions[step] &&
+        items.map((t) => (
+          <Item
+            key={t.id}
+            item={t}
+            info={[
+              t.dueDate && t.dueDate > today ? { kind: 'due', text: untilText(t.dueDate, today) } : reason(t, restingDays(t, today), today),
+              // Auch Wartendes liegt hier, wenn seine Frist vorbei ist
+              step === 'lying' && t.status === 'waiting' ? { kind: '', text: LIST_NAMES.waiting } : t.details.trim() && { kind: '', text: t.details.trim().split('\n')[0] }
+            ].filter(Boolean)}
+            onToggleDone={onToggleDone}
+            onSelect={onSelectTask}
+            actions={taskActions[step](t)}
+          />
+        ))}
+
+      {step === 'projects' &&
+        items.map(({ project: p, open: count, rest }) => {
+          const late = Boolean(p.dueDate && p.dueDate < today);
+          return (
+            <Item
+              key={p.id}
+              item={p}
+              checkLabel={`Projekt „${p.title}“ abschließen`}
+              info={[
+                (late || count > 0) && reason(p, rest, today),
+                { kind: '', text: count === 0 ? 'Keine offenen Aufgaben' : count === 1 ? '1 Aufgabe offen' : `${count} Aufgaben offen` }
+              ].filter(Boolean)}
               onToggleDone={onToggleDone}
               onSelect={onSelectTask}
-              actions={taskActions[step](t).filter(Boolean)}
-            />
-          ))}
-        </div>
-      )}
+              actions={[
+                count > 0 && !late && keep(p),
+                openId !== p.id && {
+                  label: 'Neue Aufgabe',
+                  onClick: () => {
+                    setText('');
+                    setOpenId(p.id);
+                  }
+                },
+                { label: 'Abschließen', onClick: () => onToggleDone(p) }
+              ]}
+            >
+              {openId === p.id && (
+                <div className="pl-[var(--lead)]">
+                  <AddRow value={text} onChange={setText} onAdd={() => addToProject(p)} placeholder="Was ist als Nächstes zu tun?" label={`Neue Aufgabe in „${p.title}“`} autoFocus />
+                </div>
+              )}
+            </Item>
+          );
+        })}
 
-      {step === 'projects' && (
-        <div className="rack">
-          {items.map(({ project: p, open: count, rest }) => {
-            const late = Boolean(p.dueDate && p.dueDate < today);
-            return (
-              <Row
-                key={p.id}
-                {...rowState(p.id)}
-                item={p}
-                checkLabel={`Projekt „${p.title}“ abschließen`}
-                meta={
-                  <MetaRow>
-                    {late && <MetaItem strong>Frist war {formatDate(p.dueDate)}</MetaItem>}
-                    <MetaItem strong={!late}>{count === 0 ? 'Keine offenen Aufgaben' : count === 1 ? '1 Aufgabe offen' : `${count} Aufgaben offen`}</MetaItem>
-                    {count > 0 && !late && <MetaItem>{unchanged(rest)}</MetaItem>}
-                  </MetaRow>
-                }
-                onToggleDone={onToggleDone}
-                onSelect={onSelectTask}
-                actions={[
-                  count > 0 && !late && keep(p),
-                  <button key="add" type="button" className="word" aria-expanded={openId === p.id} onClick={() => toggleOpen(p.id)}>
-                    Neue Aufgabe
-                  </button>,
-                  <button key="done" type="button" className="word" onClick={() => onToggleDone(p)}>
-                    Abschließen
-                  </button>
-                ].filter(Boolean)}
-                panel={
-                  openId === p.id && (
-                    <form onSubmit={(e) => addToProject(e, p)} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        placeholder="Was ist als Nächstes zu tun?"
-                        aria-label={`Neue Aufgabe in „${p.title}“`}
-                        enterKeyHint="done"
-                        autoFocus
-                        className="input"
-                      />
-                      <button type="submit" disabled={!text.trim()} className="btn btn-primary shrink-0">
-                        Anlegen
-                      </button>
-                    </form>
-                  )
-                }
-              />
-            );
-          })}
-        </div>
-      )}
+      <DatePage open={Boolean(moving)} onClose={() => setMoving(null)} title="Machen am" value={moving?.startDate} onChange={(d) => onMoveTask(moving, d)} />
     </Sheet>
   );
 }

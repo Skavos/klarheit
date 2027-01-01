@@ -4,21 +4,17 @@ Was geprüft ist, was nicht, und wie man mit Menschen testen kann. Entscheidunge
 
 ## Geprüft
 
-- **Tagesvorschau in Firefox und Chromium am Rechner** mit Testdaten. Beim Anlegen „Heute“ und einen späteren festen Tag in beiden Reihenfolgen wählen, dazu eine Frist am Folgetag. Nach Neuladen bleiben alle drei Angaben erhalten. Vorschau und geöffnetes Tagesfenster zeigen die offene Aufgabe an beiden späteren Tagen. Abhaken und Rückgängig aktualisieren die Vorschau. Auch nach „Tag abschließen“ geprüft.
-- **Aufgeklappte Tagesaufgabe** in beiden Browsern bei 360 × 640 und 412 × 830, hell und dunkel, 100 und 200 % Schrift. „Wann und wo“ und Projekt sind vollständig lesbar. Kein seitlicher Überstand in „Heute“ und „Liste“. Zurück über den Browserverlauf, Tastatur über eine verkleinerte Fensterhöhe simuliert. Produktionsfassung offline neu geladen, offener Entwurf blieb erhalten.
-- **Kalender, Zeichen und feste Tage** in Chromium mit erfundenen Daten: freier Tag, Frist heute, Überfälliges, „Heute nicht“, letzte ausgesuchte Aufgabe abgehakt, Seite für morgen, jeden Werktag ein Termin, Tipp auf einen Tag in drei Wochen und zurück, Aussuchen einer schon verplanten Aufgabe (der feste Tag bleibt). 412 × 830 hell und dunkel, 360 × 640 hell, 360 und 320 breit mit 200 % Schrift: nichts steht seitlich über, Tippziele mindestens 44 px. Zugeklappt passt ein voller Tag auf 412 × 830, auf 360 × 640 scrollt er um 111 Punkte. Aufklappen zeigt auch weit unten alle vier Wochen über der Navigation, Zuklappen stellt die Seite wieder her. In 3000 zufälligen Listen fehlt keine Frist. Firefox und das Handy fehlen noch.
+- **Neue Gestaltung „Woche“** in Chromium mit erfundenen Daten, 19 Abläufe mit Nachzählen im Speicher: aussuchen und zurücknehmen (danach genau wie vorher), der dritte Tipp beendet die Auswahl, Überspringen, Neuladen mitten im Aussuchen, abhaken, Tag abschließen mit Auswahl für morgen und alles zurück, auf heute schauen und wieder vor, Kalender tippen, wischen, auf- und zuziehen, Zurück-Geste Schritt für Schritt, Frist setzen und wegnehmen, Entwürfe nach Neuladen, neuer Termin, tauschen bei der vierten, Serie nur dieses Mal verschieben, „Heute nicht“, löschen. Dazu zufälliges Tippen ohne Fehler, ohne verlorene Aufgabe und nie mehr als drei ausgesucht.
+- **Gemessen** (412 × 830, 360 × 640 dunkel, 320 und 412 breit mit 200 % Schrift), rund 1200 Tippziele auf allen Seiten: nichts steht seitlich über, Tippziele mindestens 44 px. Ausnahme: Sieben Tage nebeneinander sind bei 320 breit 40 bis 43 px schmal, dafür höher. Offline startet die App mit der neuen Schrift.
+- **Angesehen** hell und dunkel, 360 × 640, 200 % Schrift und am Rechner (1280 × 800): morgens, voller Tag, freier Tag, verstrichene Fristen, abends, leere App, Störung beim Abgleich, alle Seiten und Fenster.
 - **Tests** (`npm test`): Tageslogik, Reihenfolge der Hinweise, Abgleich, Sicherung aller Apps, „Wann und wo“ über Nextcloud hin und zurück, alle Farbpaare, der Satz „warum steht das hier“ (20.000 zufällige Aufgaben, Tag für Tag nachgerechnet) und die Zeile zum Abgleich. Dazu die Vorschläge: Offenes genau einmal, „Heute nicht“, und jede Aufgabe ohne Tag steht reihum unter den ersten fünf.
 - **Zufällige Abläufe:** 3000 Folgen von Änderungen über mehrere Tage. Danach steht jede offene Aufgabe in genau einer Gruppe, und die Frist hat sich nie von selbst geändert. Ein halbes Jahr Tag für Tag durchgespielt: keine verschwindet, keine steht doppelt, auf „Heute“ steht nur, was dort genau an diesem Tag hingehört. 1000 zufällige Wochen, nie mehr als drei Aufgaben am Tag.
 - **Abgleich:** drei Geräte mit abreißenden Verbindungen, am Ende überall derselbe Stand, nichts doppelt, nichts verloren. Dazu gegen SabreDAV 4.7, den CalDAV-Teil von Nextcloud, hinter dem echten Worker-Code.
-- **Durchgeklickt** in Chromium nach dem Umbau zu „Jeder Tag fängt frisch an“, mit einem nachgebauten Nextcloud-Server: Aussuchen, „Andere zeigen“, „Heute nicht“ (Ausgesuchtes und Frist), „Anderer Tag“, Irgendwann und zurück, neue Aufgabe, Suchen, Aufräumen, Woche planen, Tag abschließen, „Morgen nicht“, Rückgängig, der Hinweis nach dem Update und das Umsteigen mit einem alten Stand. Nach dem Abschließen: in Liste, Suche, „+“ und Aufgabe für morgen aussuchen, tauschen, zurücknehmen, „Zurück zu heute“.
-- **Neue Liste** in Chromium: Projekt öffnen, Aufgabe daraus für heute aussuchen, die Fenster am Ende (auch wenn das Letzte darin erledigt wird), Zurück-Geste Schritt für Schritt, neues Projekt mit Aufgabe, leere Liste. Hell, dunkel, 360 und 320 breit, 200 % Schrift: nichts steht über, alle Tippziele mindestens 44 px. 2000 zufällige Listen: jede Aufgabe steht genau einmal da, Fristen der Reihe nach.
-- **Weniger Aktionen in der Zeile** in Chromium: alle Seiten nebeneinander angesehen. Für morgen aussuchen und wieder wegnehmen, über „Bearbeiten“ nach „Irgendwann“ und zurück, Löschen und Rückgängig: Projekt, Frist und fester Tag blieben jedes Mal gleich, auch auf dem nachgebauten Nextcloud-Server. Hell, dunkel, 412, 360 und 320 breit, 200 % Schrift. Bei 360 und schmaler stehen die drei Wörter in zwei Zeilen.
-- **Gemessen nach dem Umbau** (412 × 830, 360 × 640 dunkel, 200 % Schrift, 320 breit mit 200 %): nichts steht seitlich über, Tippziele mindestens 44 px (Auswahlknöpfe sind 40 px hoch gezeichnet und 48 px hoch antippbar). „Heute“ passt nach dem Aussuchen auf 412 × 830. Solange die fünf Vorschläge dastehen, scrollt ein voller Tag, dann liegt der Kalender weiter unten.
-- **Lighthouse** (Handy-Simulation, vor dem Umbau): 99 Leistung, 100 Barrierefreiheit, 100 Best Practices. LCP 1,8 s, CLS 0.
+- **Lighthouse** (Handy-Simulation, vor der neuen Gestaltung): 99 Leistung, 100 Barrierefreiheit, 100 Best Practices. LCP 1,8 s, CLS 0.
 
 ## Nicht geprüft
 
-Eine vollständige Nextcloud zusammen mit Tasks.org, Firefox für Android, das Handy selbst, TalkBack, andere Menschen.
+Die neue Gestaltung in Firefox und auf dem Handy selbst, mit echter Nextcloud und Tasks.org, mit echter Bildschirmtastatur, TalkBack, andere Menschen. Der Abgleich wurde dafür nicht geändert.
 
 ## Kernaufgaben in Tipps
 
@@ -28,13 +24,14 @@ Gezählt am Code und an den Bildschirmen, ohne Texteingabe. Neue Fassungen sollt
 | :--- | ---: |
 | Aufgabe in die Liste | 2 |
 | Aufgabe für heute erfassen | 3 |
-| Drei Vorschläge für heute aussuchen | 4 |
+| Drei Vorschläge für heute aussuchen | 3 |
 | „Heute nicht“ | 2 |
 | Erledigen | 1 |
-| Aufgabe bearbeiten | 2 |
+| Aufgabe bearbeiten | 1 |
 | Sehen, warum eine Aufgabe dasteht | 1 |
 | Aufgabe auf einen anderen Tag | 3 |
-| Drei Aufgaben für morgen aussuchen | 5 |
+| Drei Aufgaben für morgen aussuchen | 4 |
+| Sehen, was an einem Tag dieser Woche ist | 1 |
 
 ## Plan für Tests mit Menschen
 

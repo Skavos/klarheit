@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ChevronDown, MapPin } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import { useDraft } from '../hooks/useDraft';
 import PickRow from './ui/PickRow';
-import Disclosure from './ui/Disclosure';
-import { Rows, TextRow } from './ui/Rows';
-import { WHEN_WHERE_HINT } from './TaskSheet';
+import AddRow from './ui/AddRow';
+import { Box, TextRow } from './ui/Rows';
+import { STROKE } from './ui/Icons';
+import { WHEN_WHERE_HINT } from './TaskFields';
 import {
   toISODate,
   buildDays,
@@ -88,11 +89,6 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
     return full ? null : created;
   };
 
-  const add = (e) => {
-    e.preventDefault();
-    addTyped();
-  };
-
   const planned = step === 1 || picks.length !== initial.length || picks.some((id) => !initial.includes(id));
   const close = () => {
     if (planned || text.trim()) onDiscard();
@@ -131,69 +127,52 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
       onClose={close}
       fixedHeight
       size="lg"
-      eyebrow={
-        <p className="text-sm tabular-nums text-secondary">
-          Woche planen, {formatDate(weekDates[0])} bis {formatDate(lastDay)}
-        </p>
-      }
       title={TITLES[step]}
+      subtitle={`Woche planen, ${formatDate(weekDates[0])} bis ${formatDate(lastDay)}`}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {step === 1 ? (
-            <button type="button" onClick={() => setStep(0)} className="btn btn-ghost -ml-4">
-              <ArrowLeft className="h-4 w-4" strokeWidth={2} />
+        <div className="flex gap-2.5">
+          {step === 1 && (
+            <button type="button" onClick={() => setStep(0)} className="btn btn-secondary">
               Zurück
             </button>
-          ) : (
-            <span />
           )}
-          <button type="button" onClick={next} className="btn btn-primary min-w-[120px]">
+          <button type="button" onClick={next} className="btn btn-primary flex-1">
             {step === 1 ? 'Übernehmen' : picked.length === 0 && !text.trim() ? 'Nichts einplanen' : 'Weiter'}
           </button>
         </div>
       }
     >
       {step === 0 && (
-        <>
-          <div className="rack">
-            {visible.map((t) => (
-              <PickRow key={t.id} task={t} projectName={projectNames[t.projectId]} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
-            ))}
-          </div>
-          {visible.length < candidates.length && <Disclosure open={false} onToggle={() => setShowAll(true)} label="Mehr aus der Liste" />}
-          <form onSubmit={add} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Etwas Neues für die Woche"
-              aria-label="Etwas Neues für die Woche"
-              enterKeyHint="done"
-              className="input"
-            />
-            <button type="submit" disabled={!text.trim()} aria-label="Hinzufügen" className="btn btn-secondary w-[48px] shrink-0 px-0">
-              <Plus className="h-5 w-5" strokeWidth={2} />
+        <div className="rows px-4">
+          {visible.map((t) => (
+            <PickRow key={t.id} task={t} today={today} projectName={projectNames[t.projectId]} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
+          ))}
+          {visible.length < candidates.length && (
+            <button type="button" onClick={() => setShowAll(true)} className="row press act [--cut:0px]">
+              <span className="flex-1">Weitere zeigen</span>
+              <span className="grid w-[30px] place-items-center">
+                <ChevronDown size={19} strokeWidth={STROKE} aria-hidden="true" />
+              </span>
             </button>
-          </form>
-        </>
+          )}
+          <AddRow value={text} onChange={setText} onAdd={addTyped} placeholder="Etwas Neues" label="Etwas Neues für die Woche" />
+        </div>
       )}
 
       {step === 1 && (
-        <>
-          <p className="text-sm text-secondary">An diesem Tag steht sie auf „Heute“, höchstens drei am Tag.</p>
+        <div className="flex flex-col gap-6">
+          <p className="note px-4">An diesem Tag steht sie auf „Heute“, höchstens drei am Tag.</p>
           {picked.map((t) => {
             const { date, whenWhere = '' } = plans[t.id] || {};
             const deadline = deadlineOf(t);
             const notes = [
               inWords[date] && `Termine: ${inWords[date]}`,
-              deadline && deadline < date && (t.dueDate
-                ? `Die Frist ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
-                : `Die Frist vom Projekt ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`)
+              deadline && deadline < date && `Die Frist${t.dueDate ? '' : ' vom Projekt'} ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
             ].filter(Boolean);
             return (
-              <section key={t.id} className="space-y-2 pt-1">
-                <h3 className="break-words text-base font-semibold leading-snug text-primary">{t.title}</h3>
-                <div role="group" aria-label={`Tag für „${t.title}“`} className="flex flex-wrap gap-[3px]">
+              <section key={t.id}>
+                <h3 className="break-words px-4 pb-2 font-semibold leading-snug text-primary">{t.title}</h3>
+                <div role="group" aria-label={`Tag für „${t.title}“`} className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${weekDates.length}, minmax(0, 1fr))` }}>
                   {weekDates.map((d) => {
                     const { weekday, day } = dayParts(d);
                     const active = date === d;
@@ -205,28 +184,26 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
                         aria-label={`${weekday}, ${day}.`}
                         disabled={!active && countOn(d) >= MAX_PICKED}
                         onClick={() => setPlan(t.id, { date: d })}
-                        className={`flex min-h-[52px] min-w-[2.5rem] flex-1 flex-col items-center justify-center rounded-lg text-sm leading-tight tabular-nums disabled:text-muted disabled:line-through ${
-                          active ? 'bg-focus font-semibold text-on-accent' : 'bg-elevated text-primary'
-                        }`}
+                        className={`choice ${active ? 'choice-on' : ''}`}
                       >
-                        <span>{weekday.slice(0, 2)}</span>
-                        <span>{day}</span>
+                        <small>{weekday.slice(0, 2)}</small>
+                        {day}
                       </button>
                     );
                   })}
                 </div>
                 {notes.map((n) => (
-                  <p key={n} className="text-sm leading-snug text-secondary">
+                  <p key={n} className="note px-4 pt-2">
                     {n}
                   </p>
                 ))}
-                <Rows>
-                  <TextRow label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => setPlan(t.id, { whenWhere: v })} />
-                </Rows>
+                <Box className="mt-2">
+                  <TextRow icon={MapPin} label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => setPlan(t.id, { whenWhere: v })} />
+                </Box>
               </section>
             );
           })}
-        </>
+        </div>
       )}
     </Sheet>
   );

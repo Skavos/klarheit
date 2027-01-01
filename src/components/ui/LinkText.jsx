@@ -2,7 +2,7 @@ import React from 'react';
 import { splitLinks } from '../../utils/links';
 
 /**
- * Freitext mit klickbaren, gekürzten Link-Chips („13munich.de ↗“).
+ * Freitext mit klickbaren, gekürzten Links („13munich.de“, unterstrichen).
  * Links liegen per z-10 über einem eventuellen Stretched-Button der Zeile.
  */
 export default function LinkText({ text, className = '' }) {
@@ -17,10 +17,9 @@ export default function LinkText({ text, className = '' }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto relative z-10 mx-0.5 inline-flex max-w-full items-center gap-0.5 rounded-sm border border-subtle px-1 align-baseline text-[0.9em] text-accent underline-offset-2 hover:underline"
+            className="pointer-events-auto relative z-10 mx-0.5 inline-block max-w-full truncate align-bottom text-accent underline decoration-1 underline-offset-[3px]"
           >
-            <span className="truncate">{p.label}</span>
-            <span aria-hidden="true">↗</span>
+            {p.label}
           </a>
         ) : (
           <React.Fragment key={i}>{p.text}</React.Fragment>

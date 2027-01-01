@@ -1,178 +1,168 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Archive, Calendar, ChevronRight, CircleCheck, Hourglass, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
-import { useCloseRow } from '../hooks/useOpenRow';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { Note } from './ui/DayMark';
+import Info from './ui/Info';
+import { Pie, STROKE } from './ui/Icons';
 import { toISODate } from '../utils/dates';
 import { LIST_NAMES, listByProject } from '../utils/today';
-import { rowNote, whereNow } from '../utils/why';
+import { rowInfo, whereNow } from '../utils/why';
 import { searchTasks } from '../utils/search';
 
 const DONE_STEP = 20;
 const MAX_RESULTS = 40;
 
-/** Suche über alles, auch Erledigtes. */
-function Search({ tasks, rowProps, onClose }) {
-  const [query, setQuery] = useState('');
-  const inputRef = useRef(null);
-  useEffect(() => inputRef.current?.focus(), []);
+/** Was die Suche findet, auch Erledigtes. */
+function Results({ tasks, query, row }) {
   const results = useMemo(() => searchTasks(tasks, query), [tasks, query]);
+  if (results.length === 0) return <p className="empty">Nichts gefunden</p>;
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <div className="relative">
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Titel oder Beschreibung"
-          aria-label="Suchen"
-          enterKeyHint="search"
-          className="input pr-12"
-        />
-        <button type="button" onClick={onClose} aria-label="Suche schließen" className="absolute right-0 top-0 flex h-12 w-12 items-center justify-center text-secondary">
-          <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
-        </button>
-      </div>
-      {query.trim() && results.length === 0 && <p className="plain text-[0.9375rem] text-secondary">Nichts gefunden.</p>}
-      <div className={results.length > 0 && query.trim() ? 'card rack' : ''}>
-        {results.slice(0, MAX_RESULTS).map((task) => (
-          <TaskRow key={task.id} {...rowProps(task)} search showList />
-        ))}
-      </div>
-      {results.length > MAX_RESULTS && <p className="plain text-sm text-secondary">Und {results.length - MAX_RESULTS} weitere. Ein genaueres Wort hilft.</p>}
+    <div className="rows">
+      {results.slice(0, MAX_RESULTS).map((task) => row(task, { search: true, showList: true }))}
+      {results.length > MAX_RESULTS && <p className="note py-3">Und {results.length - MAX_RESULTS} weitere. Ein genaueres Wort hilft.</p>}
     </div>
   );
 }
 
-/** Ein Projekt mit dem, was davon in der Liste liegt. Der Name öffnet das Projekt, die Frist steht nur hier. */
-function ProjectBlock({ project, steps, next, today, forDay, rowProps, onSelect, onAdd }) {
-  const note = rowNote(project, { today, forDay, group: 'due' });
+/** Ein Projekt mit dem, was davon in der Liste liegt. Der Name öffnet das Projekt, seine Frist steht nur hier. */
+function ProjectBlock({ project, part, steps, next, today, day, row, onSelect, onAdd }) {
   return (
-    <div className="py-2">
-      <button type="button" onClick={() => onSelect(project)} aria-label={`${project.title}, Projekt öffnen`} className="flex min-h-[44px] w-full flex-wrap items-baseline gap-x-3 py-[11px] text-left hover:bg-elevated">
-        <span className="min-w-0 flex-[1_1_9rem] break-words text-[1.0625rem] font-bold leading-snug text-primary">{project.title}</span>
-        <Note note={note} />
-      </button>
-      {steps.length > 0 ? (
-        <div className="rack steps">
-          {steps.map((task) => (
-            // Die Frist vom Projekt steht nur oben, an der Aufgabe nur eine andere
-            <TaskRow key={task.id} {...rowProps(task)} projectName="" group="due" above={project.dueDate} />
-          ))}
+    <div className="project">
+      <div className="row picked">
+        <button type="button" onClick={() => onSelect(project)} aria-label={`${project.title}, Projekt öffnen`} className="hit" />
+        <span className="lead h-12">
+          <Pie part={part} />
+        </span>
+        <div className="row-text">
+          <span className="title">{project.title}</span>
+          <Info items={rowInfo(project, { today, day })} />
+          {steps.length === 0 && <span className="note mt-0.5 block">{next ? `${next.title}, ${whereNow(next, today, day)}` : 'Keine offenen Aufgaben'}</span>}
         </div>
-      ) : (
-        <div className="-mt-1.5 flex flex-wrap items-center justify-between gap-x-3 pl-4">
-          <p className="py-1 text-[0.9375rem] leading-snug text-muted">{next ? `${next.title}, ${whereNow(next, today, forDay || today)}` : 'Keine offenen Aufgaben'}</p>
-          {!next && (
-            <button type="button" onClick={() => onAdd(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="word tap -mr-2.5 ml-auto">
-              Neue Aufgabe
-            </button>
-          )}
-        </div>
+      </div>
+      {steps.map((task) => row(task, { projectName: '', above: project.dueDate }))}
+      {steps.length === 0 && !next && (
+        <button type="button" onClick={() => onAdd(project)} aria-label={`Neue Aufgabe in „${project.title}“`} className="row press act">
+          <span className="lead">
+            <Plus size={21} strokeWidth={STROKE} aria-hidden="true" />
+          </span>
+          Neue Aufgabe
+        </button>
       )}
     </div>
   );
 }
 
 /** Seltenes am Ende: Name und was darin liegt, ohne hineinzuschauen. Ein Tipp öffnet es als Fenster. */
-function Drawer({ label, tasks, onOpen }) {
+function Drawer({ icon: Icon, label, tasks, onOpen }) {
   return (
-    <button type="button" onClick={onOpen} aria-label={`${label} öffnen`} className="flex min-h-[44px] w-full items-baseline gap-3 py-[11px] text-left text-[0.9375rem] leading-snug hover:bg-elevated">
-      <span className="w-[8.25rem] shrink-0 font-semibold text-primary">{label}</span>
-      <span className="min-w-0 flex-1 truncate text-muted">
-        {tasks
-          .slice(0, 5)
-          .map((t) => t.title)
-          .join(', ')}
+    <button type="button" onClick={onOpen} className="row press items-center py-[11px]">
+      <span className="lead">
+        <Icon size={21} strokeWidth={STROKE} aria-hidden="true" />
       </span>
+      <span className="min-w-0 flex-1">
+        <span className="title">{label}</span>
+        <span className="sub !block truncate">
+          {tasks
+            .slice(0, 5)
+            .map((t) => t.title)
+            .join(', ')}
+        </span>
+      </span>
+      <ChevronRight size={17} strokeWidth={STROKE} className="ml-2 shrink-0 text-muted" aria-hidden="true" />
     </button>
   );
 }
 
 const DRAWERS = [
-  { id: 'waiting', label: LIST_NAMES.waiting },
-  { id: 'comes', label: 'Kommt von selbst' },
-  { id: 'someday', label: LIST_NAMES.someday },
-  { id: 'done', label: 'Erledigte' }
+  { id: 'comes', label: 'Geplant', icon: Calendar },
+  { id: 'waiting', label: LIST_NAMES.waiting, icon: Hourglass },
+  { id: 'someday', label: LIST_NAMES.someday, icon: Archive },
+  { id: 'done', label: 'Erledigt', icon: CircleCheck }
 ];
 
 /**
  * Die Liste: alles, was nicht auf der ersten Seite steht. Fristen oben, der Rest darunter, alles offen, Projekte mit
  * ihren Aufgaben zusammen. Seltenes liegt am Ende hinter je einer Zeile. Eingang und „Next Actions“ aus Nextcloud
- * stehen hier zusammen.
+ * stehen hier zusammen. Steht oben etwas im Suchfeld, zeigt die Seite stattdessen, was dazu passt.
  */
-export default function ListView({ tasks, projectNames, searching, onCloseSearch, onSelectTask, onAddToProject, onNewProject, rowActions }) {
+export default function ListView({ tasks, projectNames, query, day, onSelectTask, onToggleDone, onAddToProject, onNewProject }) {
   const [drawer, setDrawer] = useState(''); // was gerade als Fenster offen ist
-  const closeRow = useCloseRow();
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
-  // Nach „Tag abschließen“ zeigt die erste Seite morgen: Was heute offen blieb, liegt dann schon hier
-  const { forDay } = rowActions;
 
+  // Nach „Tag abschließen“ zeigt die erste Seite morgen: Was heute offen blieb, liegt dann schon hier
   const lists = useMemo(
     () => ({
-      ...listByProject(tasks, forDay || today),
+      ...listByProject(tasks, day),
       done: tasks.filter((t) => t.status === 'done').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
     }),
-    [tasks, forDay, today]
+    [tasks, day]
   );
+  // Wie viel von einem Projekt schon fertig ist
+  const parts = useMemo(() => {
+    const count = {};
+    for (const t of tasks) {
+      if (!t.projectId) continue;
+      const c = (count[t.projectId] ||= { done: 0, all: 0 });
+      c.all += 1;
+      if (t.status === 'done') c.done += 1;
+    }
+    return Object.fromEntries(Object.entries(count).map(([id, c]) => [id, c.done / c.all]));
+  }, [tasks]);
 
-  const rowProps = (task) => ({ task, projectName: projectNames[task.projectId] || '', onSelect: onSelectTask, ...rowActions });
+  const row = (task, extra) => <TaskRow key={task.id} task={task} day={day} projectName={projectNames[task.projectId] || ''} onSelect={onSelectTask} onToggleDone={onToggleDone} {...extra} />;
 
-  if (searching) return <Search tasks={tasks} rowProps={rowProps} onClose={onCloseSearch} />;
+  if (query.trim()) return <Results tasks={tasks} query={query} row={row} />;
 
-  const section = (id, title) =>
-    lists[id].length > 0 && (
-      <Section className={`card ${id === 'due' ? '' : 'card-quiet'}`} title={title}>
-        <div className="rack">
-          {lists[id].map(({ task, project, steps, next }) =>
-            project ? (
-              <ProjectBlock key={project.id} {...{ project, steps, next, today, forDay, rowProps }} onSelect={onSelectTask} onAdd={onAddToProject} />
-            ) : (
-              <TaskRow key={task.id} {...rowProps(task)} group={id} />
-            )
-          )}
-        </div>
-      </Section>
+  const rows = (id) =>
+    lists[id].map(({ task, project, steps, next }) =>
+      project ? (
+        <ProjectBlock key={project.id} part={parts[project.id]} {...{ project, steps, next, today, day, row }} onSelect={onSelectTask} onAdd={onAddToProject} />
+      ) : (
+        row(task)
+      )
     );
-
-  const openDrawer = (id) => {
-    closeRow();
-    setDrawer(id);
-  };
+  const drawers = DRAWERS.filter((d) => lists[d.id].length > 0);
   const opened = DRAWERS.find((d) => d.id === drawer);
   const inside = opened ? lists[drawer].slice(0, drawer === 'done' ? doneLimit : undefined) : [];
 
   return (
-    <div className="flex flex-1 flex-col gap-2.5">
-      {lists.due.length === 0 && lists.free.length === 0 && (
-        <p className="plain text-[0.9375rem] leading-relaxed text-secondary">Hier ist gerade nichts. Mit + schreibst du etwas auf.</p>
+    <>
+      {lists.due.length === 0 && lists.free.length === 0 && <p className="empty">Die Liste ist leer</p>}
+      {lists.due.length > 0 && (
+        <Section title="Mit Frist" className="mt-1">
+          <div className="rows">{rows('due')}</div>
+        </Section>
       )}
-      {section('due', 'Mit Frist')}
-      {section('free', 'Ohne Frist')}
-      <button type="button" onClick={onNewProject} className="word ml-1.5 self-start">
+      {lists.free.length > 0 && (
+        <Section title="Ohne Frist" className={lists.due.length > 0 ? undefined : 'mt-1'}>
+          <div className="rows">{rows('free')}</div>
+        </Section>
+      )}
+      <button type="button" onClick={onNewProject} className="row press act after:hidden">
+        <span className="lead">
+          <Plus size={21} strokeWidth={STROKE} aria-hidden="true" />
+        </span>
         Neues Projekt
       </button>
 
-      <div className="plain">
-        {DRAWERS.filter((d) => lists[d.id].length > 0).map((d) => (
-          <Drawer key={d.id} label={d.label} tasks={lists[d.id]} onOpen={() => openDrawer(d.id)} />
-        ))}
-      </div>
+      {drawers.length > 0 && (
+        <Section title="Abgelegt">
+          <div className="rows">
+            {drawers.map((d) => (
+              <Drawer key={d.id} icon={d.icon} label={d.label} tasks={lists[d.id]} onOpen={() => setDrawer(d.id)} />
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Sheet open={Boolean(opened)} onClose={() => setDrawer('')} title={opened?.label} size="lg">
-        {inside.length === 0 && <p className="pb-4 text-[0.9375rem] text-secondary">Hier ist gerade nichts.</p>}
-        <div className="rack">
-          {inside.map((task) => (
-            <TaskRow key={task.id} {...rowProps(task)} group={drawer === 'done' ? '' : drawer} />
-          ))}
-        </div>
-        {drawer === 'done' && lists.done.length > doneLimit && <Disclosure open={false} onToggle={() => setDoneLimit((n) => n + DONE_STEP)} label="Ältere zeigen" />}
+        {inside.length === 0 && <p className="note px-4 pb-4">Hier ist gerade nichts.</p>}
+        <div className="rows px-4">{inside.map((task) => row(task))}</div>
+        {drawer === 'done' && lists.done.length > doneLimit && <Disclosure className="px-4" open={false} onToggle={() => setDoneLimit((n) => n + DONE_STEP)} label="Ältere zeigen" />}
       </Sheet>
-    </div>
+    </>
   );
 }

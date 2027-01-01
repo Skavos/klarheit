@@ -6,9 +6,12 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   theme: {
     extend: {
+      // Ränder wachsen nicht mit der Schrift: Bei 200 % bliebe sonst kaum Platz für den Text
+      padding: { 4: '16px', 5: '20px', 8: '32px' },
+      margin: { 4: '16px' },
       borderRadius: { lg: '12px', '2xl': '18px' },
       fontFamily: {
-        sans: ['"Commissioner Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
+        sans: ['"Instrument Sans Variable"', 'system-ui', 'Roboto', '"Segoe UI"', 'sans-serif']
       },
       colors: {
         surface: 'var(--bg-surface)',
@@ -20,6 +23,7 @@ export default {
         secondary: 'var(--text-secondary)',
         muted: 'var(--text-muted)',
         accent: 'var(--accent-text)',
+        due: 'var(--due)',
         focus: {
           DEFAULT: 'rgb(var(--accent-fill-rgb) / <alpha-value>)',
           soft: 'var(--accent-soft)'

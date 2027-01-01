@@ -261,7 +261,7 @@ export function useLocalStore() {
     const apply = () => {
       const dark = data.settings.theme === 'dark' || (data.settings.theme !== 'light' && query.matches);
       document.documentElement.classList.toggle('dark', dark);
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1012' : '#F2F3F2');
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#08090A' : '#E6E8EC');
     };
     apply();
     query.addEventListener('change', apply);

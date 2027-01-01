@@ -1,15 +1,14 @@
 import React, { useId } from 'react';
 
-/** Permanentes Label über jedem Feld. children: (id) => Element oder Element. */
-export default function Field({ label, hint, children, className = '' }) {
+/** Name über einem Eingabefeld, für die Zugangsdaten in den Einstellungen. children: (id) => Feld */
+export default function Field({ label, children }) {
   const id = useId();
   return (
-    <div className={className}>
-      <label htmlFor={id} className="field-label">
+    <div>
+      <label htmlFor={id} className="label block px-4 pb-1.5">
         {label}
       </label>
-      {typeof children === 'function' ? children(id) : children}
-      {hint && <p className="mt-1.5 text-sm text-muted">{hint}</p>}
+      {children(id)}
     </div>
   );
 }

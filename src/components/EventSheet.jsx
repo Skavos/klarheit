@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Calendar, Clock, MapPin, Repeat, Sun } from 'lucide-react';
 import Sheet from './ui/Sheet';
-import Field from './ui/Field';
-import AutoTextarea from './ui/AutoTextarea';
-import DateField from './ui/DateField';
-import Checkbox from './ui/Checkbox';
+import NameFields from './ui/NameFields';
 import LinkText from './ui/LinkText';
+import { Box, DateRow, InfoRow, SelectRow, SwitchRow, TextRow, TimeRow } from './ui/Rows';
 import { useConfirm } from './ui/ConfirmDialog';
-import { toISODate, addDays, daysBetween, formatDate, formatTimeRange, parseTimeMinutes } from '../utils/dates';
+import { toISODate, addDays, dayLabel, daysBetween, formatDate, formatTimeRange, parseTimeMinutes } from '../utils/dates';
 import { withEndDate } from '../utils/events';
 import { getWritableCalendars, getDefaultWritableCalendar } from '../utils/caldav';
 
@@ -107,7 +105,7 @@ export function useEventDraft({ active, event = null, restored = null, defaultDa
   return { draft, set, setStart, setDate, endsOn, valid, changed, payload };
 }
 
-/** Felder in realer Wichtigkeit: Titel → Datum & Ganztägig → Beginn/Ende → Ort → Beschreibung → Kalender. */
+/** Die Angaben eines Termins, in denselben Zeilen wie bei einer Aufgabe: Titel, Notiz, wann, dann wo und in welchem Kalender. */
 export function EventFields({ eventDraft, calendars = [], nextcloudConnected, autoFocusTitle = false, calendarLocked = false, lockedCalendarName = '' }) {
   const { draft, set, setStart, setDate, endsOn } = eventDraft;
   const writable = getWritableCalendars(calendars);
@@ -115,116 +113,42 @@ export function EventFields({ eventDraft, calendars = [], nextcloudConnected, au
 
   return (
     <>
-      <Field label="Titel">
-        {(id) => (
-          <AutoTextarea
-            id={id}
-            singleLine
-            value={draft.title || ''}
-            onChange={(v) => set({ title: v })}
-            onEnter="submit"
-            placeholder="Was steht an?"
-            autoFocus={autoFocusTitle}
-            className="input font-semibold"
-          />
+      <NameFields
+        title={draft.title || ''}
+        onTitle={(v) => set({ title: v })}
+        onEnter="submit"
+        placeholder="Was steht an?"
+        autoFocus={autoFocusTitle}
+        details={draft.description || ''}
+        onDetails={(v) => set({ description: v })}
+      />
+
+      <Box className="mb-3.5">
+        <DateRow icon={Calendar} label={draft.allDay ? 'Erster Tag' : 'Tag'} value={draft.date || ''} clearable={false} onChange={setDate} />
+        <SwitchRow icon={Sun} label="Ganztägig" checked={Boolean(draft.allDay)} onChange={(v) => set({ allDay: v, endDate: draft.date })} />
+        {draft.allDay ? (
+          <DateRow icon={Calendar} label="Letzter Tag" value={draft.endDate || draft.date || ''} clearable={false} min={draft.date} onChange={(v) => set({ endDate: v && v > draft.date ? v : draft.date })} />
+        ) : (
+          <>
+            <TimeRow icon={Clock} label="Beginn" value={draft.startTime || ''} onChange={setStart} />
+            <TimeRow icon={Clock} label={endsOn > draft.date ? `Ende, ${formatDate(endsOn, { weekday: true })}` : 'Ende'} value={draft.endTime || ''} onChange={(v) => set({ endTime: v })} />
+          </>
         )}
-      </Field>
+      </Box>
 
-      <div className="space-y-1">
-        <DateField label="Datum" value={draft.date || ''} onChange={setDate} clearable={false} />
-        <Checkbox checked={Boolean(draft.allDay)} onChange={(v) => set({ allDay: v, endDate: draft.date })} label="Ganztägig" />
-      </div>
-
-      {draft.allDay && (
-        <DateField
-          label="Letzter Tag"
-          value={draft.endDate || draft.date || ''}
-          onChange={(v) => set({ endDate: v && v > draft.date ? v : draft.date })}
-          clearable={false}
-          min={draft.date}
-          shortcuts={false}
-        />
-      )}
-
-      {!draft.allDay && (
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Beginn">
-            {(id) => (
-              <input
-                id={id}
-                type="time"
-                required
-                value={draft.startTime || ''}
-                onChange={(e) => setStart(e.target.value)}
-                className="input tabular-nums"
-              />
-            )}
-          </Field>
-          <Field label={endsOn > draft.date ? `Ende, ${formatDate(endsOn, { weekday: true })}` : 'Ende'}>
-            {(id) => (
-              <input
-                id={id}
-                type="time"
-                required
-                value={draft.endTime || ''}
-                onChange={(e) => set({ endTime: e.target.value })}
-                className="input tabular-nums"
-              />
-            )}
-          </Field>
-        </div>
-      )}
-
-      <Field label="Ort">
-        {(id) => (
-          <input
-            id={id}
-            type="text"
-            value={draft.location || ''}
-            onChange={(e) => set({ location: e.target.value })}
-            placeholder="Freiwillig"
-            enterKeyHint="done"
-            className="input"
-          />
+      <Box>
+        <TextRow icon={MapPin} label="Ort" value={draft.location || ''} placeholder="Egal" onChange={(v) => set({ location: v })} />
+        {!calendarLocked && writable.length > 1 && (
+          <SelectRow icon={Calendar} label="Kalender" value={draft.calendarHref || ''} options={writable.map((c) => ({ value: c.href, label: c.name }))} onChange={(v) => set({ calendarHref: v })} />
         )}
-      </Field>
-
-      <Field label="Beschreibung">
-        {(id) => (
-          <AutoTextarea
-            id={id}
-            value={draft.description || ''}
-            onChange={(v) => set({ description: v })}
-            placeholder="Freiwillig"
-            className="input"
-          />
-        )}
-      </Field>
-
-      {!calendarLocked && writable.length > 1 ? (
-        <Field label="Kalender">
-          {(id) => (
-            <select id={id} value={draft.calendarHref || ''} onChange={(e) => set({ calendarHref: e.target.value })} className="input">
-              {writable.map((c) => (
-                <option key={c.href} value={c.href}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-      ) : (
-        <p className="text-sm text-secondary">
-          {nextcloudConnected
-            ? `Kalender: ${lockedCalendarName || currentCal?.name || 'Personal'}`
-            : 'Bleibt auf diesem Gerät (Nextcloud ist nicht verbunden)'}
-        </p>
-      )}
+        {(calendarLocked || writable.length <= 1) && nextcloudConnected && <InfoRow icon={Calendar} label="Kalender" value={lockedCalendarName || currentCal?.name || 'Personal'} />}
+      </Box>
+      {!nextcloudConnected && <p className="note px-4 pt-2.5">Bleibt auf diesem Gerät, Nextcloud ist nicht verbunden.</p>}
     </>
   );
 }
 
-/** Bestehenden Termin ansehen / bearbeiten. */
+/** Bestehenden Termin ansehen oder bearbeiten. */
 export default function EventSheet({ open, event, restored = null, onClose, onDiscard, onUpdateEvent, onDeleteEvent, calendars = [], nextcloudConnected = false }) {
   const confirm = useConfirm();
   const isReadOnly = Boolean(event && (event.isRecurring || !event.deletable));
@@ -234,25 +158,23 @@ export default function EventSheet({ open, event, restored = null, onClose, onDi
 
   if (isReadOnly) {
     return (
-      <Sheet open onClose={onClose} title={event.title} eyebrow={<span className="section-title">{event.isRecurring ? 'Serientermin' : 'Termin'}</span>}>
-        <div className="space-y-1 text-base tabular-nums text-primary">
-          <p>
-            {formatDate(event.date, { weekday: true, relative: true })}
-            {event.endDate > event.date && ` bis ${formatDate(event.endDate, { weekday: true })}`}
-            <span className="ml-3">{formatTimeRange(event)}</span>
-          </p>
-          {event.location && <p>{event.location}</p>}
-        </div>
+      <Sheet open onClose={onClose} title={event.title}>
+        <Box>
+          <InfoRow icon={Calendar} label="Tag" value={`${dayLabel(event.date)}${event.endDate > event.date ? ` bis ${formatDate(event.endDate)}` : ''}`} />
+          <InfoRow icon={Clock} label="Zeit" value={formatTimeRange(event)} />
+          {event.location && (
+            <InfoRow icon={MapPin} label="Ort">
+              <LinkText text={event.location} />
+            </InfoRow>
+          )}
+          {event.calendarName && <InfoRow icon={event.isRecurring ? Repeat : Calendar} label={event.isRecurring ? 'Serie in' : 'Kalender'} value={event.calendarName} />}
+        </Box>
         {event.description && (
-          <p className="whitespace-pre-wrap break-words border-t border-subtle pt-4 text-base leading-relaxed text-primary">
+          <p className="whitespace-pre-wrap break-words px-4 pt-4 leading-relaxed text-primary">
             <LinkText text={event.description} />
           </p>
         )}
-        <p className="text-sm text-secondary">
-          {event.isRecurring
-            ? 'Serien änderst du in deiner Kalender-App (z. B. Fossify).'
-            : 'Dieser Kalender lässt sich hier nur ansehen.'}
-        </p>
+        <p className="note px-4 pt-3">{event.isRecurring ? 'Serien änderst du in deiner Kalender-App (z. B. Fossify).' : 'Dieser Kalender lässt sich hier nur ansehen.'}</p>
       </Sheet>
     );
   }
@@ -278,37 +200,27 @@ export default function EventSheet({ open, event, restored = null, onClose, onDi
   return (
     <Sheet
       open
+      page
       onClose={() => {
         // Versehentlich zugetippt? Die Rückmeldung holt die Änderung zurück
         if (eventDraft.changed) onDiscard?.(event, eventDraft.draft);
         onClose();
       }}
-      title="Termin bearbeiten"
+      title="Termin"
       as="form"
       formProps={{ onSubmit: handleSubmit }}
       footer={
-        <div className="flex items-center justify-between gap-6">
-          {event.deletable && onDeleteEvent ? (
-            <button type="button" onClick={handleDelete} className="btn btn-danger -ml-4">
-              <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-              Löschen
-            </button>
-          ) : (
-            <span />
-          )}
-          <button type="submit" disabled={!eventDraft.valid} className="btn btn-primary">
-            Termin speichern
-          </button>
-        </div>
+        <button type="submit" disabled={!eventDraft.valid || !eventDraft.changed} className="btn btn-primary w-full">
+          Termin speichern
+        </button>
       }
     >
-      <EventFields
-        eventDraft={eventDraft}
-        calendars={calendars}
-        nextcloudConnected={nextcloudConnected}
-        calendarLocked
-        lockedCalendarName={event.calendarName}
-      />
+      <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} calendarLocked lockedCalendarName={event.calendarName} />
+      {event.deletable && onDeleteEvent && (
+        <button type="button" onClick={handleDelete} className="danger-row mt-4">
+          Termin löschen
+        </button>
+      )}
     </Sheet>
   );
 }

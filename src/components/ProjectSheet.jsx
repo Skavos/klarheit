@@ -1,17 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Trash2, Plus, CheckCircle2 } from 'lucide-react';
+import { CircleCheck, Undo2 } from 'lucide-react';
 import Sheet from './ui/Sheet';
-import Field from './ui/Field';
-import AutoTextarea from './ui/AutoTextarea';
+import NameFields from './ui/NameFields';
+import AddRow from './ui/AddRow';
+import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { Rows, DateRow } from './ui/Rows';
+import { ActRow, Box, DateRow } from './ui/Rows';
 import TaskRow from './TaskRow';
 import { useConfirm } from './ui/ConfirmDialog';
 import { useLiveText } from '../hooks/useLiveText';
 import { toISODate } from '../utils/dates';
 import { groupTasks } from '../utils/today';
 
-/** Ein Projekt: Titel, Beschreibung, Frist und seine Aufgaben, was zuerst dran ist oben. */
+/** Ein Projekt: Titel, Notiz, Frist und seine Aufgaben, was zuerst dran ist oben. */
 export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
   const confirm = useConfirm();
   const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
@@ -36,8 +37,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
 
   const save = (patch) => onUpdate(project.id, patch);
 
-  const add = (e) => {
-    e.preventDefault();
+  const add = () => {
     if (!text.trim()) return;
     onAddTask({ title: text.trim(), status: 'next', projectId: project.id });
     setText('');
@@ -64,106 +64,49 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
     onDeleteProject(project, linked);
   };
 
-  // Eine Reihe ohne Überschriften: Rechts steht wie beim Suchen, wann oder wo. Die Frist vom Projekt steht schon oben
-  const rows = (list) => (
-    <div className="rack">
-      {list.map((t) => (
-        <TaskRow key={t.id} task={t} search showList above={project.dueDate} onToggleDone={onToggleDone} onSelect={onSelectTask} />
-      ))}
-    </div>
-  );
+  // Rechts steht wie beim Suchen, wann oder wo. Die Frist vom Projekt steht schon oben
+  const row = (t) => <TaskRow key={t.id} task={t} search showList above={project.dueDate} onToggleDone={onToggleDone} onSelect={onSelectTask} />;
 
   return (
-    <Sheet
-      open
-      onClose={close}
-      title="Projekt"
-      size="lg"
-      footer={
-        <div className="flex items-center justify-between gap-6">
-          <button type="button" onClick={handleDelete} className="btn btn-danger -ml-4">
-            <Trash2 className="h-4 w-4" strokeWidth={1.7} />
-            Löschen
-          </button>
-          <button type="button" onClick={close} className="btn btn-primary min-w-[96px]">
-            Schließen
-          </button>
+    <Sheet open page onClose={close} title="Projekt">
+      <NameFields
+        title={title}
+        onTitle={(v) => {
+          const next = v.trim() ? v : titleBefore;
+          setTitle(v, next);
+          save({ title: next });
+        }}
+        onTitleBlur={() => !title.trim() && setTitle(titleBefore)}
+        onEnter={(e) => e.currentTarget.blur()}
+        details={details}
+        onDetails={(v) => {
+          setDetails(v);
+          save({ details: v });
+        }}
+      />
+
+      <Box>
+        <DateRow icon="flag" label="Fertig bis" empty="Keine Frist" none="Keine Frist" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
+        <ActRow icon={CircleCheck} label="Projekt abschließen" onClick={() => onCompleteProject(project)} />
+        {/* Ein Vertipper bei „Liegt in“ lässt sich auch später noch zurücknehmen */}
+        {linked.length === 0 && <ActRow icon={Undo2} label="Doch nur eine Aufgabe" onClick={() => onMakeTask(project)} />}
+      </Box>
+
+      <Section as="h3" title="Aufgaben">
+        <div className="rows">
+          {groupTasks(open, today).flatMap((g) => g.tasks).map(row)}
+          <AddRow value={text} onChange={setText} onAdd={add} placeholder="Neue Aufgabe" label="Neue Aufgabe im Projekt" />
         </div>
-      }
-    >
-      <Field label="Titel">
-        {(id) => (
-          <AutoTextarea
-            id={id}
-            singleLine
-            value={title}
-            onChange={(v) => {
-              const next = v.trim() ? v : titleBefore;
-              setTitle(v, next);
-              save({ title: next });
-            }}
-            onBlur={() => !title.trim() && setTitle(titleBefore)}
-            onEnter={(e) => e.currentTarget.blur()}
-            className="input font-semibold"
-          />
-        )}
-      </Field>
-
-      <Field label="Beschreibung">
-        {(id) => (
-          <AutoTextarea
-            id={id}
-            minRows={2}
-            value={details}
-            onChange={(v) => {
-              setDetails(v);
-              save({ details: v });
-            }}
-            className="input leading-relaxed"
-          />
-        )}
-      </Field>
-
-      <Rows>
-        <DateRow label="Frist" empty="Keine Frist" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
-      </Rows>
-
-      <div className="space-y-3">
-        <form onSubmit={add} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Neue Aufgabe im Projekt"
-            aria-label="Neue Aufgabe im Projekt"
-            enterKeyHint="done"
-            className="input"
-          />
-          <button type="submit" disabled={!text.trim()} aria-label="Aufgabe anlegen" className="btn btn-primary w-[48px] shrink-0 px-0">
-            <Plus className="h-4 w-4" strokeWidth={2} />
-          </button>
-        </form>
-
-        {open.length === 0 && <p className="text-sm text-secondary">Keine offenen Aufgaben.</p>}
-        {open.length > 0 && rows(groupTasks(open, today).flatMap((g) => g.tasks))}
-        {done.length > 0 && (
-          <Disclosure open={showDone} onToggle={() => setShowDone((v) => !v)} label={`${done.length} erledigt`}>
-            {rows(done)}
-          </Disclosure>
-        )}
-      </div>
-
-      <button type="button" onClick={() => onCompleteProject(project)} className="btn btn-secondary w-full">
-        <CheckCircle2 className="h-4 w-4 text-accent" strokeWidth={1.8} />
-        Projekt abschließen
-      </button>
-
-      {/* Ein Vertipper bei „Liste“ in der Aufgabe lässt sich auch später noch zurücknehmen */}
-      {linked.length === 0 && (
-        <button type="button" onClick={() => onMakeTask(project)} className="btn btn-ghost w-full">
-          Doch nur eine Aufgabe
-        </button>
+      </Section>
+      {done.length > 0 && (
+        <Disclosure className="mt-3" open={showDone} onToggle={() => setShowDone((v) => !v)} label={`${done.length} erledigt`}>
+          <div className="rows">{done.map(row)}</div>
+        </Disclosure>
       )}
+
+      <button type="button" onClick={handleDelete} className="danger-row mt-5">
+        Projekt löschen
+      </button>
     </Sheet>
   );
 }

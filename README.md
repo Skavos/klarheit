@@ -5,16 +5,16 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 
 ## Was Klarheit kann
 
-- **Heute:** Termine, höchstens drei ausgesuchte Aufgaben, was genau heute dran ist, und der Kalender. Ein Tipp auf eine Aufgabe sagt, warum sie dasteht.
+- **Heute:** Termine, höchstens drei ausgesuchte Aufgaben, was genau heute dran ist, und was danach kommt. Ein Tipp auf eine Aufgabe öffnet sie und sagt, warum sie dasteht.
 - **Jeder Tag fängt frisch an:** Was offen bleibt, geht über Nacht in die Liste und wird am nächsten Tag einmal wieder vorgeschlagen. Morgens stehen fünf Vorschläge da.
-- **Kalender:** Auf „Heute“ stehen verstrichene und die nächsten Fristen in Worten. „Vier Wochen zeigen“ klappt den Kalender auf: Volles Kästchen heißt Frist, leeres fester Tag, Punkt Termin. Ein Tipp öffnet den Tag. Ist bis heute nichts offen, steht „nichts fällig“ da.
-- **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Beschreibung, Frist, fester Tag, Wann und wo, Projekt und Wiederholung.
-  - **Frist:** bis wann es wirklich fertig sein muss. Am Tag der Frist steht sie von selbst auf „Heute“.
-  - **Fester Tag:** nur, wenn sie an genau diesem Tag dran ist.
+- **Kalender:** Oben steht immer die Woche. Ein Tipp zeigt den Tag, Wischen blättert, nach unten ziehen zeigt vier Wochen. Fahne heißt Frist, Punkt heißt, dass etwas eingetragen ist.
+- **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Notiz, Frist, ein fester Tag, Wann und wo, Projekt und Wiederholung.
+  - **Fertig bis:** bis wann es wirklich fertig sein muss. An diesem Tag steht sie von selbst auf „Heute“.
+  - **Machen am:** nur, wenn sie an genau diesem Tag dran ist.
   - **Heute nicht:** ein Tipp legt sie für heute weg, ohne dass man einen anderen Tag nennen muss.
 - **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen zählt. Danach sucht man auch in der Liste für morgen aus.
 - **Woche planen:** aussuchen, was fertig werden soll, und jedem einen Tag geben.
-- **Eine Liste:** oben mit Frist, darunter ohne, Projekte mit ihren Aufgaben zusammen. Warten, Irgendwann und Erledigte liegen am Ende hinter je einer Zeile. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
+- **Eine Liste:** oben mit Frist, darunter ohne, Projekte mit ihren Aufgaben zusammen. Geplant, Warten, Irgendwann und Erledigt liegen am Ende hinter je einer Zeile. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
 - **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
 - **Sicherung aller Apps:** Klarheit, Kilo, Dagobert, Looping und Am Zug legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).

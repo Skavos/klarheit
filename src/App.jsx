@@ -1,39 +1,35 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Plus, RefreshCw, Settings } from 'lucide-react';
+import { List, ListChecks, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
 import { useNow } from './hooks/useNow';
+import { useSwipe } from './hooks/useSwipe';
+import { PlanProvider } from './hooks/usePlan';
 import { readDraft, writeDraft } from './hooks/useDraft';
-import { OpenRowProvider, useOpenRowState } from './hooks/useOpenRow';
 import { refocus } from './utils/refocus';
 import { syncLine } from './utils/syncLine';
 import { useCloudBackup } from './hooks/useCloudBackup';
 import { backupTrouble } from './utils/cloudBackup';
-import { formatDate, dayParts, formatHeaderDate, parseISO, toISODate, addDays, movePatch, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantPatch, importantText, tomorrowPatch, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
-import { MAX_PICKED, addSkip, fixedOn, inList, withSkips } from './utils/today';
+import { formatDate, toISODate, addDays, movePatch, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantText, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
+import { MAX_PICKED, addSkip, calendarEnd, fixedOn, inList, withSkips } from './utils/today';
 import { addedText, movedText } from './utils/why';
 import { computeNextRecurrence, getWritableCalendars } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
 import Sheet, { closeTopSheet } from './components/ui/Sheet';
-import TodayView from './components/TodayView';
+import { Box } from './components/ui/Rows';
+import { DaySign, STROKE } from './components/ui/Icons';
+import DayHead, { Gear } from './components/DayHead';
+import DayView from './components/DayView';
 import ListView from './components/ListView';
 import TaskSheet from './components/TaskSheet';
 import ProjectSheet from './components/ProjectSheet';
 import CaptureSheet from './components/CaptureSheet';
 import EventSheet from './components/EventSheet';
-import FocusPickerSheet from './components/FocusPickerSheet';
-import UpcomingSheet from './components/UpcomingSheet';
-import DayCloseSheet from './components/DayCloseSheet';
 import WeekPlanSheet from './components/WeekPlanSheet';
 import TidySheet from './components/TidySheet';
 import SettingsSheet from './components/SettingsSheet';
-
-const NAV_ITEMS = [
-  { id: 'today', label: 'Heute' },
-  { id: 'list', label: 'Liste' }
-];
 
 export default function App() {
   return (
@@ -52,16 +48,21 @@ function AppShell() {
   useNow();
 
   const [view, setView] = useState('today');
+  const [sel, setSel] = useState(''); // Tag, der im Kalender angetippt ist; '' = der erste (heute, abends morgen)
+  const [wide, setWide] = useState(false); // vier Wochen statt einer
+  const [query, setQuery] = useState(''); // was im Suchfeld der Liste steht
+  const [choosing, setChoosingState] = useState(() => readDraft('aussuchen') || ''); // Tag, für den gerade ausgesucht wird
+  const setChoosing = useCallback((day) => {
+    setChoosingState(day);
+    writeDraft('aussuchen', day);
+  }, []);
+  const beforePick = useRef(new Map()); // wie eine Aufgabe war, bevor sie ausgesucht wurde: Der Haken stellt das wieder her
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [eventRestored, setEventRestored] = useState(null); // nicht gespeicherte Änderung, die weitergeschrieben wird
   const [captureOpen, setCaptureOpen] = useState(false);
   const [capturePreset, setCapturePreset] = useState(null);
-  const [focusPickerOpen, setFocusPickerOpen] = useState(false);
-  const [searching, setSearching] = useState(false);
-  const [upcomingDay, setUpcomingDay] = useState(''); // „Kalender“, aufgeschlagen bei diesem Tag
-  const [dayCloseOpen, setDayCloseOpen] = useState(false);
   const [weekPlanOpen, setWeekPlanOpen] = useState(false); // 'resume': da weiter, wo man aufgehört hat
   const [tidyOpen, setTidyOpen] = useState(false);
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
@@ -80,6 +81,7 @@ function AppShell() {
   );
   // Nur für die Anzeige: die Frist des Projekts und „Heute nicht“
   const tasks = useMemo(() => withSkips(withGoalDates(data.tasks), data.settings.notOn), [data.tasks, data.settings.notOn]);
+  const plan = useMemo(() => ({ events, tasks }), [events, tasks]);
   const projectNames = useMemo(() => Object.fromEntries(data.tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.title])), [data.tasks]);
   const selectEvent = useCallback((ev) => {
     setEventRestored(null);
@@ -106,6 +108,38 @@ function AppShell() {
   }, []);
 
   useEffect(() => () => toastTimerRef.current && clearTimeout(toastTimerRef.current), []);
+
+  const closed = data.settings.dayClosedAt === today;
+  const dayClosed = closed && !peekToday;
+  const base = dayClosed ? addDays(today, 1) : today; // der Tag, um den es geht: Nur für ihn wird ausgesucht
+  const day = sel > base ? sel : base; // der Tag, den die Seite zeigt
+
+  const goHome = useCallback(() => {
+    setView('today');
+    setSel('');
+    setWide(false);
+    setQuery('');
+    window.scrollTo(0, 0);
+  }, []);
+  const goList = useCallback(() => {
+    setView('list');
+    setQuery('');
+    window.scrollTo(0, 0);
+  }, []);
+  // Ein Tag aus dem Kalender. Nach dem Abschließen geht es mit „heute“ zurück und mit „morgen“ wieder vor
+  const goDay = (date) => {
+    if (closed && date <= addDays(today, 1)) {
+      setPeekToday(date <= today);
+      setSel('');
+    } else setSel(date > today ? date : '');
+    window.scrollTo(0, 0);
+  };
+  // Am nächsten Morgen steht wieder heute da, auch wenn die App über Nacht offen blieb
+  useEffect(() => {
+    setSel('');
+    setWide(false);
+    setPeekToday(false);
+  }, [today]);
 
   const pickedFor = (day) => data.tasks.filter((t) => isActiveFocusToday(t, day));
   const importantDone = importantDoneCount(tasks, data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : [], today);
@@ -146,22 +180,27 @@ function AppShell() {
       selectedProjectId ||
       selectedEvent ||
       captureOpen ||
-      focusPickerOpen ||
-      upcomingDay ||
-      dayCloseOpen ||
       weekPlanOpen ||
       tidyOpen ||
       settingsOpen ||
       focusNudge
   );
 
-  useBackButton(anySheetOpen || searching || view !== 'today', () => {
+  useBackButton(anySheetOpen || view !== 'today' || wide || Boolean(sel), () => {
     if (closeTopSheet()) return;
-    if (searching) setSearching(false);
-    else setView('today');
+    if (view === 'list' && query) setQuery('');
+    else if (view === 'today' && wide) setWide(false);
+    else goHome();
   });
 
-  const dayClosed = data.settings.dayClosedAt === today && !peekToday;
+  // Quer: der nächste oder der vorige Tag, in der Woche oben gleich eine Woche weiter. Längs im Kopf: vier Wochen auf und zu
+  useSwipe(pageRef, view === 'today', (direction, inHead) => {
+    if (direction === 'down' || direction === 'up') return setWide(direction === 'down');
+    const step = (inHead && !wide ? 7 : 1) * (direction === 'left' ? 1 : -1);
+    const last = calendarEnd(base);
+    const to = addDays(day, step);
+    return goDay(to < today ? today : to > last ? last : to);
+  });
 
   const openCapture = useCallback((preset = null) => {
     setCapturePreset(preset ? { ...preset } : null);
@@ -187,13 +226,13 @@ function AppShell() {
       .filter(Boolean)
       .filter((v, i, all) => all.findIndex((o) => o.includes(v)) === i)
       .join(' ');
-    if (['list', 'inbox'].includes(params.get('view'))) setView('list');
+    if (['list', 'inbox'].includes(params.get('view'))) goList();
     if (shared) {
       openCapture({ title: shared });
       if (leftover) showToast('Nicht gespeichert', { undoLabel: 'Weiterschreiben', undoAction: () => openCapture(leftover) });
     } else if (params.get('capture') && !leftover) openCapture(null);
     window.history.replaceState(null, '', window.location.pathname);
-  }, [openCapture, leftover, showToast]);
+  }, [openCapture, leftover, showToast, goList]);
 
   const selectItem = useCallback((t) => {
     if (t.status === 'projects') setSelectedProjectId(t.id);
@@ -215,12 +254,12 @@ function AppShell() {
       } else if (e.key === 'r' && syncStatus.connected && !syncStatus.offline) {
         e.preventDefault();
         store.syncNow();
-      } else if (e.key === '1') setView('today');
-      else if (e.key === '2') setView('list');
+      } else if (e.key === '1') goHome();
+      else if (e.key === '2') goList();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anySheetOpen, openCapture, syncStatus.connected, syncStatus.offline, store]);
+  }, [anySheetOpen, openCapture, goHome, goList, syncStatus.connected, syncStatus.offline, store]);
 
   // --- Aufgaben ---
 
@@ -287,11 +326,9 @@ function AppShell() {
     if (res) showToast(message, { undoAction: () => store.restoreTask(res.previous) });
   };
 
-  const shownDay = dayClosed ? addDays(today, 1) : today;
-
   // Aus „Irgendwann“ heraus: Mit einem Tag gehört sie wieder in die Liste, sonst käme sie nie auf „Heute“
   const wake = (task) => (task.status === 'someday' ? { status: 'next' } : {});
-  const handleWake = (task) => handleMove(task, { status: 'next' }, addedText({ ...task, status: 'next' }, today, shownDay));
+  const handleWake = (task) => handleMove(task, { status: 'next' }, addedText({ ...task, status: 'next' }, today, base));
   const handlePark = (task) => handleMove(task, parkPatch(), inList('someday'));
 
   // Ausgesucht wird für den Tag, den die erste Seite zeigt. Sonst läge es nach dem Abschließen auf einer Seite, die man nicht mehr sieht
@@ -300,7 +337,7 @@ function AppShell() {
     setToast(null); // läge sonst über den drei Zeilen zum Tauschen
     setFocusNudge({ task, day });
   };
-  const handlePick = (task, day = shownDay) => {
+  const handlePick = (task, day = base) => {
     if (isActiveFocusToday(task, day)) return;
     if (pickedFor(day).length >= MAX_PICKED) askToSwap(task, day);
     else pick(task, day);
@@ -316,7 +353,7 @@ function AppShell() {
     if (skip) after.skipped = [...(task.skipped || []), day];
     // Wer Ausgesuchtes weglegt, hat heute schon ausgesucht: nicht noch einmal fragen
     store.updateSettings({ ...(skip ? { notOn: addSkip(notOn, task.id, day, today) } : {}), ...(day === today && wasPicked ? { askedAt: today } : {}) });
-    showToast(message || addedText(after, today, shownDay), {
+    showToast(message || addedText(after, today, base), {
       undoAction: () => {
         store.updateSettings({ notOn, askedAt });
         if (res) store.restoreTask(res.previous);
@@ -326,53 +363,75 @@ function AppShell() {
 
   const handleMoveTask = (task, date) => {
     if (date <= today) handlePick(task, today);
-    else takeOff(task, date === shownDay ? today : shownDay, { ...movePatch(task, date), ...wake(task) }, movedText(task, date, today));
+    else takeOff(task, date === base ? today : base, { ...movePatch(task, date), ...wake(task) }, movedText(task, date, today));
   };
 
   // „Heute nicht“: ein Tipp, keine Frage nach einem Tag. Morgen steht sie einmal bei den Vorschlägen, sonst liegt sie in der Liste
   const handleNotOn = (task, day) => takeOff(task, day, task.isFocus && task.focusDate === day ? { isFocus: false, focusDate: '' } : null);
 
-  const handleApplyFocus = (ids, removedIds) => {
-    setFocusPickerOpen(false);
-    const askedBefore = data.settings.askedAt;
-    store.updateSettings({ askedAt: today });
-    const previous = [];
-    for (const t of tasks) {
-      let patch = null;
-      if (removedIds.includes(t.id)) patch = { isFocus: false, focusDate: '' };
-      else if (ids.includes(t.id) && !isActiveFocusToday(t, today)) patch = importantPatch(t, today);
-      const res = patch && store.updateTask(t.id, patch);
-      if (res) previous.push(res.previous);
-    }
-    showToast(removedIds.length > 0 ? 'Auswahl für heute geändert' : ids.length > 0 ? 'Für heute ausgesucht' : 'Für heute nichts ausgesucht', {
+  // --- Aussuchen: Jeder Tipp gilt sofort ---
+
+  const finishChoosing = () => {
+    setChoosing('');
+    // Gefragt wird nur einmal am Tag. Was abends ausgelassen wird, kommt am Morgen noch einmal
+    if (base === today) store.updateSettings({ askedAt: today });
+  };
+  const choose = (task) => {
+    const have = pickedFor(base).length;
+    if (have >= MAX_PICKED) return;
+    const res = store.updateTask(task.id, planPatch(task, base, today));
+    if (!res) return;
+    beforePick.current.set(task.id, res.previous);
+    if (have + 1 >= MAX_PICKED) finishChoosing();
+    else setChoosing(base);
+  };
+  const unchoose = (task) => {
+    const { isFocus = false, focusDate = '', status = task.status } = beforePick.current.get(task.id) || {};
+    beforePick.current.delete(task.id);
+    setChoosing(base);
+    store.updateTask(task.id, isFocus && focusDate >= base ? { isFocus: false, focusDate: '' } : { isFocus, focusDate, status });
+  };
+  const chooseNew = (title) => {
+    const have = pickedFor(base).length;
+    const free = have < MAX_PICKED;
+    const created = store.addTask({ title, status: 'next', ...(free ? { isFocus: true, focusDate: base } : {}) });
+    if (!free) showToast(addedText(created, today, base), { undoAction: () => store.deleteTask(created.id) });
+    else if (have + 1 >= MAX_PICKED) finishChoosing();
+    else setChoosing(base);
+  };
+  const endChoosing = () => {
+    const skipped = pickedFor(base).length === 0;
+    const { askedAt } = data.settings;
+    finishChoosing();
+    if (!skipped) return;
+    showToast(`Für ${base === today ? 'heute' : 'morgen'} nichts ausgesucht`, {
       undoAction: () => {
-        store.updateSettings({ askedAt: askedBefore });
-        previous.forEach((t) => store.restoreTask(t));
+        store.updateSettings({ askedAt });
+        setChoosing(base);
       }
     });
   };
 
-  // Tag abschließen: Ausgesuchtes steht morgen auf „Heute“. Was offen bleibt, liegt in der Liste
-  const handleCloseDay = (ids, created) => {
-    const tomorrow = addDays(today, 1);
-    const previous = [];
+  // Tag abschließen: Heute verschwimmt, morgen wird klar, und darunter stehen gleich die Vorschläge. Was offen bleibt, liegt in der Liste
+  const handleCloseDay = () => {
     const closedBefore = data.settings.dayClosedAt;
-    // Eine soeben angelegte Aufgabe steht erst beim nächsten Rendern in data.tasks.
-    for (const t of created ? [...data.tasks, created] : data.tasks) {
-      const picked = ids.includes(t.id) || t.id === created?.id;
-      if (!picked && !(t.isFocus && t.focusDate === tomorrow)) continue;
-      const res = store.updateTask(t.id, picked ? tomorrowPatch(t, today) : { isFocus: false, focusDate: '' });
-      if (res) previous.push(res.previous);
-    }
+    const tomorrow = addDays(today, 1);
     window.scrollTo(0, 0);
-    if (view === 'today' && !dayClosed) refocus(pageRef.current);
+    refocus(pageRef.current);
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
-    setDayCloseOpen(false);
-    showToast(dayClosed ? 'Auswahl für morgen geändert' : 'Tag abgeschlossen', {
+    setSel('');
+    setWide(false);
+    beforePick.current.clear();
+    const have = pickedFor(tomorrow).length;
+    setChoosing(have < MAX_PICKED ? tomorrow : '');
+    showToast('Tag abgeschlossen', {
       undoAction: () => {
         store.updateSettings({ dayClosedAt: closedBefore });
-        previous.forEach((t) => store.restoreTask(t));
+        setChoosing('');
+        // Auch, was seitdem für morgen ausgesucht wurde
+        beforePick.current.forEach((task) => store.restoreTask(task));
+        beforePick.current.clear();
       }
     });
   };
@@ -447,169 +506,168 @@ function AppShell() {
 
   const handleAddTask = (partial) => {
     // Sind für den Tag schon drei ausgesucht, liegt sie erst einmal in der Liste, und die App fragt nach
-    const full = partial.isFocus && pickedFor(shownDay).length >= MAX_PICKED;
+    const full = partial.isFocus && pickedFor(base).length >= MAX_PICKED;
     const created = store.addTask({ ...partial, isFocus: partial.isFocus && !full });
-    if (full) askToSwap(created, shownDay);
-    else showToast(addedText(created, today, shownDay), { undoAction: () => store.deleteTask(created.id) });
+    if (full) askToSwap(created, base);
+    else showToast(addedText(created, today, base), { undoAction: () => store.deleteTask(created.id) });
     return created;
-  };
-
-  // Was die Zeilen einer Aufgabe können, überall dasselbe
-  const rowActions = {
-    forDay: dayClosed ? shownDay : '',
-    onToggleDone: handleToggleDone,
-    onPick: (task) => handlePick(task),
-    onNotOn: handleNotOn,
-    onMoveTask: handleMoveTask,
-    onWake: handleWake
   };
 
   const hideBottomChrome = keyboard.open;
 
   const synced = syncLine(syncStatus, data.settings.nextcloud?.lastSyncAt);
-  const openRow = useOpenRowState(`${view} ${searching} ${dayClosed}`);
-  const navItem = 'flex min-h-[44px] w-full items-center text-base';
+  const openSettings = () => setSettingsOpen(true);
+  const gear = <Gear working={working} failed={Boolean(syncStatus.error)} onClick={openSettings} />;
+  const home = view === 'today' && day === base;
+  const word = base === today ? 'Heute' : 'Morgen';
+  // „Neu“ auf einem späteren Tag meint diesen Tag
+  const addNew = () => openCapture(view === 'today' && day !== base ? { startDate: day, eventDate: day } : null);
+  const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-[13px] px-3 text-left';
+
+  const notice = 'mt-3 px-4 py-3 rounded-[18px] bg-elevated text-danger leading-snug';
 
   return (
-    <div className="flex min-h-screen flex-col bg-page text-primary sm:flex-row">
+    <PlanProvider value={plan}>
+    <div className="min-h-screen bg-page text-primary sm:flex">
       {/* Desktop: Seitenleiste */}
-      <aside className="hidden shrink-0 p-8 sm:flex sm:w-60 sm:flex-col sm:justify-between">
-        <div className="space-y-6">
-          <p className="page-title flex items-center justify-between">
+      <aside className="sticky top-0 hidden h-screen shrink-0 flex-col justify-between p-5 sm:flex sm:w-60">
+        <div>
+          <p className="mini-title flex items-center justify-between px-3 pb-4 pt-2">
             Klarheit
-            {working && <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={2} aria-label="Gleicht ab" />}
+            {working && <RefreshCw size={17} className="animate-spin" strokeWidth={STROKE} aria-label="Gleicht ab" />}
           </p>
           <nav>
-            {NAV_ITEMS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => {
-                  setView(id);
-                  setSearching(false);
-                }}
-                aria-current={view === id ? 'page' : undefined}
-                className={`${navItem} ${view === id ? 'font-bold text-primary' : 'text-secondary hover:text-primary'}`}
-              >
-                {label}
-              </button>
-            ))}
+            <button type="button" onClick={goHome} aria-current={home ? 'page' : undefined} className={`${navItem} tab !justify-start ${home ? 'tab-on' : ''}`}>
+              <DaySign day={base} />
+              {word}
+            </button>
+            <button type="button" onClick={goList} aria-current={view === 'list' ? 'page' : undefined} className={`${navItem} tab !justify-start ${view === 'list' ? 'tab-on' : ''}`}>
+              <List size={25} strokeWidth={STROKE} aria-hidden="true" />
+              Liste
+            </button>
           </nav>
-          <button type="button" onClick={() => openCapture(null)} className="btn btn-primary w-full">
-            <Plus className="h-5 w-5" strokeWidth={2} />
+          <button type="button" onClick={addNew} className="btn btn-primary mt-4 w-full">
+            <Plus size={20} strokeWidth={2.2} aria-hidden="true" />
             Neu
           </button>
         </div>
-        <button type="button" onClick={() => setSettingsOpen(true)} className={`${navItem} text-secondary hover:text-primary`}>
+        <button type="button" onClick={openSettings} className={`${navItem} text-muted`}>
           Einstellungen
         </button>
       </aside>
 
-      <main className="min-w-0 flex-1 pb-[calc(4.25rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:px-10 sm:pb-12 sm:pt-6">
-        <div
-          ref={pageRef}
-          className={`mx-auto page flex max-w-xl flex-col bg-page sm:min-h-[calc(100dvh-4.5rem)] page-height pb-2`}
-        >
-          <header className="plain pb-2 pt-2">
-            <div className="-mr-[12px] flex flex-wrap items-center justify-between">
-              <h1 className="page-title flex min-h-[44px] items-center">
-                {view === 'today' ? `${dayClosed ? 'Morgen, ' : ''}${formatHeaderDate(parseISO(shownDay))}` : 'Liste'}
-              </h1>
-              <div className="ml-auto flex flex-wrap items-center justify-end">
-                {/* Gilt für alles, darum neben dem Titel */}
-                {view === 'list' && !searching && (
-                  <>
-                    <button type="button" onClick={() => setSearching(true)} className="word">
-                      Suchen
+      <main className="min-w-0 flex-1">
+        <div ref={pageRef} className="page">
+          <div className={`when ${view === 'today' && wide ? 'when-wide' : ''}`}>
+            {view === 'today' ? (
+              <DayHead events={events} tasks={tasks} day={day} base={base} today={today} wide={wide} onDay={goDay} onToggleWide={() => setWide((v) => !v)}>
+                {gear}
+              </DayHead>
+            ) : (
+              <>
+                <header className="top">
+                  <h1 className="page-title min-w-0 flex-1">Liste</h1>
+                  <button type="button" onClick={() => setTidyOpen(true)} aria-label="Aufräumen" className="round">
+                    <ListChecks size={21} strokeWidth={STROKE} aria-hidden="true" />
+                  </button>
+                  {gear}
+                </header>
+                <div className="search mb-4 mt-3">
+                  <Search size={19} strokeWidth={STROKE} className="shrink-0" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                    placeholder="Suchen"
+                    aria-label="Suchen"
+                    autoComplete="off"
+                    enterKeyHint="search"
+                  />
+                  {query && (
+                    <button type="button" onClick={() => setQuery('')} aria-label="Suche leeren" className="round">
+                      <X size={19} strokeWidth={STROKE} aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={() => setTidyOpen(true)} className="word">
-                      Aufräumen
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  aria-label={syncStatus.error ? 'Einstellungen, Abgleich fehlgeschlagen' : 'Einstellungen'}
-                  className="icon-btn sm:hidden"
-                >
-                  {working ? <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={1.8} /> : <Settings className="h-5 w-5" strokeWidth={1.8} />}
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="what">
+            {syncStatus.storageFull && (
+              <p className={notice}>Der Speicher ist voll. Neue Änderungen gehen beim Schließen verloren. Speichere in den Einstellungen eine Sicherung und lösche dann alte erledigte Aufgaben.</p>
+            )}
+            {syncStatus.unreadable && (
+              <p className={notice}>Die gespeicherten Daten waren nicht lesbar. Eine Kopie bleibt auf diesem Gerät. Lade in den Einstellungen deine letzte Sicherung und verbinde Nextcloud neu.</p>
+            )}
+            {!syncStatus.offline && syncStatus.error && (
+              <div className={`${notice} !pb-0`}>
+                <p className="break-words">{syncStatus.error}</p>
+                <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="word">
+                  {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
                 </button>
               </div>
-            </div>
-            <p className="-mt-2 text-sm leading-snug tabular-nums text-muted">
-              {view === 'today' && <span className="mr-3">Woche {dayParts(shownDay).week} </span>}
-              <span role="status">{synced}</span>
-            </p>
-            {view === 'today' && data.settings.dayClosedAt === today && (
-              <button type="button" onClick={() => setPeekToday((v) => !v)} className="word -ml-2.5">
-                {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
-              </button>
             )}
-          </header>
 
-          {syncStatus.storageFull && (
-            <p className="plain mb-5 text-sm text-danger">
-              Der Speicher ist voll. Neue Änderungen gehen beim Schließen verloren. Speichere in den Einstellungen eine Sicherung und lösche dann alte erledigte Aufgaben.
-            </p>
-          )}
+            {view === 'today' ? (
+              <DayView
+                tasks={tasks}
+                events={events}
+                nextcloud={data.settings.nextcloud}
+                projectNames={projectNames}
+                day={day}
+                base={base}
+                since={since}
+                choosing={choosing === base}
+                importantDone={importantDone}
+                asked={data.settings.askedAt === today}
+                dayClosed={dayClosed}
+                news={data.settings.daysChanged ? 'days' : data.settings.fieldsMoved ? 'moved' : ''}
+                backupDue={backupDue || Boolean(cloudTrouble)}
+                cloudTrouble={cloudTrouble}
+                savedBefore={Boolean(data.settings.lastBackupAt)}
+                onChoose={() => setChoosing(base)}
+                onPick={choose}
+                onUnpick={unchoose}
+                onAddPicked={chooseNew}
+                onFinishChoosing={endChoosing}
+                onCloseDay={handleCloseDay}
+                onPlanWeek={() => setWeekPlanOpen(true)}
+                onAdd={(date) => openCapture({ startDate: date, eventDate: date })}
+                onOpenDay={goDay}
+                onOpenSettings={openSettings}
+                onOpenSyncSettings={() => setSettingsOpen('connection')}
+                onDismissNews={() => store.updateSettings(data.settings.daysChanged ? { daysChanged: false } : { fieldsMoved: false })}
+                onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
+                onSelectEvent={selectEvent}
+                onSelectTask={selectItem}
+                onToggleDone={handleToggleDone}
+              />
+            ) : (
+              <ListView
+                tasks={tasks}
+                projectNames={projectNames}
+                query={query}
+                day={base}
+                onSelectTask={selectItem}
+                onToggleDone={handleToggleDone}
+                onAddToProject={handleAddToProject}
+                onNewProject={() => openCapture({ status: 'projects' })}
+              />
+            )}
 
-          {syncStatus.unreadable && (
-            <p className="plain mb-5 text-sm text-danger">
-              Die gespeicherten Daten waren nicht lesbar. Eine Kopie bleibt auf diesem Gerät. Lade in den Einstellungen deine letzte Sicherung und verbinde Nextcloud neu.
-            </p>
-          )}
-
-          {!syncStatus.offline && syncStatus.error && (
-            <div className="plain mb-3 flex items-stretch text-sm">
-              <span className="flex min-w-0 flex-1 items-center break-words pr-3 text-danger">{syncStatus.error}</span>
-              <button type="button" onClick={() => (syncStatus.errorSetup ? setSettingsOpen('connection') : store.syncNow())} className="word -mr-2.5 shrink-0">
-                {syncStatus.errorSetup ? 'Einstellungen' : 'Noch einmal'}
-              </button>
-            </div>
-          )}
-
-          <OpenRowProvider value={openRow}>
-          {view === 'today' ? (
-            <TodayView
-              tasks={tasks}
-              events={events}
-              nextcloud={data.settings.nextcloud}
-              projectNames={projectNames}
-              since={since}
-              importantDone={importantDone}
-              asked={data.settings.askedAt === today}
-              onApplyPicks={handleApplyFocus}
-              onOpenSyncSettings={() => setSettingsOpen('connection')}
-              onOpenFocusPicker={() => setFocusPickerOpen(true)}
-              onOpenUpcoming={setUpcomingDay}
-              onOpenDayClose={() => setDayCloseOpen(true)}
-              onPlanWeek={() => setWeekPlanOpen(true)}
-              onDismissNews={() => store.updateSettings(data.settings.daysChanged ? { daysChanged: false } : { fieldsMoved: false })}
-              onSelectEvent={selectEvent}
-              onSelectTask={selectItem}
-              rowActions={rowActions}
-              dayClosed={dayClosed}
-              news={data.settings.daysChanged ? 'days' : data.settings.fieldsMoved ? 'moved' : ''}
-              backupDue={backupDue || Boolean(cloudTrouble)}
-              cloudTrouble={cloudTrouble}
-              onOpenSettings={() => setSettingsOpen(true)}
-              savedBefore={Boolean(data.settings.lastBackupAt)}
-              onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
-            />
-          ) : (
-            <ListView
-              tasks={tasks}
-              projectNames={projectNames}
-              searching={searching}
-              onCloseSearch={() => setSearching(false)}
-              onSelectTask={selectItem}
-              onAddToProject={handleAddToProject}
-              onNewProject={() => openCapture({ status: 'projects' })}
-              rowActions={rowActions}
-            />
-          )}
-          </OpenRowProvider>
+            <footer className="mt-auto pt-6 text-center">
+              {closed && home && (
+                <button type="button" onClick={() => goDay(dayClosed ? today : addDays(today, 1))} className="word">
+                  {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
+                </button>
+              )}
+              <p role="status" className="note tabular-nums">
+                {synced}
+              </p>
+            </footer>
+          </div>
         </div>
       </main>
 
@@ -624,7 +682,7 @@ function AppShell() {
               : {
                   bottom: hideBottomChrome
                     ? keyboard.inset + 12
-                    : `calc(${anySheetOpen ? '9rem' : '4.75rem'} + env(safe-area-inset-bottom))`
+                    : 'calc(5.5rem + env(safe-area-inset-bottom))'
                 }
           }
           role="status"
@@ -632,9 +690,9 @@ function AppShell() {
         >
           <div
             key={toast.key}
-            className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-1 rounded-lg bg-[var(--bg-toast)] py-1 pl-4 pr-1 text-[var(--text-toast)]"
+            className="sheet-in pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-1 rounded-2xl bg-[var(--bg-toast)] py-0.5 pl-[18px] pr-1.5 text-[var(--text-toast)]"
           >
-            <span className="min-w-0 flex-[1_1_10rem] break-words py-2 text-[0.9375rem] leading-snug">{toast.message}</span>
+            <span className="min-w-0 flex-[1_1_10rem] break-words py-2 text-base leading-snug">{toast.message}</span>
             <span className="ml-auto flex shrink-0 items-center">
               {[toast.secondaryAction, toast.undoAction && { label: toast.undoLabel, onClick: toast.undoAction }].filter(Boolean).map((a) => (
                 <button
@@ -644,7 +702,7 @@ function AppShell() {
                     setToast(null);
                     a.onClick();
                   }}
-                  className="min-h-[48px] px-3 text-[0.9375rem] font-semibold underline underline-offset-4"
+                  className="min-h-[46px] px-3 text-base font-semibold"
                 >
                   {a.label}
                 </button>
@@ -656,37 +714,18 @@ function AppShell() {
 
       {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Zeilen schwebt */}
       {!hideBottomChrome && (
-        <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-subtle bg-page sm:hidden">
-          <div className="flex h-16 items-stretch pl-[14px] pr-[14px]">
-            {NAV_ITEMS.map(({ id, label }) => {
-              const active = view === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setView(id);
-                    setSearching(false);
-                    window.scrollTo(0, 0);
-                  }}
-                  aria-current={active ? 'page' : undefined}
-                  className={`whitespace-nowrap px-[12px] text-[min(1.0625rem,4.8vw)] tabular-nums ${active ? 'font-bold text-primary' : 'text-secondary'}`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => openCapture(null)}
-              aria-label="Neu"
-              className="plus ml-auto flex w-14 items-center justify-end"
-            >
-              <span className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-focus text-on-accent">
-                <Plus className="h-6 w-6" strokeWidth={2.2} />
-              </span>
-            </button>
-          </div>
+        <nav className="tabs sm:hidden">
+          <button type="button" onClick={goHome} aria-current={home ? 'page' : undefined} className={`tab ${home ? 'tab-on' : ''}`}>
+            <DaySign day={base} />
+            {word}
+          </button>
+          <button type="button" onClick={addNew} aria-label="Neu" className="plus">
+            <Plus size={27} strokeWidth={2.1} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={goList} aria-current={view === 'list' ? 'page' : undefined} className={`tab ${view === 'list' ? 'tab-on' : ''}`}>
+            <List size={25} strokeWidth={STROKE} aria-hidden="true" />
+            Liste
+          </button>
         </nav>
       )}
 
@@ -699,34 +738,12 @@ function AppShell() {
         projects={openProjects}
         calendars={calendarsForNew}
         nextcloudConnected={syncStatus.connected}
-        day={shownDay}
+        day={base}
         onAddTask={handleAddTask}
         onAddEvent={(ev) => {
           const created = store.addEvent(ev);
           showToast(`Termin gespeichert: ${formatDate(ev.date, { relative: true, weekday: true })}${shownLater(ev)}`, { undoAction: () => store.deleteEvent(created) });
         }}
-      />
-
-      <FocusPickerSheet
-        open={focusPickerOpen}
-        onClose={() => setFocusPickerOpen(false)}
-        tasks={tasks}
-        since={since}
-        projectNames={projectNames}
-        onApply={handleApplyFocus}
-        onCreateNew={() => openCapture({ isFocus: true })}
-      />
-
-      <UpcomingSheet
-        open={Boolean(upcomingDay)}
-        day={upcomingDay}
-        onClose={() => setUpcomingDay('')}
-        tasks={tasks}
-        events={events}
-        nextcloud={data.settings.nextcloud}
-        onSelectEvent={selectEvent}
-        onSelectTask={selectItem}
-        onAdd={(date) => openCapture({ startDate: date, eventDate: date })}
       />
 
       <WeekPlanSheet
@@ -735,7 +752,7 @@ function AppShell() {
         onClose={() => setWeekPlanOpen(false)}
         onDiscard={() => showToast('Woche noch nicht geplant', { undoLabel: 'Weiterplanen', undoAction: () => setWeekPlanOpen('resume') })}
         // Abends beginnt die Planung morgen
-        from={data.settings.dayClosedAt === today || new Date().getHours() >= 18 ? addDays(today, 1) : today}
+        from={closed || new Date().getHours() >= 18 ? addDays(today, 1) : today}
         tasks={tasks}
         events={events}
         projectNames={projectNames}
@@ -755,16 +772,6 @@ function AppShell() {
         onToggleDone={handleToggleDone}
         onDeleteTask={handleDeleteTask}
         onSelectTask={selectItem}
-      />
-
-      <DayCloseSheet
-        open={dayCloseOpen}
-        onClose={() => setDayCloseOpen(false)}
-        tasks={tasks}
-        events={events}
-        projectNames={projectNames}
-        onAddTask={store.addTask}
-        onCloseDay={handleCloseDay}
       />
 
       <EventSheet
@@ -811,12 +818,14 @@ function AppShell() {
           onUpdate={store.updateTask}
           onDelete={handleDeleteTask}
           onMove={handleMove}
+          onMoveTask={handleMoveTask}
+          onNotOn={handleNotOn}
           onToggleDone={(t) => {
             setSelectedTaskId(null);
             handleToggleDone(t);
           }}
           onPick={(t) => handlePick(t)}
-          day={shownDay}
+          day={base}
         />
       )}
 
@@ -828,39 +837,41 @@ function AppShell() {
         subtitle="Welche soll dafür in die Liste?"
         size="sm"
         footer={
-          <div className="flex items-center justify-between gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={() => setFocusNudge(null)} className="btn btn-secondary !px-3">
+              So lassen
+            </button>
             <button
               type="button"
               onClick={() => {
                 pick(focusNudge.task, focusNudge.day);
                 setFocusNudge(null);
               }}
-              className="btn btn-ghost -ml-4"
+              className="btn btn-secondary !px-3"
             >
-              Trotzdem dazunehmen
-            </button>
-            <button type="button" onClick={() => setFocusNudge(null)} className="btn btn-secondary">
-              So lassen
+              Trotzdem dazu
             </button>
           </div>
         }
-        bodyClassName="rack"
       >
-        {focusNudge && pickedFor(focusNudge.day).map((ft) => (
-          <button
-            key={ft.id}
-            type="button"
-            onClick={() => {
-              const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(focusNudge.task.id, planPatch(focusNudge.task, focusNudge.day, today))];
-              setFocusNudge(null);
-              showToast('Getauscht', { undoAction: () => swapped.forEach((x) => x && store.restoreTask(x.previous)) });
-            }}
-            className="strip flex min-h-[48px] w-full items-center justify-between gap-3 py-2 text-left text-base leading-snug hover:bg-elevated"
-          >
-            <span className="min-w-0 break-words text-primary">{ft.title}</span>
-            <span className="shrink-0 text-sm font-semibold text-accent">Tauschen</span>
-          </button>
-        ))}
+        <Box className="plain-box">
+          {focusNudge &&
+            pickedFor(focusNudge.day).map((ft) => (
+              <button
+                key={ft.id}
+                type="button"
+                onClick={() => {
+                  const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(focusNudge.task.id, planPatch(focusNudge.task, focusNudge.day, today))];
+                  setFocusNudge(null);
+                  showToast('Getauscht', { undoAction: () => swapped.forEach((x) => x && store.restoreTask(x.previous)) });
+                }}
+                className="field press gap-3"
+              >
+                <span className="min-w-0 flex-[1_1_9rem] break-words">{ft.title}</span>
+                <span className="shrink-0 font-semibold">Tauschen</span>
+              </button>
+            ))}
+        </Box>
       </Sheet>
 
       <SettingsSheet
@@ -883,5 +894,6 @@ function AppShell() {
         onResetSample={store.resetToSample}
       />
     </div>
+    </PlanProvider>
   );
 }

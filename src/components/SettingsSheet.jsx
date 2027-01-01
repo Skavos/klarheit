@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { RefreshCw, Download, Upload, Check, CloudUpload } from 'lucide-react';
+import { CloudUpload, Download, FlaskConical, RefreshCw, Trash2, Unlink, Upload } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Field from './ui/Field';
 import Segmented from './ui/Segmented';
-import Chip, { ChipRow } from './ui/Chip';
 import Disclosure from './ui/Disclosure';
+import { ActRow, Box, SwitchRow } from './ui/Rows';
+import { STROKE } from './ui/Icons';
 import { useConfirm } from './ui/ConfirmDialog';
 import { discoverCollections, autoMapTaskLists, describeSyncError } from '../utils/caldav';
 import { ACTIVE_APPS } from '../utils/apps';
@@ -18,6 +19,26 @@ const GTD_LIST_SLOTS = [
   { key: 'waiting', label: 'Warten' },
   { key: 'someday', label: 'Irgendwann' }
 ];
+
+/** Nextcloud und Sicherung: worum es geht, darunter der Stand, rechts ein Wort zum Anstoßen */
+function StateRow({ icon: Icon, spin = false, label, state, action, disabled, onAction }) {
+  return (
+    <div className="field">
+      <span className="lead">
+        <Icon size={20} strokeWidth={STROKE} className={spin ? 'animate-spin' : ''} aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-[1_1_9rem] py-1.5">
+        <p>{label}</p>
+        <p className="note tabular-nums" role="status">
+          {state}
+        </p>
+      </div>
+      <button type="button" disabled={disabled} onClick={onAction} className="word ml-auto pl-3">
+        {action}
+      </button>
+    </div>
+  );
+}
 
 const APP_NAMES = Object.fromEntries([...ACTIVE_APPS.map((a) => [a.id, a.name]), ['klarheit', 'Klarheit']]);
 
@@ -217,7 +238,7 @@ export default function SettingsSheet({
 
   const syncLine = syncStatus.offline
     ? syncStatus.pendingCount > 0
-      ? `Offline, ${syncStatus.pendingCount} Änderungen warten`
+      ? `Offline, ${syncStatus.pendingCount === 1 ? '1 Änderung wartet' : `${syncStatus.pendingCount} Änderungen warten`}`
       : 'Offline'
     : syncStatus.syncing
       ? 'Gleicht ab'
@@ -240,9 +261,9 @@ export default function SettingsSheet({
   const errorDetail = feedback.type === 'error' ? feedback.detail : syncStatus.errorDetail;
 
   return (
-    <Sheet open={open} onClose={onClose} title="Einstellungen" size="lg">
-      <div>
-        <span className="field-label">Darstellung</span>
+    <Sheet open={open} onClose={onClose} title="Einstellungen" size="lg" bodyClassName="space-y-5">
+      <section>
+        <h3 className="label px-4 pb-2">Darstellung</h3>
         <Segmented
           label="Darstellung"
           value={theme}
@@ -253,206 +274,135 @@ export default function SettingsSheet({
             { value: 'dark', label: 'Dunkel' }
           ]}
         />
-      </div>
+      </section>
 
       {nextcloud?.enabled && (
-        <div className="flex items-center justify-between gap-3 strip py-3.5">
-          <div className="min-w-0">
-            <p className="text-base font-semibold text-primary">Nextcloud</p>
-            <p className="mt-0.5 text-sm tabular-nums text-secondary">{syncLine}</p>
-          </div>
-          <button
-            type="button"
-            disabled={syncStatus.syncing || syncStatus.offline}
-            onClick={() => onSyncNow()}
-            className="btn btn-secondary shrink-0"
-          >
-            <RefreshCw className={`h-4 w-4 ${syncStatus.syncing ? 'animate-spin text-accent' : ''}`} strokeWidth={1.7} />
-            Abgleichen
-          </button>
-        </div>
-      )}
-
-      {nextcloud?.enabled && (
-        <div>
-          <div className="flex items-center justify-between gap-3 strip py-3.5">
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-primary">Sicherung aller Apps</p>
-              <p className="mt-0.5 text-sm leading-snug tabular-nums text-secondary" role="status">{backupLine}</p>
-            </div>
-            <button
-              type="button"
-              disabled={cloudBackup.running || syncStatus.offline}
-              onClick={() => cloudBackup.saveNow({ force: true })}
-              className="btn btn-secondary shrink-0"
-            >
-              <CloudUpload className="h-4 w-4" strokeWidth={1.7} />
-              Sichern
-            </button>
-          </div>
+        <section>
+          <h3 className="label px-4 pb-2">Nextcloud</h3>
+          <Box>
+            <StateRow icon={RefreshCw} spin={syncStatus.syncing} label="Aufgaben und Termine" state={syncLine} action="Abgleichen" disabled={syncStatus.syncing || syncStatus.offline} onAction={() => onSyncNow()} />
+            <StateRow icon={CloudUpload} label="Sicherung aller Apps" state={backupLine} action="Sichern" disabled={cloudBackup.running || syncStatus.offline} onAction={() => cloudBackup.saveNow({ force: true })} />
+          </Box>
           {savedApps.length > 0 && (
-            <Disclosure open={showApps} onToggle={() => setShowApps((v) => !v)} label="Was in Nextcloud liegt" summary={savedApps.map((a) => a.name).join(', ')}>
-              <ul className="pb-2">
+            <Disclosure className="px-4" open={showApps} onToggle={() => setShowApps((v) => !v)} label="Was in Nextcloud liegt">
+              <ul className="pb-1">
                 {savedApps.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-1.5">
-                    <span className="text-base text-primary">{a.name}</span>
-                    <span className="text-sm tabular-nums text-secondary">
+                    <span>{a.name}</span>
+                    <span className="note tabular-nums">
                       {a.at ? formatRelativeTime(a.at) : 'noch nicht'}
                       {a.problem ? ', gerade nicht lesbar' : ''}
                     </span>
                   </li>
                 ))}
               </ul>
-              <p className="pb-3 text-sm leading-relaxed text-secondary">
+              <p className="note pb-2">
                 Die Dateien liegen im Ordner „{FOLDER}“. Von selbst wird nie etwas geladen. Brauchst du eine, wähle in der App „Sicherung laden“ und die neueste Datei mit ihrem Namen.
               </p>
             </Disclosure>
           )}
-        </div>
+        </section>
       )}
 
-      {calendars.length > 0 && (
-        <div>
-          <span className="field-label">Sichtbare Kalender</span>
-          <ChipRow>
-            {calendars.map((cal) => {
-              const active = !hiddenCalendars.includes(cal.href);
-              return (
-                <Chip key={cal.href} active={active} onClick={() => handleToggleCal(cal.href)} icon={active ? Check : undefined}>
-                  {cal.name}
-                </Chip>
-              );
-            })}
-          </ChipRow>
-        </div>
-      )}
-
-      <Disclosure
-        open={showConnectionForm}
-        onToggle={() => setShowConnectionForm((v) => !v)}
-        label="Nextcloud-Zugang und Listen"
-      >
-        <div className="space-y-4 pb-1 pt-2">
-        <p className="text-sm leading-relaxed text-secondary">
-          Die Zugangsdaten bleiben auf diesem Gerät. Am besten ein eigenes App-Passwort in Nextcloud anlegen.
-        </p>
-
-        <form onSubmit={handleDiscoverAndConnect} className="space-y-4">
-          <Field label="Adresse des Cloudflare Workers">
-            {(id) => (
-              <input id={id} type="url" required value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://klarheit-proxy.dein-account.workers.dev" className="input" />
-            )}
-          </Field>
-          <Field label="CalDAV-Adresse">
-            {(id) => (
-              <input id={id} type="url" required value={calendarHomeUrl} onChange={(e) => setCalendarHomeUrl(e.target.value)} placeholder="https://…/remote.php/dav/calendars/dein-login/" className="input" />
-            )}
-          </Field>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
-            <Field label="Benutzername">
-              {(id) => (
-                <input id={id} type="text" required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="name@beispiel.de" className="input" />
-              )}
-            </Field>
-            <Field label="App-Passwort">
-              {(id) => (
-                <input id={id} type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="xxxxx-xxxxx-xxxxx-xxxxx" className="input" />
-              )}
-            </Field>
-          </div>
-          <button type="submit" disabled={testing || syncStatus.syncing} className="btn btn-primary w-full">
-            <RefreshCw className={`h-4 w-4 ${testing || syncStatus.syncing ? 'animate-spin' : ''}`} strokeWidth={1.8} />
-            {testing ? 'Verbindet' : 'Verbinden'}
-          </button>
-        </form>
-
-        {taskLists.length > 0 && (
-          <div className="space-y-3 border-t border-subtle pt-4">
-            <span className="section-title">Welche Liste gehört wohin?</span>
-            {GTD_LIST_SLOTS.map((slot) => (
-              <Field key={slot.key} label={slot.label}>
-                {(id) => (
-                  <select
-                    id={id}
-                    value={listMapping[slot.key] || ''}
-                    onChange={(e) => setListMapping((prev) => ({ ...prev, [slot.key]: e.target.value }))}
-                    className="input"
-                  >
-                    <option value="">Nicht verknüpft</option>
-                    {taskLists.map((tl) => (
-                      <option key={tl.href} value={tl.href}>
-                        {tl.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            ))}
-            <button type="button" onClick={handleSaveMappingAndSync} disabled={syncStatus.syncing} className="btn btn-secondary w-full">
-              Übernehmen
-            </button>
-          </div>
-        )}
-
-        {nextcloud?.enabled && (
-          <div className="border-t border-subtle pt-4">
-            <button type="button" onClick={handleDisconnect} className="btn btn-danger w-full">
-              Nextcloud trennen
-            </button>
-          </div>
-        )}
-        </div>
-      </Disclosure>
-
-      {(feedback.text || syncStatus.error) && (
-        <p role="status" className={`text-sm leading-relaxed ${errorText ? 'text-danger' : 'text-primary'}`}>
-          {errorText || feedback.text}
-          {errorText && errorDetail && <span className="mt-1 block break-words text-secondary">{errorDetail}</span>}
-        </p>
-      )}
       {nextcloud?.enabled && syncStatus.stuckTitles?.length > 0 && (
-        <div className="strip flex items-center justify-between gap-3 py-3.5">
-          <p className="min-w-0 break-words text-sm text-secondary">
-            Noch nicht in Nextcloud: {syncStatus.stuckTitles.join(', ')}
-          </p>
-          <button type="button" onClick={handleDiscardStuck} disabled={syncStatus.syncing} className="btn btn-secondary shrink-0">
+        <div className="flex items-center gap-4 px-4">
+          <p className="note min-w-0 flex-1 break-words">Noch nicht in Nextcloud: {syncStatus.stuckTitles.join(', ')}</p>
+          <button type="button" onClick={handleDiscardStuck} disabled={syncStatus.syncing} className="word">
             Verwerfen
           </button>
         </div>
       )}
 
-      <Disclosure open={showLocalTools} onToggle={() => setShowLocalTools((v) => !v)} label="Sicherung und Zurücksetzen">
-        <div className="space-y-4 pb-1 pt-2">
-        {lastBackupAt && (
-          <p className="text-sm tabular-nums text-secondary">Letzte Sicherung: {formatDateNumeric(lastBackupAt)} (ohne Passwort)</p>
-        )}
-        <div className="grid gap-2 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => {
-              onExport();
-              setFeedback({ type: 'ok', text: 'Sicherung gespeichert.' });
-            }}
-            className="btn btn-secondary"
-          >
-            <Download className="h-4 w-4" strokeWidth={1.7} />
-            Sicherung speichern
-          </button>
-          <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-secondary">
-            <Upload className="h-4 w-4" strokeWidth={1.7} />
-            Sicherung laden
-          </button>
-          <input ref={fileRef} type="file" accept="application/json,.json,text/plain,.txt" onChange={handleFile} className="hidden" />
-        </div>
-        <button type="button" onClick={handleResetSample} className="btn btn-ghost w-full">
-          Beispieldaten laden
-        </button>
+      {calendars.length > 0 && (
+        <section>
+          <h3 className="label px-4 pb-2">Sichtbare Kalender</h3>
+          <Box className="plain-box">
+            {calendars.map((cal) => (
+              <SwitchRow key={cal.href} label={cal.name} checked={!hiddenCalendars.includes(cal.href)} onChange={() => handleToggleCal(cal.href)} />
+            ))}
+          </Box>
+        </section>
+      )}
 
-        <button type="button" onClick={handleResetEmpty} className="btn btn-danger w-full">
-          Alles auf diesem Gerät löschen
-        </button>
-        </div>
-      </Disclosure>
+      {(feedback.text || syncStatus.error) && (
+        <p role="status" className={`px-4 leading-snug ${errorText ? 'text-danger' : 'text-primary'}`}>
+          {errorText || feedback.text}
+          {errorText && errorDetail && <span className="note mt-1 block break-words">{errorDetail}</span>}
+        </p>
+      )}
+
+      <div>
+        <Disclosure className="px-4" open={showConnectionForm} onToggle={() => setShowConnectionForm((v) => !v)} label="Nextcloud-Zugang und Listen">
+          <form onSubmit={handleDiscoverAndConnect} className="-mx-4 space-y-4 pb-3 pt-1">
+            <p className="note px-4">Die Zugangsdaten bleiben auf diesem Gerät. Am besten ein eigenes App-Passwort in Nextcloud anlegen.</p>
+            <Field label="Adresse des Cloudflare Workers">
+              {(id) => <input id={id} type="url" required value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://klarheit-proxy.dein-account.workers.dev" className="input" />}
+            </Field>
+            <Field label="CalDAV-Adresse">
+              {(id) => (
+                <input id={id} type="url" required value={calendarHomeUrl} onChange={(e) => setCalendarHomeUrl(e.target.value)} placeholder="https://cloud.beispiel.de/remote.php/dav/calendars/dein-login/" className="input" />
+              )}
+            </Field>
+            <Field label="Benutzername">
+              {(id) => <input id={id} type="text" required autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="name@beispiel.de" className="input" />}
+            </Field>
+            <Field label="App-Passwort">
+              {(id) => <input id={id} type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="xxxxx-xxxxx-xxxxx-xxxxx" className="input" />}
+            </Field>
+            <button type="submit" disabled={testing || syncStatus.syncing} className="btn btn-primary w-full">
+              {(testing || syncStatus.syncing) && <RefreshCw size={18} strokeWidth={STROKE} className="animate-spin" aria-hidden="true" />}
+              {testing ? 'Verbindet' : 'Verbinden'}
+            </button>
+          </form>
+
+          {taskLists.length > 0 && (
+            <div className="-mx-4 space-y-4 pb-3 pt-2">
+              <h3 className="section-title px-4">Welche Liste gehört wohin?</h3>
+              {GTD_LIST_SLOTS.map((slot) => (
+                <Field key={slot.key} label={slot.label}>
+                  {(id) => (
+                    <select id={id} value={listMapping[slot.key] || ''} onChange={(e) => setListMapping((prev) => ({ ...prev, [slot.key]: e.target.value }))} className="input">
+                      <option value="">Nicht verknüpft</option>
+                      {taskLists.map((tl) => (
+                        <option key={tl.href} value={tl.href}>
+                          {tl.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              ))}
+              <button type="button" onClick={handleSaveMappingAndSync} disabled={syncStatus.syncing} className="btn btn-secondary w-full">
+                Übernehmen
+              </button>
+            </div>
+          )}
+
+          {nextcloud?.enabled && (
+            <Box className="-mx-4 mb-3">
+              <ActRow icon={Unlink} label="Nextcloud trennen" danger onClick={handleDisconnect} />
+            </Box>
+          )}
+        </Disclosure>
+
+        <Disclosure className="px-4" open={showLocalTools} onToggle={() => setShowLocalTools((v) => !v)} label="Sicherung und Zurücksetzen">
+          {lastBackupAt && <p className="note pb-2 tabular-nums">Letzte Sicherung: {formatDateNumeric(lastBackupAt)}, ohne Passwort</p>}
+          <Box className="-mx-4 mb-2">
+            <ActRow
+              icon={Download}
+              label="Sicherung speichern"
+              onClick={() => {
+                onExport();
+                setFeedback({ type: 'ok', text: 'Sicherung gespeichert.' });
+              }}
+            />
+            <ActRow icon={Upload} label="Sicherung laden" onClick={() => fileRef.current?.click()} />
+            <ActRow icon={FlaskConical} label="Beispieldaten laden" onClick={handleResetSample} />
+            <ActRow icon={Trash2} label="Alles auf diesem Gerät löschen" danger onClick={handleResetEmpty} />
+          </Box>
+          <input ref={fileRef} type="file" accept="application/json,.json,text/plain,.txt" onChange={handleFile} className="hidden" />
+        </Disclosure>
+      </div>
     </Sheet>
   );
 }

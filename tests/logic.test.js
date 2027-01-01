@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { addDays, movePatch, startPatch, importantPatch, importantText, tomorrowPatch, planPatch, planWeekDays, suggestDays, importantDay, parkPatch, projectPatch, projectText, isDeferred, withGoalDates, isActiveFocusToday, isUpcomingFocus, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
-import { fixedTasks, groupTasks, nextOnToday, onDay, restingDays, suggestions, tasksOnDay, tidyGroups } from '../src/utils/today.js';
+import { addDays, movePatch, startPatch, importantPatch, importantText, planPatch, planWeekDays, suggestDays, importantDay, parkPatch, projectPatch, projectText, isDeferred, withGoalDates, isActiveFocusToday, isUpcomingFocus, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { groupTasks, nextOnToday, onDay, pageTasks, restingDays, suggestions, tasksOnDay, tidyGroups } from '../src/utils/today.js';
 import { movedText } from '../src/utils/why.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
@@ -17,8 +17,8 @@ const next = (rrule, dates, on = today) => computeNextRecurrence(task({ hasRecur
 
 const onToday = (list, day = today) => list.filter((t) => onDay(t, day)).map((t) => t.id);
 
-test('„Heute“ von selbst: nur Frist an diesem Tag, fester Tag und Wiederholung, Fristen zuerst', () => {
-  const titles = fixedTasks(
+test('„Heute“: Ausgesuchtes und von selbst nur Frist an diesem Tag, fester Tag und Wiederholung, Fristen zuerst', () => {
+  const titles = pageTasks(
     [
       task({ title: 'fester Tag', startDate: today }),
       task({ title: 'fester Tag war gestern', startDate: '2026-12-21' }),
@@ -38,8 +38,8 @@ test('„Heute“ von selbst: nur Frist an diesem Tag, fester Tag und Wiederholu
       task({ title: 'ohne Datum' })
     ],
     today
-  ).map((x) => x.task.title);
-  assert.deepEqual(titles, ['Frist heute', 'Projekt mit Frist', 'fester Tag', 'wartet, nachfragen', 'monatlich am 22.']);
+  ).map((t) => t.title);
+  assert.deepEqual(titles, ['Frist heute', 'Frist heute und ausgesucht', 'Projekt mit Frist', 'fester Tag', 'wartet, nachfragen', 'monatlich am 22.']);
 });
 
 test('„Anderer Tag“ ändert nur den festen Tag: Die Frist bleibt, ausgesucht ist sie nicht mehr', () => {
@@ -68,7 +68,7 @@ test('„Irgendwann“ steht nie auf „Heute“ und verliert nichts; wird es au
 test('Aussuchen lässt festen Tag und Frist stehen, auch wenn der feste Tag erst noch kommt', () => {
   const running = task({ startDate: '2026-12-01', dueDate: '2027-01-31' });
   assert.deepEqual(importantPatch(running, today), { isFocus: true, focusDate: today });
-  assert.deepEqual(tomorrowPatch(running, today), { isFocus: true, focusDate: '2026-12-23' });
+  assert.deepEqual(planPatch(running, addDays(today, 1), today), { isFocus: true, focusDate: '2026-12-23' });
   const later = task({ startDate: '2027-01-05', dueDate: '2027-01-31' });
   const now = { ...later, ...importantPatch(later, today) };
   assert.deepEqual([now.startDate, now.dueDate, isActiveFocusToday(now, today)], ['2027-01-05', '2027-01-31', true]);
@@ -95,7 +95,7 @@ test('Serie mit Frist: „Anderer Tag“ und Aussuchen ändern weder Frist noch 
     (t) => movePatch(t, '2026-12-23', today),
     (t) => movePatch(t, '2026-12-26', today),
     (t) => importantPatch(t, today),
-    (t) => tomorrowPatch(t, today)
+    (t) => planPatch(t, addDays(today, 1), today)
   ])
     assert.deepEqual(after(change), ['2026-12-28', '2026-12-31']);
   assert.deepEqual(after((t) => startPatch(t, '2026-12-22', today)), ['2026-12-29', '2026-12-31'], 'ab jetzt zwei Tage vorher');
@@ -135,7 +135,7 @@ test('Nichts verschwindet: nach jeder Folge von Änderungen steht jede offene Au
       if (act === 0) t = { ...t, ...movePatch(t, target, on) };
       if (act === 1) t = { ...t, ...startPatch(t, day() || on, on) };
       if (act === 2) t = { ...t, ...importantPatch(t, on) };
-      if (act === 3) t = { ...t, ...tomorrowPatch(t, on) };
+      if (act === 3) t = { ...t, ...planPatch(t, addDays(on, 1), on) };
       if (act === 4) t = { ...t, ...parkPatch() };
       if (act === 5) t = { ...t, isFocus: false, focusDate: '' };
       if (act === 6) on = addDays(on, 1 + rnd(3));

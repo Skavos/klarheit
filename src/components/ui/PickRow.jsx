@@ -1,28 +1,29 @@
 import React from 'react';
-import { Ring } from './TaskCheck';
-import { Note } from './DayMark';
-import { rowNote } from '../../utils/why';
+import { Check, Plus } from 'lucide-react';
+import Info from './Info';
+import { rowInfo } from '../../utils/why';
 import { LIST_NAMES } from '../../utils/today';
 
-/**
- * Zeile zum Aussuchen: rechts eine Angabe und der Kreis, die ganze Zeile ist antippbar.
- * Der Kreis links heißt überall „erledigt“, der rechts „ausgesucht“.
- */
-export default function PickRow({ task, picked, disabled = false, projectName = '', left = '', comes = '', onToggle }) {
-  const note = rowNote(task, { left, comes, projectName, list: task.status === 'waiting' ? LIST_NAMES.waiting : '' });
+/** Ein Vorschlag: Ein Tipp irgendwo auf die Zeile sucht ihn aus. Der Kreis links heißt „erledigt“, darum steht hier keiner. */
+export default function PickRow({ task, today, day, picked = false, disabled = false, projectName = '', left = '', onToggle }) {
+  const info = rowInfo(task, { today, day, left, projectName, list: task.status === 'waiting' ? LIST_NAMES.waiting : '' });
+  const Sign = picked ? Check : Plus;
   return (
     <button
       type="button"
+      data-row={task.id}
       onClick={onToggle}
       aria-pressed={picked}
       disabled={disabled}
-      className={`strip flex w-full items-start text-left ${picked ? 'font-semibold' : 'hover:bg-elevated'} ${disabled ? 'opacity-75' : ''}`}
+      className="row press items-center gap-3 py-[13px] [--cut:0px] disabled:opacity-50"
     >
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 py-[11px] pr-3.5">
-        <span className="min-w-0 flex-[1_1_9rem] break-words text-[1.0625rem] leading-snug text-primary">{task.title}</span>
-        <Note note={note} />
+      <span className="min-w-0 flex-1">
+        <span className="title">{task.title}</span>
+        <Info items={info} />
       </span>
-      <Ring done={picked} className="mt-[11px]" />
+      <span className={`add ${picked ? 'add-on' : ''}`} aria-hidden="true">
+        <Sign size={17} strokeWidth={2.4} />
+      </span>
     </button>
   );
 }

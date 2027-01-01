@@ -71,20 +71,50 @@ export function formatHeaderDate(date = new Date()) {
   return `${WEEKDAYS_LONG[date.getDay()]}, ${date.getDate()}. ${MONTHS_LONG[date.getMonth()]}`;
 }
 
+const near = (isoDate, today) => Math.abs(daysBetween(today, isoDate)) < 7;
+/** '29. Januar', weit weg mit Jahr */
+const longDate = (isoDate, today) => {
+  const dt = parseISO(isoDate);
+  const diff = daysBetween(today, isoDate);
+  const year = dt.getFullYear() !== Number(today.slice(0, 4)) && (diff > 330 || diff < -60) ? ` ${dt.getFullYear()}` : '';
+  return `${dt.getDate()}. ${MONTHS_LONG[dt.getMonth()]}${year}`;
+};
+
+/** Mitten im Satz: 'heute', 'morgen', 'gestern', 'Mittwoch', '29. Januar' */
+export function dayWords(isoDate, today = toISODate()) {
+  const diff = daysBetween(today, isoDate);
+  if (diff === 0) return 'heute';
+  if (diff === 1) return 'morgen';
+  if (diff === -1) return 'gestern';
+  return near(isoDate, today) ? WEEKDAYS_LONG[parseISO(isoDate).getDay()] : longDate(isoDate, today);
+}
+
+/** Als Wert in einer Zeile: 'Heute', 'Mittwoch', '29. Januar' */
+export function dayLabel(isoDate, today = toISODate()) {
+  const words = dayWords(isoDate, today);
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+/** Überschrift einer Tagesseite: { title: 'Heute', line: 'Montag, 11. Januar' } oder { title: 'Mittwoch', line: '13. Januar' } */
+export function dayHeading(isoDate, today = toISODate()) {
+  const diff = daysBetween(today, isoDate);
+  if (diff === 0 || diff === 1) return { title: diff === 0 ? 'Heute' : 'Morgen', line: formatHeaderDate(parseISO(isoDate)) };
+  return { title: WEEKDAYS_LONG[parseISO(isoDate).getDay()], line: longDate(isoDate, today) };
+}
+
+/** Schmale Spalte links: 'Heute', 'Di', '29.1.' */
+export function dayShort(isoDate, today = toISODate()) {
+  if (isoDate === today) return 'Heute';
+  const dt = parseISO(isoDate);
+  return near(isoDate, today) ? WEEKDAYS_LONG[dt.getDay()].slice(0, 2) : `${dt.getDate()}.${dt.getMonth() + 1}.`;
+}
+
 /** Tag für den Kopfstreifen: { day: 15, weekday: 'Dienstag', month: 'Dezember', week: 51 } (KW nach ISO 8601) */
 export function dayParts(isoDate) {
   const dt = parseISO(isoDate);
   const thursday = addDays(isoDate, 3 - ((dt.getDay() + 6) % 7));
   const week = Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
   return { day: dt.getDate(), weekday: WEEKDAYS_LONG[dt.getDay()], month: MONTHS_LONG[dt.getMonth()], week };
-}
-
-/** 'heute' · 'gestern' · 'vor 5 Tagen' */
-export function formatDaysAgo(days) {
-  if (days === null || days === undefined || Number.isNaN(days)) return '';
-  if (days <= 0) return 'heute';
-  if (days === 1) return 'gestern';
-  return `vor ${days} Tagen`;
 }
 
 export function formatRelativeTime(isoTimestamp) {
@@ -107,14 +137,6 @@ export function formatTimeRange(ev) {
   if (ev.openEnd && ev.startTime) return `ab ${ev.startTime}`;
   if (ev.continues && ev.endTime) return `bis ${ev.endTime}`;
   return ev.startTime || '';
-}
-
-export function formatDurationHours(minutes, { approx = false } = {}) {
-  if (!minutes || minutes <= 0) return '';
-  if (minutes < 60) return `${minutes} Min.`;
-  const hours = minutes / 60;
-  const rounded = approx ? Math.round(hours) : Math.round(hours * 2) / 2;
-  return `${approx ? 'ca. ' : ''}${String(rounded).replace('.', ',')} Std.`;
 }
 
 /**
@@ -228,11 +250,6 @@ export function importantPatch(task, today = toISODate()) {
 
 export function importantText(task, today = toISODate(), day = today) {
   return `Für ${dayInWords(day, today)} ausgesucht${task.status === 'someday' ? ', nicht mehr in „Irgendwann“' : ''}`;
-}
-
-/** Für morgen aussuchen */
-export function tomorrowPatch(task, today = toISODate()) {
-  return planPatch(task, addDays(today, 1), today);
 }
 
 /** Für einen Tag ausgesucht: für morgen oder mit „Woche planen“ */

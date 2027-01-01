@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
+import { STROKE } from './Icons';
 import { useKeyboard } from '../../hooks/useKeyboard';
 
 // Stapel offener Sheets: Esc schließt nur das oberste, Scroll-Lock solange eines offen ist.
@@ -26,27 +27,28 @@ const SIZES = {
 };
 
 /**
- * Einziges Modal-/Bottom-Sheet-Primitive der App.
- * - Titel, optionaler Untertitel
- * - × oben rechts in jedem Fenster; Rückfragen haben stattdessen „Abbrechen“
- * - Footer liegt in der Daumenzone und bleibt über der Tastatur
+ * Das einzige Fenster der App, in zwei Formen:
+ *   Blatt von unten   Fenster mit × oben rechts; Rückfragen haben stattdessen zwei Knöpfe
+ *   `page`            ganze Seite wie „Heute“ und „Liste“: grauer Kopf, Pfeil zurück, weißes Blatt. Für alles, was man bearbeitet
+ * Die Fußleiste liegt beim Daumen und bleibt über der Tastatur. `head` steht bei einer Seite im Kopf unter dem Titel.
  */
 export default function Sheet({
   open,
   onClose,
   title,
   subtitle,
-  eyebrow,
-  headerAside,
+  aside,
+  head,
   footer,
   children,
+  page = false,
   size = 'md',
   showClose = true,
   fixedHeight = false,
   role = 'dialog',
   as: Tag = 'div',
   formProps,
-  bodyClassName = 'space-y-5'
+  bodyClassName = ''
 }) {
   const titleId = useId();
   const dialogRef = useRef(null);
@@ -97,10 +99,21 @@ export default function Sheet({
 
   if (!open) return null;
 
+  const heading = (
+    <div className="min-w-0 flex-1">
+      {title && (
+        <h2 id={titleId} className={page ? 'mini-title' : 'sheet-title'}>
+          {title}
+        </h2>
+      )}
+      {subtitle && <p className="note mt-0.5">{subtitle}</p>}
+    </div>
+  );
+  // Ohne Klick auf den Grund daneben schließt eine Seite nur über den Pfeil: Daneben ist auf dem Handy nichts
   return (
     <div
-      data-sheet={footer ? 'tall' : 'short'}
-      className="fixed inset-x-0 top-0 flex items-end justify-center bg-[var(--scrim)] sm:items-center"
+      data-sheet={page && !footer ? 'page' : footer ? 'tall' : 'short'}
+      className={`scrim-in fixed inset-x-0 top-0 flex justify-center bg-[var(--scrim)] sm:items-center ${page ? 'items-stretch' : 'items-end'}`}
       style={{ zIndex: z, bottom: inset }}
       onClick={onClose}
     >
@@ -111,42 +124,41 @@ export default function Sheet({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className={`flex w-full flex-col overflow-hidden rounded-t-2xl bg-surface sm:rounded-2xl ${
-          SIZES[size]
-        } ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`}
+        className={`flex w-full flex-col overflow-hidden outline-none sm:rounded-[28px] ${SIZES[size]} ${
+          page ? 'page-in bg-page sm:h-[min(760px,92dvh)]' : `sheet-in rounded-t-[28px] bg-surface ${fixedHeight ? 'h-[92dvh] sm:h-[680px]' : 'max-h-[92dvh] sm:max-h-[86dvh]'}`
+        }`}
       >
+        {/* Sonst scrollt nur der Inhalt. Bei großer Schrift, wenn Kopf und Fuß allein schon füllen, das ganze Fenster */}
         <Tag {...(Tag === 'form' ? formProps : {})} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-          {/* Sonst scrollt nur der Inhalt. Bei großer Schrift, wenn Kopf und Fuß allein schon füllen, das ganze Fenster */}
-          {(title || showClose || headerAside) && (
-            <header className="flex shrink-0 items-start justify-between gap-3 px-[20px] pb-3 pt-4 sm:pt-5">
-              <div className="min-w-0 flex-1">
-                {eyebrow && <div className="mb-1">{eyebrow}</div>}
-                {title && (
-                  <h2 id={titleId} className="sheet-title">
-                    {title}
-                  </h2>
-                )}
-                {subtitle && <p className="mt-1 text-sm leading-relaxed text-secondary">{subtitle}</p>}
+          {page ? (
+            <header className="shrink-0 px-5 pb-3.5 pt-[calc(14px+env(safe-area-inset-top))]">
+              <div className="flex min-h-[44px] items-center gap-1">
+                <button type="button" onClick={onClose} aria-label="Zurück" className="round -ml-3">
+                  <ChevronLeft size={24} strokeWidth={STROKE} aria-hidden="true" />
+                </button>
+                {heading}
+                {aside}
               </div>
-              <div className="-mr-2 -mt-1 flex shrink-0 items-center gap-0.5">
-                {headerAside}
+              {head && <div className="mt-3">{head}</div>}
+            </header>
+          ) : (
+            (title || showClose) && (
+              <header className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-8 pr-3 pt-3.5">
+                {heading}
+                {aside}
                 {showClose && (
-                  <button type="button" onClick={onClose} aria-label="Schließen" className="icon-btn">
-                    <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  <button type="button" onClick={onClose} aria-label="Schließen" className="round round-soft">
+                    <X size={21} strokeWidth={STROKE} aria-hidden="true" />
                   </button>
                 )}
-              </div>
-            </header>
+              </header>
+            )
           )}
 
-          <div className={`min-h-[5rem] flex-1 overflow-y-auto px-[20px] pb-5 ${bodyClassName}`}>
-            {children}
-          </div>
+          <div className={`min-h-[5rem] flex-1 overflow-y-auto overscroll-contain bg-surface ${page ? 'rounded-t-[28px] px-5 pb-8 pt-5' : 'px-4 pb-3 pt-1'} ${bodyClassName}`}>{children}</div>
 
-          {footer && (
-            <footer className="safe-bottom shrink-0 border-t border-subtle px-[20px] pt-3 sm:pb-4">{footer}</footer>
-          )}
-          {!footer && <div className="safe-bottom shrink-0" />}
+          {footer && <footer className={`shrink-0 bg-surface px-4 pb-[calc(14px+env(safe-area-inset-bottom))] pt-2.5 ${page ? 'border-t border-subtle' : ''}`}>{footer}</footer>}
+          {!footer && !page && <div className="safe-bottom shrink-0" />}
         </Tag>
       </div>
     </div>

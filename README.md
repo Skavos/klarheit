@@ -7,6 +7,7 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 
 - **Heute:** Termine, höchstens drei ausgesuchte Aufgaben, was genau heute dran ist, und die nächsten Tage. Ein Tipp auf eine Aufgabe sagt, warum sie dasteht.
 - **Jeder Tag fängt frisch an:** Was offen bleibt, geht über Nacht in die Liste und wird am nächsten Tag einmal wieder vorgeschlagen. Morgens stehen fünf Vorschläge da.
+- **Weitere Fristen:** Unter den nächsten Tagen stehen die zwei nächsten Fristen, auch überfällige und die von Projekten. Ist bis heute nichts offen, steht „nichts fällig“ da.
 - **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Beschreibung, Frist, fester Tag, Wann und wo, Projekt und Wiederholung.
   - **Frist:** bis wann es wirklich fertig sein muss. Am Tag der Frist steht sie von selbst auf „Heute“.
   - **Fester Tag:** nur, wenn sie an genau diesem Tag dran ist.

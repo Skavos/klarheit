@@ -9,7 +9,7 @@ import Disclosure from './ui/Disclosure';
 import Suggestions, { togglePick } from './Suggestions';
 import { readDraft, writeDraft } from '../hooks/useDraft';
 import { toISODate, addDays, isActiveFocusToday, calcBookedMinutes, sortEvents, eventTimeState, minutesNow, pickPrompt, byDate } from '../utils/dates';
-import { fixedTasks, suggestions } from '../utils/today';
+import { SUGGESTED, anyDue, fixedTasks, plannedLater, suggestions } from '../utils/today';
 
 const HEAVY_DAY_MINUTES = 300;
 
@@ -34,19 +34,19 @@ function Prompt({ text, action, onAction, onDismiss, dismissLabel }) {
 }
 
 /** Morgens: fünf Vorschläge, höchstens drei. Was angehakt ist, bleibt auch nach einem Wechsel der Seite angehakt. */
-function Ask({ list, today, heavyDay, projectNames, onApply }) {
+function Ask({ list, later, today, heavyDay, projectNames, onApply }) {
   const [picks, setPicks] = useState(() => {
     const draft = readDraft('aussuchen');
     return draft?.day === today ? draft.ids : [];
   });
-  const chosen = picks.filter((id) => list.some(({ task }) => task.id === id));
+  const chosen = picks.filter((id) => [...list, ...later].some(({ task }) => task.id === id));
   const save = (ids) => {
     setPicks(ids);
     writeDraft('aussuchen', ids.length > 0 ? { day: today, ids } : null);
   };
   return (
     <Section title="Was zählt heute?" aside={heavyDay ? 'viele Termine, eine reicht' : 'höchstens drei'}>
-      <Suggestions list={list} picks={chosen} onToggle={(id) => save(togglePick(id)(chosen))} projectNames={projectNames}>
+      <Suggestions list={list} later={later} picks={chosen} onToggle={(id) => save(togglePick(id)(chosen))} projectNames={projectNames}>
         <button
           type="button"
           onClick={() => {
@@ -110,10 +110,16 @@ export default function TodayView({
   // Darunter, ohne Aussuchen: Frist an diesem Tag, fester Tag, Wiederholung
   const fixed = useMemo(() => fixedTasks(tasks, day), [tasks, day]);
   const list = useMemo(() => suggestions(tasks, today, since), [tasks, today, since]);
+  const later = useMemo(() => plannedLater(tasks, today, since), [tasks, today, since]);
+  const due = useMemo(() => anyDue(tasks, day), [tasks, day]);
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
 
   // Solange heute Abend noch ein Termin kommt, ist der Tag nicht vorbei (spätestens ab 21 Uhr doch)
   const hour = new Date().getHours();
+  // Gefragt wird einmal am Tag. Ab 18 Uhr nicht mehr, dann geht es mit „Tag abschließen“ um morgen
+  const ask = !dayClosed && important.length === 0 && importantDone === 0 && !asked && hour < 18 && list.length > 0;
+  // Was bei den Vorschlägen steht, braucht darunter keine zweite Zeile
+  const offered = useMemo(() => (ask ? list.slice(0, SUGGESTED).map(({ task }) => task.id) : undefined), [ask, list]);
   const prompt = pickPrompt({
     evening: hour >= 21 || (hour >= 18 && openEvents.every((e) => e.allDay)),
     dayClosed,
@@ -145,7 +151,7 @@ export default function TodayView({
   );
 
   // Wie im Tagesfenster entscheidet der jeweilige Tag: Ausgesuchtes kann später noch eine Frist haben.
-  const nextDays = <NextDays events={events} tasks={tasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onPlanWeek={onPlanWeek} />;
+  const nextDays = <NextDays events={events} tasks={tasks} from={addDays(day, 1)} onOpenDay={onOpenUpcoming} onSelectTask={onSelectTask} onPlanWeek={onPlanWeek} above={offered} />;
 
   const alsoSection = fixed.length > 0 && (
     <Section title="Außerdem">
@@ -180,9 +186,6 @@ export default function TodayView({
     );
   }
 
-  // Gefragt wird einmal am Tag. Ab 18 Uhr nicht mehr, dann geht es mit „Tag abschließen“ um morgen
-  const ask = important.length === 0 && importantDone === 0 && !asked && hour < 18 && list.length > 0;
-
   return (
     <div className="flex flex-1 flex-col gap-2">
       {/* Der eine Hinweis liegt immer hier, darunter bleibt die Reihenfolge jeden Tag gleich */}
@@ -209,7 +212,7 @@ export default function TodayView({
       {eventsSection}
 
       {ask ? (
-        <Ask list={list} today={today} heavyDay={heavyDay} projectNames={projectNames} onApply={onApplyPicks} />
+        <Ask list={list} later={later} today={today} heavyDay={heavyDay} projectNames={projectNames} onApply={onApplyPicks} />
       ) : (
         <Section title="Heute" action={important.length > 0 ? 'Ändern' : 'Aussuchen'} onAction={onOpenFocusPicker} actionProps={{ 'aria-label': important.length > 0 ? 'Auswahl für heute ändern' : 'Für heute aussuchen' }}>
           {important.length > 0 && (
@@ -219,8 +222,13 @@ export default function TodayView({
               ))}
             </div>
           )}
-          {important.length === 0 && importantDone === 0 && <p className="row-text">Nichts ausgesucht.</p>}
-          {important.length === 0 && importantDone > 0 && <p className={`task-big pb-3 ${wasOpen.current ? 'sharpen' : ''}`}>Erledigt, was heute zählt.</p>}
+          {important.length === 0 && importantDone === 0 && <p className="row-text">{due ? 'Nichts ausgesucht.' : 'Nichts ausgesucht, nichts fällig.'}</p>}
+          {/* Ist noch eine Frist offen, wäre „Erledigt, was heute zählt.“ falsch. Mit der letzten wird der Satz wahr und scharf */}
+          {important.length === 0 && importantDone > 0 && (
+            <p key={due ? 'offen' : 'fertig'} className={`task-big pb-3 ${wasOpen.current ? 'sharpen' : ''}`}>
+              {due ? 'Ausgesuchtes erledigt.' : 'Erledigt, was heute zählt.'}
+            </p>
+          )}
         </Section>
       )}
       <div className="chart-line" />

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addDays, deadlineOf, importantPatch, movePatch, parkPatch, tomorrowPatch, withGoalDates } from '../src/utils/dates.js';
-import { MAX_PICKED, SUGGESTED, addSkip, groupTasks, leftFrom, listByProject, onDay, suggestions, withSkips } from '../src/utils/today.js';
+import { MAX_PICKED, SUGGESTED, addSkip, anyDue, daysInWords, groupTasks, leftFrom, listByProject, moreDeadlines, onDay, plannedLater, suggestions, withSkips } from '../src/utils/today.js';
 
 const today = '2026-12-14'; // Montag
 const yesterday = '2026-12-13';
@@ -176,5 +176,67 @@ test('Zufällige Listen: nichts fehlt, nichts steht doppelt, Fristen der Reihe n
     assert.deepEqual(due.map((r) => r.date), due.map((r) => r.date).sort());
     for (const r of [...due, ...free].filter((x) => x.project)) for (const t of r.steps) assert.equal(t.projectId, r.project.id);
     for (const t of due.flatMap((r) => (r.project ? [] : [r.task]))) assert.ok(deadlineOf(t));
+  }
+});
+
+test('Weitere Fristen: Überfälliges, Weggelegtes und Projekte ohne Aufgaben, aber nichts doppelt', () => {
+  const names = (list, until = today, day = today) => moreDeadlines(list, day, until).map((t) => t.id);
+  const klausur = task('Klausur', { status: 'projects', dueDate: '2026-12-28' });
+  assert.deepEqual(names([klausur, task('war', { dueDate: '2026-12-10' })]), ['war', 'Klausur']);
+  assert.deepEqual(names([task('heute', { dueDate: today })]), [], 'steht schon auf „Heute“');
+  assert.deepEqual(names([task('weggelegt', { dueDate: today, skipped: [today] })]), ['weggelegt']);
+  assert.deepEqual(names([task('ausgesucht', { dueDate: '2026-12-10', isFocus: true, focusDate: today })]), []);
+  // Was unter „Nächste Tage“ zu sehen ist, fehlt hier, und nur das
+  const wed = task('Mittwoch', { dueDate: '2026-12-16' });
+  assert.deepEqual([names([wed], '2026-12-15'), names([wed], '2026-12-16')], [['Mittwoch'], []]);
+  // Eine Wiederholung kommt von selbst, außer sie blieb offen. „Irgendwann“ und Erledigtes nie
+  const weekly = { hasRecurrence: true, rrule: 'FREQ=WEEKLY' };
+  assert.deepEqual(names([task('kommt', { ...weekly, dueDate: '2026-12-20' }), task('offen', { ...weekly, dueDate: '2026-12-11' })]), ['offen']);
+  assert.deepEqual(names([task('a', { status: 'someday', dueDate: '2026-12-20' }), task('b', { status: 'done', dueDate: '2026-12-20' })]), []);
+  // Gleiche Frist wie das Projekt: eine Zeile
+  assert.deepEqual(names([klausur, task('lernen', { projectId: 'Klausur', dueDate: '2026-12-28' }), task('anmelden', { projectId: 'Klausur', dueDate: '2026-12-20' })]), ['anmelden', 'Klausur']);
+  // Nach „Tag abschließen“: Was heute offen blieb, fehlt auf der Seite für morgen nicht
+  assert.deepEqual(names([task('von heute', { dueDate: today })], addDays(today, 1), addDays(today, 1)), ['von heute']);
+});
+
+test('„Nichts fällig“ steht nur da, wenn bis heute wirklich keine Frist offen ist', () => {
+  assert.equal(anyDue([task('a'), task('b', { dueDate: '2026-12-15' }), task('c', { status: 'done', dueDate: today })], today), false);
+  for (const fields of [{ dueDate: today }, { dueDate: '2026-12-01' }, { dueDate: today, skipped: [today] }, { status: 'projects', dueDate: today }, { status: 'waiting', dueDate: yesterday }])
+    assert.equal(anyDue([task('a', fields)], today), true, JSON.stringify(fields));
+});
+
+test('Keine Frist fehlt, und beim Aussuchen erreicht man alles', () => {
+  let seed = 23;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const date = (none = 2) => (rnd(none) ? '' : addDays(today, rnd(30) - 10));
+  for (let i = 0; i < 3000; i++) {
+    const projects = Array.from({ length: rnd(4) }, (_, n) => task(`P${n}`, { status: 'projects', dueDate: date() }));
+    const list = withGoalDates([
+      ...projects,
+      ...Array.from({ length: rnd(14) }, (_, n) => {
+        const t = task(`t${n}`, { status: ['inbox', 'next', 'next', 'waiting', 'someday', 'done'][rnd(6)], projectId: rnd(2) ? `P${rnd(4)}` : '', dueDate: date(), startDate: date() });
+        if (!rnd(4)) Object.assign(t, { isFocus: true, focusDate: addDays(today, rnd(5) - 2) });
+        if (!rnd(6)) t.skipped = [today];
+        if (!rnd(4) && (t.startDate || t.dueDate)) Object.assign(t, { hasRecurrence: true, rrule: 'FREQ=WEEKLY' });
+        return t;
+      })
+    ]);
+    const shown = 1 + rnd(3);
+    const until = addDays(today, shown);
+    const more = new Set(moreDeadlines(list, today, until).map((t) => t.id));
+    const preview = daysInWords([], list, addDays(today, 1), shown, today).flatMap((d) => d.due.split(', '));
+    for (const t of list.filter((x) => x.dueDate && !x.hasRecurrence && !['done', 'someday'].includes(x.status))) {
+      const sameAsProject = list.some((p) => p.status === 'projects' && p.id === t.projectId && p.dueDate === t.dueDate);
+      const places = [onDay(t, today), preview.includes(t.id), more.has(t.id)].filter(Boolean).length;
+      // Ausgesuchtes mit späterer Frist steht heute da und an seinem Tag, sonst jede genau einmal
+      assert.ok(places === 1 || (places === 0 && sameAsProject) || (places === 2 && onDay(t, today) && t.dueDate > today), `${places} ${JSON.stringify(t)}`);
+    }
+    // Aussuchen: Vorschläge, dann was schon einen Tag hat, nichts doppelt, nichts vergessen
+    const offered = [...suggestions(list, today), ...plannedLater(list, today)].map(({ task: t }) => t.id);
+    assert.equal(new Set(offered).size, offered.length);
+    for (const t of list.filter((x) => ['inbox', 'next'].includes(x.status) && !x.skipped && !onDay(x, today))) assert.ok(offered.includes(t.id), JSON.stringify(t));
+    const comes = plannedLater(list, today).map((x) => x.comes);
+    assert.ok(comes.every((d) => d > today));
+    assert.deepEqual(comes, [...comes].sort());
   }
 });

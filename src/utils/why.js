@@ -66,8 +66,9 @@ const SOON = 7;
  *   left     Vorschlag: der Tag, an dem sie offen blieb
  *   search   Suche: sagt auch, wenn sie auf „Heute“ steht oder von selbst kommt
  *   above    die Frist, die schon darüber beim Projekt steht: nicht noch einmal
+ *   comes    beim Aussuchen: der spätere Tag, den sie schon hat. Geht dort vor, weil sie deshalb nicht vorgeschlagen ist
  */
-export function rowNote(task, { today = toISODate(), forDay = '', group = '', left = '', search = false, above = '', list = '', projectName = '' } = {}) {
+export function rowNote(task, { today = toISODate(), forDay = '', group = '', left = '', search = false, above = '', list = '', projectName = '', comes = '' } = {}) {
   if (task.status === 'done') return { text: '' };
   const weekday = (date) => formatDate(date, { weekday: true, today }).split(',')[0];
   // heute, morgen, Fr., 22. Dez.
@@ -77,6 +78,7 @@ export function rowNote(task, { today = toISODate(), forDay = '', group = '', le
     if (date > addDays(today, 1) && date < addDays(today, SOON)) return weekday(date);
     return formatDate(date, { relative: true, today }).replace(/^(Gestern|Heute|Morgen)$/, (d) => d.toLowerCase());
   };
+  if (comes) return { text: `kommt ${short(comes)}` };
   const { dueDate } = task;
   // Eigene Frist oder die vom Projekt, beides sieht gleich aus: Zählen tut, bis wann. Woher sie kommt, steht in der aufgeklappten Zeile
   const until = deadlineOf(task);
@@ -87,6 +89,9 @@ export function rowNote(task, { today = toISODate(), forDay = '', group = '', le
   const deadline = (date) => [group !== 'due' && 'Frist', date < today && 'war', short(date)].filter(Boolean).join(' ');
   if (until && until !== above) return { text: deadline(until), strong: true };
   if (left) return { text: `von ${left === today ? 'heute' : left === addDays(today, -1) ? 'gestern' : weekday(left)}` };
+  // Unter „Mit Frist“, aber schon verplant: Der Tag steht da, sonst schaut man nach oder plant doppelt
+  const planned = where === 'due' ? nextOnToday(task, day) : '';
+  if (planned && planned !== until) return { text: `kommt ${short(planned)}` };
   if (where === 'waiting' && nextOnToday(task, day)) return { text: short(nextOnToday(task, day)) };
   if (list) return { text: list };
   return { text: projectName, name: true };

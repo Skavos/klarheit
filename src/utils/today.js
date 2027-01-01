@@ -94,21 +94,44 @@ export function tasksOnDay(tasks, date, today = toISODate()) {
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
 }
 
+/** Ist bis zu diesem Tag noch etwas mit Frist offen, auch Weggelegtes? Nur wenn nicht, darf die Seite „nichts fällig“ sagen. */
+export function anyDue(tasks, day) {
+  return tasks.some((t) => t.status !== 'done' && t.dueDate && t.dueDate <= day);
+}
+
 /**
- * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }]
+ * „Weitere Fristen“: was eine Frist hat und weder an diesem Tag noch bis `shownUntil` unter „Nächste Tage“ steht, die
+ * früheste zuerst. Auch Überfälliges und was für heute weggelegt ist, sonst sähe ein Tag damit aus wie ein freier.
+ * Eine Wiederholung kommt von selbst wieder; hier steht nur eine, die offen blieb.
+ */
+export function moreDeadlines(tasks, day = toISODate(), shownUntil = day) {
+  const goals = new Map(tasks.filter((t) => t.status === 'projects').map((p) => [p.id, p.dueDate]));
+  return tasks
+    .filter((t) => t.dueDate && !['done', 'someday'].includes(t.status) && !onDay(t, day))
+    .filter((t) => !(t.hasRecurrence && t.dueDate > day))
+    .filter((t) => !(t.dueDate > day && t.dueDate <= shownUntil && onDay(t, t.dueDate)))
+    // Hat das Projekt dieselbe Frist, genügt das Projekt
+    .filter((t) => goals.get(t.projectId) !== t.dueDate)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+/**
+ * Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', due: 'Miete überweisen', tasks: 'Auto putzen' }]
+ * `due`: was an diesem Tag seine Frist hat, `tasks`: alles Übrige
  */
 export function daysInWords(events, tasks, fromIso, count = 3, today = toISODate()) {
   return buildDays(events, fromIso, count).map(({ date, events: dayEvents }) => {
     const { day, weekday } = dayParts(date);
+    const onIt = tasksOnDay(tasks, date, today).map(({ task }) => task);
+    const titles = (list) => list.map((t) => t.title).join(', ');
     return {
       date,
       day: `${weekday.slice(0, 2)} ${day}`,
       events: dayEvents
         .map((ev) => (ev.allDay || !ev.startTime ? ev.title : `${ev.startTime.replace(/^0/, '')}\u00a0${ev.title}`))
         .join(', '),
-      tasks: tasksOnDay(tasks, date, today)
-        .map(({ task }) => task.title)
-        .join(', ')
+      due: titles(onIt.filter((t) => t.dueDate === date)),
+      tasks: titles(onIt.filter((t) => t.dueDate !== date))
     };
   });
 }
@@ -227,6 +250,19 @@ export function suggestions(tasks, day = toISODate(), since = dayBefore(day)) {
   const { rest } = groups;
   const turn = rest.length > 0 ? (daysBetween('2026-01-01', day) * SUGGESTED) % rest.length : 0;
   return [...groups.left.slice(0, 3), ...groups.near, ...groups.left.slice(3), ...groups.fresh, ...rest.slice(turn), ...rest.slice(0, turn)];
+}
+
+/**
+ * Was beim Aussuchen hinter den Vorschlägen kommt: hat schon einen späteren Tag, das Nächste zuerst.
+ * [{ task, comes }], `comes` ist dieser Tag. Ohne sie sah es aus, als fehlten Aufgaben.
+ */
+export function plannedLater(tasks, day = toISODate(), since = dayBefore(day)) {
+  const suggested = new Set(suggestions(tasks, day, since).map(({ task }) => task.id));
+  return tasks
+    .filter((t) => ['inbox', 'next'].includes(t.status) && !suggested.has(t.id) && !onDay(t, day) && !t.skipped?.includes(day))
+    .map((task) => ({ task, comes: nextOnToday(task, day) }))
+    .filter((x) => x.comes)
+    .sort((a, b) => a.comes.localeCompare(b.comes));
 }
 
 /** Tage ohne Änderung */

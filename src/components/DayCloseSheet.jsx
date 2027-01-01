@@ -5,7 +5,7 @@ import { useDraft } from '../hooks/useDraft';
 import Section from './ui/Section';
 import Suggestions, { togglePick } from './Suggestions';
 import { toISODate, addDays, sortEvents } from '../utils/dates';
-import { MAX_PICKED, fixedTasks, suggestions } from '../utils/today';
+import { MAX_PICKED, fixedTasks, plannedLater, suggestions } from '../utils/today';
 
 /**
  * Tagesabschluss: sehen, was geschafft ist, und aussuchen, was morgen zählt. Was heute offen blieb, steht oben,
@@ -30,6 +30,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, projectNam
 
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
   const list = useMemo(() => (open ? suggestions(tasks, tomorrow, today) : []), [open, tasks, tomorrow, today]);
+  const later = useMemo(() => (open ? plannedLater(tasks, tomorrow, today) : []), [open, tasks, tomorrow, today]);
   const fixed = useMemo(() => fixedTasks(tasks, tomorrow), [tasks, tomorrow]);
   const dayEvents = useMemo(() => events.filter((e) => e.date === tomorrow).sort(sortEvents), [events, tomorrow]);
   const firstTimed = dayEvents.find((e) => !e.allDay && e.startTime);
@@ -97,6 +98,7 @@ export default function DayCloseSheet({ open, onClose, tasks, events, projectNam
         )}
         <Suggestions
           list={list}
+          later={later}
           first={first.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean)}
           picks={picks}
           onToggle={(id) => setPicks(togglePick(id))}

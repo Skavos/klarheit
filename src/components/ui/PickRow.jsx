@@ -7,8 +7,8 @@ import { LIST_NAMES } from '../../utils/today';
  * Zeile zum Aussuchen: rechts eine Angabe und der Kreis, die ganze Zeile ist antippbar.
  * Der Kreis links heißt überall „erledigt“, der rechts „ausgesucht“.
  */
-export default function PickRow({ task, picked, disabled = false, projectName = '', left = '', onToggle }) {
-  const note = rowNote(task, { left, projectName, list: task.status === 'waiting' ? LIST_NAMES.waiting : '' });
+export default function PickRow({ task, picked, disabled = false, projectName = '', left = '', comes = '', onToggle }) {
+  const note = rowNote(task, { left, comes, projectName, list: task.status === 'waiting' ? LIST_NAMES.waiting : '' });
   return (
     <button
       type="button"

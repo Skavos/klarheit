@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import Suggestions, { togglePick } from './Suggestions';
 import { toISODate, isActiveFocusToday, byDate } from '../utils/dates';
-import { MAX_PICKED, suggestions } from '../utils/today';
+import { MAX_PICKED, plannedLater, suggestions } from '../utils/today';
 
 /** Ändern, was für heute ausgesucht ist: Ausgesuchtes ist angehakt und lässt sich abwählen, darunter dieselben Vorschläge wie morgens. */
 export default function FocusPickerSheet({ open, onClose, tasks, since, projectNames, onApply, onCreateNew }) {
@@ -21,6 +21,7 @@ export default function FocusPickerSheet({ open, onClose, tasks, since, projectN
   }, [open]);
 
   const list = useMemo(() => (open ? suggestions(tasks, today, since) : []), [open, tasks, today, since]);
+  const later = useMemo(() => (open ? plannedLater(tasks, today, since) : []), [open, tasks, today, since]);
   const first = initial.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean);
   const changed = picks.length !== initial.length || picks.some((id) => !initial.includes(id));
   const apply = () => onApply(picks, initial.filter((id) => !picks.includes(id)));
@@ -50,8 +51,8 @@ export default function FocusPickerSheet({ open, onClose, tasks, since, projectN
         </div>
       }
     >
-      {first.length === 0 && list.length === 0 && <p className="py-6 text-[0.9375rem] text-secondary">In der Liste steht gerade nichts.</p>}
-      <Suggestions list={list} first={first} picks={picks} onToggle={(id) => setPicks(togglePick(id))} projectNames={projectNames} />
+      {first.length === 0 && list.length === 0 && later.length === 0 && <p className="py-6 text-[0.9375rem] text-secondary">In der Liste steht gerade nichts.</p>}
+      <Suggestions list={list} later={later} first={first} picks={picks} onToggle={(id) => setPicks(togglePick(id))} projectNames={projectNames} />
     </Sheet>
   );
 }

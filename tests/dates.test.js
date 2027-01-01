@@ -133,9 +133,9 @@ test('isBackupDue: nach 30 Tagen, nach dem Wegtippen 30 Tage Ruhe, mit Nextcloud
 
 test('Nächste Tage: Was heute ausgesucht ist, behält den festen Tag und die Frist, solange es offen ist', () => {
   const task = { id: 'a', title: 'Material holen', status: 'next', isFocus: true, focusDate: today, startDate: '2026-12-21', dueDate: '2026-12-22' };
-  const preview = (changes) => daysInWords([], [{ ...task, ...changes }], '2026-12-21', 3, today).map((d) => d.tasks);
-  assert.deepEqual(preview({}), ['Material holen', 'Material holen', '']);
-  assert.deepEqual(preview({ startDate: '2026-12-22' }), ['', 'Material holen', '']);
+  const preview = (changes) => daysInWords([], [{ ...task, ...changes }], '2026-12-21', 3, today).map((d) => (d.due ? `Frist: ${d.due}` : d.tasks));
+  assert.deepEqual(preview({}), ['Material holen', 'Frist: Material holen', '']);
+  assert.deepEqual(preview({ startDate: '2026-12-22' }), ['', 'Frist: Material holen', '']);
   assert.deepEqual(preview({ status: 'done' }), ['', '', '']);
 });
 
@@ -152,8 +152,8 @@ test('daysInWords: Termine mit Uhrzeit, Aufgaben des Tages, freie Tage leer', ()
     { id: 't3', title: 'Fertig', status: 'done', dueDate: '2026-12-22' }
   ];
   assert.deepEqual(daysInWords(events, tasks, '2026-12-21', 3, '2026-12-20'), [
-    { date: '2026-12-21', day: 'Mo 21', events: '8:30\u00a0Seminar, 10:00\u00a0Übung', tasks: '' },
-    { date: '2026-12-22', day: 'Di 22', events: 'Bei den Eltern', tasks: 'Referat, Miete' },
-    { date: '2026-12-23', day: 'Mi 23', events: '', tasks: '' }
+    { date: '2026-12-21', day: 'Mo 21', events: '8:30\u00a0Seminar, 10:00\u00a0Übung', due: '', tasks: '' },
+    { date: '2026-12-22', day: 'Di 22', events: 'Bei den Eltern', due: 'Miete', tasks: 'Referat' },
+    { date: '2026-12-23', day: 'Mi 23', events: '', due: '', tasks: '' }
   ]);
 });

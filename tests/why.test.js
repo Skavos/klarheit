@@ -155,6 +155,14 @@ test('Rechts in der Zeile steht höchstens eine Angabe, eine Frist geht vor', ()
   assert.deepEqual(rowNote(task({ goalDate: '2027-01-07' }), { today }), rowNote(task({ dueDate: '2027-01-07' }), { today }));
   for (const f of ['goalDate', 'dueDate']) assert.equal(note({ [f]: '2027-01-07' }, { group: 'due', above: '2027-01-07' }), '');
   assert.equal(note({ dueDate: '2027-01-05' }, { group: 'due', above: '2027-01-07' }), '5. Jan.');
+  // Unter dem Projekt und schon verplant: Der Tag steht da, aber nie statt einer eigenen Frist
+  const inProject = { group: 'due', above: '2027-01-07' };
+  assert.equal(note({ goalDate: '2027-01-07', startDate: '2026-12-16' }, inProject), 'kommt Mi.');
+  assert.equal(note({ goalDate: '2027-01-07', startDate: tomorrow }, inProject), 'kommt morgen');
+  assert.equal(note({ goalDate: '2027-01-07', isFocus: true, focusDate: '2026-12-30' }, inProject), 'kommt 30. Dez.');
+  assert.equal(note({ goalDate: '2027-01-07', startDate: '2026-12-13' }, inProject), '', 'der feste Tag ist vorbei');
+  assert.equal(note({ dueDate: '2027-01-05', startDate: '2026-12-16' }, inProject), '5. Jan.');
+  assert.equal(note({ dueDate: '2026-12-22', startDate: '2026-12-16' }, { comes: '2026-12-16' }), 'kommt Mi.', 'beim Aussuchen zählt, warum sie nicht vorgeschlagen ist');
   assert.equal(note({ projectId: 'p' }, { projectName: 'Umzug' }), 'Umzug');
   assert.equal(note({ status: 'done', dueDate: today }), '');
   assert.equal(isActiveFocusToday(task({ isFocus: true, focusDate: addDays(today, -1) }), today), false);

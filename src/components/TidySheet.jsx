@@ -173,7 +173,7 @@ export default function TidySheet({ open, onClose, tasks, onAddTask, onMove, onM
           );
         })}
 
-      <DatePage open={Boolean(moving)} onClose={() => setMoving(null)} title="Machen am" value={moving?.startDate} onChange={(d) => onMoveTask(moving, d)} />
+      <DatePage open={Boolean(moving)} onClose={() => setMoving(null)} title="Wann" value={moving?.startDate} onChange={(d) => onMoveTask(moving, d)} />
     </Sheet>
   );
 }

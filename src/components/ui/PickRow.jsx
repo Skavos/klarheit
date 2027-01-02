@@ -3,19 +3,21 @@ import { Check, Plus } from 'lucide-react';
 import Info from './Info';
 import { rowInfo } from '../../utils/why';
 import { LIST_NAMES } from '../../utils/today';
+import { useHold } from '../../hooks/useHold';
 
 /** Ein Vorschlag: Ein Tipp irgendwo auf die Zeile sucht ihn aus. Der Kreis links heißt „erledigt“, darum steht hier keiner. */
-export default function PickRow({ task, today, day, picked = false, disabled = false, projectName = '', left = '', onToggle }) {
+export default function PickRow({ task, today, day, picked = false, projectName = '', left = '', onToggle, onMenu }) {
+  const hold = useHold(onMenu ? () => onMenu(task) : null);
   const info = rowInfo(task, { today, day, left, projectName, list: task.status === 'waiting' ? LIST_NAMES.waiting : '' });
   const Sign = picked ? Check : Plus;
   return (
     <button
       type="button"
       data-row={task.id}
+      {...hold}
       onClick={onToggle}
       aria-pressed={picked}
-      disabled={disabled}
-      className="row press items-center gap-3 py-[13px] [--cut:0px] disabled:opacity-50"
+      className="row press holds items-center gap-3 py-[13px] [--cut:0px]"
     >
       <span className="min-w-0 flex-1">
         <span className="title">{task.title}</span>

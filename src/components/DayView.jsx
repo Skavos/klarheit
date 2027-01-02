@@ -1,12 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Calendar, ChevronDown, ChevronRight, ListChecks, Moon, Plus, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Moon, Plus, X } from 'lucide-react';
 import TaskRow from './TaskRow';
 import EventRow from './ui/EventRow';
 import PickRow from './ui/PickRow';
 import AddRow from './ui/AddRow';
+import Ahead from './ui/Ahead';
 import Section from './ui/Section';
 import Disclosure from './ui/Disclosure';
-import { Flag, STROKE } from './ui/Icons';
+import { STROKE } from './ui/Icons';
 import { useDraft } from '../hooks/useDraft';
 import { useGlide } from '../hooks/useGlide';
 import { toISODate, addDays, calcBookedMinutes, dayInWords, dayShort, eventTimeState, isActiveFocusToday, minutesNow, pickPrompt, sortEvents } from '../utils/dates';
@@ -30,39 +31,11 @@ function Act({ icon: Icon, label, sub, onClick, more = false }) {
   );
 }
 
-/** „Danach“: schmal der Tag, daneben, was ansteht */
-function Ahead({ row: { date, event, task, reason }, today, onSelectEvent, onSelectTask }) {
-  return (
-    <button type="button" onClick={() => (event ? onSelectEvent(event) : onSelectTask(task))} className="row press py-[13px]">
-      <span className="rail rail-quiet">{dayShort(date, today)}</span>
-      <span className="min-w-0 flex-1">
-        <span className="title">{event ? event.title : task.title}</span>
-        <span className="sub">
-          <span>
-            {event ? (
-              !event.allDay && event.startTime ? event.startTime : 'Ganztägig'
-            ) : reason === 'due' ? (
-              <>
-                <Flag /> Frist
-              </>
-            ) : (
-              <>
-                <Calendar size={14} strokeWidth={STROKE} className="shrink-0" aria-hidden="true" /> {reason === 'important' ? 'Ausgesucht' : 'Aufgabe'}
-              </>
-            )}
-          </span>
-        </span>
-      </span>
-    </button>
-  );
-}
-
-/** Aussuchen: Jeder Tipp gilt sofort. Fünf Vorschläge, dann alle weiteren, am Ende was schon einen Tag hat. */
-function Choose({ tasks, today, day, since, have, heavyDay, projectNames, onPick, onAdd, onFinish }) {
+/** Aussuchen: Jeder Tipp gilt sofort. Fünf Vorschläge, dann alle weiteren, am Ende was schon einen Tag hat. Drei sind ein Richtwert, keine Sperre. */
+function Choose({ tasks, today, day, since, have, heavyDay, projectNames, onPick, onAdd, onFinish, onMenu }) {
   const [count, setCount] = useState(SUGGESTED);
   const [text, setText] = useDraft('tagesabschluss');
   const all = useMemo(() => [...suggestions(tasks, day, since), ...plannedLater(tasks, day, since)], [tasks, day, since]);
-  const free = MAX_PICKED - have;
 
   const add = () => {
     const title = text.trim();
@@ -73,7 +46,7 @@ function Choose({ tasks, today, day, since, have, heavyDay, projectNames, onPick
   return (
     <Section
       title="Vorschläge"
-      aside={`${have} von ${MAX_PICKED}`}
+      aside={have <= MAX_PICKED ? `${have} von ${MAX_PICKED}` : `${have} ausgesucht`}
       action={have > 0 ? 'Fertig' : 'Überspringen'}
       // Getippt, aber nicht hinzugefügt: gehört trotzdem dazu
       onAction={() => {
@@ -84,7 +57,7 @@ function Choose({ tasks, today, day, since, have, heavyDay, projectNames, onPick
       {heavyDay && have === 0 && <p className="note -mt-1 pb-1">Viele Termine, eine reicht.</p>}
       <div className="rows">
         {all.slice(0, count).map(({ task, left }) => (
-          <PickRow key={task.id} task={task} today={today} day={day} left={left} projectName={projectNames[task.projectId]} disabled={free <= 0} onToggle={() => onPick(task)} />
+          <PickRow key={task.id} task={task} today={today} day={day} left={left} projectName={projectNames[task.projectId]} onToggle={() => onPick(task)} onMenu={onMenu} />
         ))}
         {all.length > count && (
           <button type="button" onClick={() => setCount((n) => n + SUGGESTED)} className="row press act [--cut:0px]">
@@ -145,7 +118,6 @@ export default function DayView({
   onAddPicked,
   onFinishChoosing,
   onCloseDay,
-  onPlanWeek,
   onAdd,
   onOpenDay,
   onOpenSettings,
@@ -154,6 +126,7 @@ export default function DayView({
   onSnoozeBackup,
   onSelectEvent,
   onSelectTask,
+  onMenu,
   onToggleDone
 }) {
   const [showDone, setShowDone] = useState(false);
@@ -171,7 +144,7 @@ export default function DayView({
   const pastEvents = dayEvents.filter((e) => eventTimeState(e, today, now) === 'past');
   const openEvents = dayEvents.filter((e) => !pastEvents.includes(e));
   // An späteren Tagen steht eine Wiederholung nur beim nächsten Mal da, wie im Kalender darüber
-  const here = useMemo(() => pageTasks(first ? tasks : tasksOnDay(tasks, day, today).map((x) => x.task), day), [tasks, day, first, today]);
+  const here = useMemo(() => pageTasks(first ? tasks : tasksOnDay(tasks, day, base).map((x) => x.task), day), [tasks, day, first, base]);
   const picked = here.filter((t) => isActiveFocusToday(t, day));
   const done = useMemo(() => tasks.filter((t) => t.status === 'done' && t.completedAt === today), [tasks, today]);
   const due = useMemo(() => anyDue(tasks, day), [tasks, day]);
@@ -189,7 +162,7 @@ export default function DayView({
     const offered = ask ? list.slice(0, SUGGESTED).map(({ task }) => task.id) : [];
     return overdue(tasks, day).filter((t) => !offered.includes(t.id));
   }, [first, ask, list, tasks, day]);
-  const ahead = useMemo(() => (first ? nextUp(events, tasks, day, today) : { rows: [], more: 0 }), [first, events, tasks, day, today]);
+  const ahead = useMemo(() => (first ? nextUp(events, tasks, day) : { rows: [], more: 0 }), [first, events, tasks, day]);
 
   // „Erledigt, was heute zählt“ wird nur scharf, wenn eben noch etwas offen war, nicht bei jedem Öffnen
   const wasOpen = useRef(false);
@@ -197,7 +170,7 @@ export default function DayView({
 
   const calendarNames = (nextcloud?.calendars || []).length > 1;
   const event = (ev) => <EventRow key={ev.id} ev={ev} today={today} now={now} showCalendarName={calendarNames} onSelect={onSelectEvent} />;
-  const row = (task, extra) => <TaskRow key={task.id} task={task} day={day} projectName={projectNames[task.projectId] || ''} showList onSelect={onSelectTask} onToggleDone={onToggleDone} {...extra} />;
+  const row = (task, extra) => <TaskRow key={task.id} task={task} day={day} projectName={projectNames[task.projectId] || ''} showList onSelect={onSelectTask} onMenu={onMenu} onToggleDone={onToggleDone} {...extra} />;
 
   // Ist noch eine Frist offen, wären „Erledigt, was heute zählt“ und „Heute steht nichts an“ falsch
   const quiet = () => {
@@ -250,7 +223,7 @@ export default function DayView({
       {quiet()}
       <section aria-label="Aufgaben" className="rows">
         {here.map((t) => row(t, { onUnpick: ask ? onUnpick : undefined }))}
-        {first && !ask && <Act icon={picked.length > 0 ? ListChecks : Plus} label={picked.length > 0 ? 'Auswahl ändern' : 'Aussuchen'} onClick={onChoose} />}
+        {first && !ask && <Act icon={Plus} label="Etwas aussuchen" onClick={onChoose} />}
         {!first && <Act icon={Plus} label="Neu für diesen Tag" onClick={() => onAdd(day)} />}
       </section>
 
@@ -267,6 +240,7 @@ export default function DayView({
           onPick={onPick}
           onAdd={onAddPicked}
           onFinish={onFinishChoosing}
+          onMenu={onMenu}
         />
       )}
 
@@ -283,11 +257,11 @@ export default function DayView({
         </Section>
       )}
 
-      {first && (ahead.rows.length > 0 || tasks.length > 0) && (
+      {ahead.rows.length > 0 && (
         <Section title="Danach">
           <div className="rows">
             {ahead.rows.map((r) => (
-              <Ahead key={r.key} row={r} today={today} onSelectEvent={onSelectEvent} onSelectTask={onSelectTask} />
+              <Ahead key={r.key} row={r} onSelectEvent={onSelectEvent} onSelectTask={onSelectTask} onMenu={onMenu} />
             ))}
             {ahead.more > 0 && (
               <button type="button" onClick={() => onOpenDay(addDays(day, 1))} className="row press more">
@@ -295,7 +269,6 @@ export default function DayView({
                 <span className="flex-1">{ahead.more === 1 ? '1 weiteres' : `${ahead.more} weitere`}</span>
               </button>
             )}
-            <Act icon={Calendar} label="Woche planen" onClick={onPlanWeek} />
           </div>
         </Section>
       )}

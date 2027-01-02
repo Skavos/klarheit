@@ -13,6 +13,8 @@ export function useBackButton(active, onBack) {
   const ignoreRef = useRef(false);
 
   useEffect(() => {
+    // Der Hilfseintrag ist kein Seitenwechsel: Sonst setzte der Browser beim Zurückgehen seine eigene Scrollstelle
+    window.history.scrollRestoration = 'manual';
     const onPop = () => {
       if (ignoreRef.current) {
         ignoreRef.current = false;

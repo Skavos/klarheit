@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { List, ListChecks, Plus, RefreshCw, Search, X } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { CalendarDays, List, ListChecks, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useLocalStore } from './hooks/useLocalStore';
 import { useKeyboard } from './hooks/useKeyboard';
 import { useBackButton } from './hooks/useBackButton';
@@ -11,19 +11,20 @@ import { refocus } from './utils/refocus';
 import { syncLine } from './utils/syncLine';
 import { useCloudBackup } from './hooks/useCloudBackup';
 import { backupTrouble } from './utils/cloudBackup';
-import { formatDate, toISODate, addDays, movePatch, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantText, planPatch, importantDay, importantDoneCount, DAYS_AHEAD } from './utils/dates';
+import { formatDate, toISODate, addDays, movePatch, parkPatch, isActiveFocusToday, isBackupDue, withGoalDates, importantText, planPatch, importantDay, importantDoneCount, whenPatch, DAYS_AHEAD } from './utils/dates';
 import { MAX_PICKED, addSkip, calendarEnd, fixedOn, inList, withSkips } from './utils/today';
 import { addedText, movedText } from './utils/why';
 import { computeNextRecurrence, getWritableCalendars } from './utils/caldav';
 import { eventsByDay } from './utils/events';
 import { ConfirmProvider } from './components/ui/ConfirmDialog';
-import Sheet, { closeTopSheet } from './components/ui/Sheet';
-import { Box } from './components/ui/Rows';
+import { closeTopSheet } from './components/ui/Sheet';
 import { DaySign, STROKE } from './components/ui/Icons';
 import DayHead, { Gear } from './components/DayHead';
 import DayView from './components/DayView';
+import Agenda from './components/Agenda';
 import ListView from './components/ListView';
 import TaskSheet from './components/TaskSheet';
+import TaskMenu from './components/TaskMenu';
 import ProjectSheet from './components/ProjectSheet';
 import CaptureSheet from './components/CaptureSheet';
 import EventSheet from './components/EventSheet';
@@ -47,9 +48,8 @@ function AppShell() {
   const keyboard = useKeyboard();
   useNow();
 
-  const [view, setView] = useState('today');
-  const [sel, setSel] = useState(''); // Tag, der im Kalender angetippt ist; '' = der erste (heute, abends morgen)
-  const [wide, setWide] = useState(false); // vier Wochen statt einer
+  const [view, setView] = useState('today'); // 'today' | 'calendar' | 'list'
+  const [sel, setSel] = useState(''); // Tag, der im Kalender offen ist; '' = die Übersicht
   const [query, setQuery] = useState(''); // was im Suchfeld der Liste steht
   const [choosing, setChoosingState] = useState(() => readDraft('aussuchen') || ''); // Tag, für den gerade ausgesucht wird
   const setChoosing = useCallback((day) => {
@@ -68,7 +68,7 @@ function AppShell() {
   const [peekToday, setPeekToday] = useState(false); // nach dem Abschließen doch noch einmal auf heute schauen
   const pageRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [focusNudge, setFocusNudge] = useState(null); // { task, day }: Für den Tag sind schon drei andere ausgesucht
+  const [menuTaskId, setMenuTaskId] = useState(null); // langer Druck auf eine Aufgabe
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
 
@@ -114,30 +114,44 @@ function AppShell() {
   const base = dayClosed ? addDays(today, 1) : today; // der Tag, um den es geht: Nur für ihn wird ausgesucht
   const day = sel > base ? sel : base; // der Tag, den die Seite zeigt
 
-  const goHome = useCallback(() => {
-    setView('today');
-    setSel('');
-    setWide(false);
+  // Drei Seiten: heute, der Kalender, die Liste. Im Kalender öffnet ein Tipp einen Tag, `cameFrom` ist die Seite davor.
+  // Jede merkt sich, wie weit sie gescrollt war. Ein Tipp auf die, die schon da ist, führt nach oben
+  const page = view === 'calendar' && day !== base ? 'day' : view;
+  const spots = useRef({});
+  const cameFrom = useRef('today');
+  const show = (nextView, nextSel = '') => {
+    const next = nextView === 'calendar' && nextSel ? 'day' : nextView;
     setQuery('');
-    window.scrollTo(0, 0);
-  }, []);
-  const goList = useCallback(() => {
-    setView('list');
-    setQuery('');
-    window.scrollTo(0, 0);
-  }, []);
+    if (next === page && next !== 'day') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    spots.current[page] = window.scrollY;
+    if (next === 'day') {
+      spots.current.day = 0;
+      if (page !== 'day') cameFrom.current = page;
+    }
+    setView(nextView);
+    setSel(nextSel);
+  };
+  useLayoutEffect(() => {
+    const spot = spots.current[page] || 0;
+    // Mitten auf der Seite steht der Kopf sofort: Schöbe er sich noch zusammen, rückte der Browser die Stelle mit
+    pageRef.current.classList.toggle('still', spot > 0);
+    window.scrollTo(0, spot);
+  }, [page, sel]);
+  const goHome = () => show('today');
+  const goCalendar = () => show('calendar');
+  const goList = () => show('list');
   // Ein Tag aus dem Kalender. Nach dem Abschließen geht es mit „heute“ zurück und mit „morgen“ wieder vor
   const goDay = (date) => {
-    if (closed && date <= addDays(today, 1)) {
-      setPeekToday(date <= today);
-      setSel('');
-    } else setSel(date > today ? date : '');
-    window.scrollTo(0, 0);
+    if (closed && date <= addDays(today, 1)) setPeekToday(date <= today);
+    show(...(date > (closed ? addDays(today, 1) : today) ? ['calendar', date] : ['today']));
   };
   // Am nächsten Morgen steht wieder heute da, auch wenn die App über Nacht offen blieb
   useEffect(() => {
     setSel('');
-    setWide(false);
+    setView((v) => (v === 'calendar' ? 'today' : v));
     setPeekToday(false);
   }, [today]);
 
@@ -145,6 +159,8 @@ function AppShell() {
   const importantDone = importantDoneCount(tasks, data.settings.focusDoneToday?.date === today ? data.settings.focusDoneToday.ids || [] : [], today);
   const openProjects = useMemo(() => data.tasks.filter((t) => t.status === 'projects'), [data.tasks]);
   const selectedTask = useMemo(() => tasks.find((t) => t.id === selectedTaskId) || null, [tasks, selectedTaskId]);
+  const menuTask = useMemo(() => tasks.find((t) => t.id === menuTaskId) || null, [tasks, menuTaskId]);
+  const openMenu = useCallback((t) => setMenuTaskId(t.id), []);
   const selectedProject = useMemo(
     () => data.tasks.find((t) => t.id === selectedProjectId && t.status === 'projects') || null,
     [data.tasks, selectedProjectId]
@@ -183,20 +199,20 @@ function AppShell() {
       weekPlanOpen ||
       tidyOpen ||
       settingsOpen ||
-      focusNudge
+      menuTask
   );
 
-  useBackButton(anySheetOpen || view !== 'today' || wide || Boolean(sel), () => {
+  useBackButton(anySheetOpen || view !== 'today', () => {
     if (closeTopSheet()) return;
     if (view === 'list' && query) setQuery('');
-    else if (view === 'today' && wide) setWide(false);
+    else if (page === 'day' && cameFrom.current !== 'today') show(cameFrom.current);
     else goHome();
   });
 
-  // Quer: der nächste oder der vorige Tag, in der Woche oben gleich eine Woche weiter. Längs im Kopf: vier Wochen auf und zu
-  useSwipe(pageRef, view === 'today', (direction, inHead) => {
-    if (direction === 'down' || direction === 'up') return setWide(direction === 'down');
-    const step = (inHead && !wide ? 7 : 1) * (direction === 'left' ? 1 : -1);
+  // Quer: der nächste oder der vorige Tag, in der Woche oben gleich eine Woche weiter. Die Woche nach unten ziehen: der ganze Kalender
+  useSwipe(pageRef, page === 'today' || page === 'day', (direction, inHead) => {
+    if (direction === 'down') return goCalendar();
+    const step = (inHead ? 7 : 1) * (direction === 'left' ? 1 : -1);
     const last = calendarEnd(base);
     const to = addDays(day, step);
     return goDay(to < today ? today : to > last ? last : to);
@@ -226,13 +242,13 @@ function AppShell() {
       .filter(Boolean)
       .filter((v, i, all) => all.findIndex((o) => o.includes(v)) === i)
       .join(' ');
-    if (['list', 'inbox'].includes(params.get('view'))) goList();
+    if (['list', 'inbox'].includes(params.get('view'))) setView('list');
     if (shared) {
       openCapture({ title: shared });
       if (leftover) showToast('Nicht gespeichert', { undoLabel: 'Weiterschreiben', undoAction: () => openCapture(leftover) });
     } else if (params.get('capture') && !leftover) openCapture(null);
     window.history.replaceState(null, '', window.location.pathname);
-  }, [openCapture, leftover, showToast, goList]);
+  }, [openCapture, leftover, showToast]);
 
   const selectItem = useCallback((t) => {
     if (t.status === 'projects') setSelectedProjectId(t.id);
@@ -255,11 +271,12 @@ function AppShell() {
         e.preventDefault();
         store.syncNow();
       } else if (e.key === '1') goHome();
-      else if (e.key === '2') goList();
+      else if (e.key === '2') goCalendar();
+      else if (e.key === '3') goList();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [anySheetOpen, openCapture, goHome, goList, syncStatus.connected, syncStatus.offline, store]);
+  });
 
   // --- Aufgaben ---
 
@@ -332,15 +349,8 @@ function AppShell() {
   const handlePark = (task) => handleMove(task, parkPatch(), inList('someday'));
 
   // Ausgesucht wird für den Tag, den die erste Seite zeigt. Sonst läge es nach dem Abschließen auf einer Seite, die man nicht mehr sieht
-  const pick = (task, day) => handleMove(task, planPatch(task, day, today), importantText(task, today, day));
-  const askToSwap = (task, day) => {
-    setToast(null); // läge sonst über den drei Zeilen zum Tauschen
-    setFocusNudge({ task, day });
-  };
   const handlePick = (task, day = base) => {
-    if (isActiveFocusToday(task, day)) return;
-    if (pickedFor(day).length >= MAX_PICKED) askToSwap(task, day);
-    else pick(task, day);
+    if (!isActiveFocusToday(task, day)) handleMove(task, planPatch(task, day, today), importantText(task, today, day));
   };
 
   // Weg von dem Tag, den die Seite zeigt. Steht sie dort sonst von selbst (Frist, Wiederholung), ist der Tag für sie übersprungen
@@ -349,7 +359,7 @@ function AppShell() {
     const wasPicked = task.isFocus && task.focusDate === day;
     const res = patch ? store.updateTask(task.id, patch) : null;
     const after = { ...task, ...patch };
-    const skip = Boolean(fixedOn(after, day)) || (day === today && wasPicked);
+    const skip = Boolean(fixedOn(after, day)) || (day === today && (wasPicked || (task.startDate === day && !after.startDate)));
     if (skip) after.skipped = [...(task.skipped || []), day];
     // Wer Ausgesuchtes weglegt, hat heute schon ausgesucht: nicht noch einmal fragen
     store.updateSettings({ ...(skip ? { notOn: addSkip(notOn, task.id, day, today) } : {}), ...(day === today && wasPicked ? { askedAt: today } : {}) });
@@ -367,7 +377,22 @@ function AppShell() {
   };
 
   // „Heute nicht“: ein Tipp, keine Frage nach einem Tag. Morgen steht sie einmal bei den Vorschlägen, sonst liegt sie in der Liste
-  const handleNotOn = (task, day) => takeOff(task, day, task.isFocus && task.focusDate === day ? { isFocus: false, focusDate: '' } : null);
+  const handleNotOn = (task, day) => {
+    const patch = {
+      ...(task.isFocus && task.focusDate === day ? { isFocus: false, focusDate: '' } : {}),
+      // Der Tag galt nur für heute. Eine Serie zählt dagegen ab ihm weiter
+      ...(task.startDate === day && !task.hasRecurrence ? { startDate: '' } : {})
+    };
+    takeOff(task, day, Object.keys(patch).length > 0 ? patch : null);
+  };
+
+  // „Wann“ im Menü: dieselben Antworten wie in der Aufgabe, hier mit Rückmeldung und Rückweg
+  const handleWhen = (task, value) => {
+    if (value === 'someday') handlePark(task);
+    else if (value === today || value === base) handlePick(task, value);
+    else if (value) handleMoveTask(task, value);
+    else takeOff(task, base, whenPatch(task, '', { today, day: base }));
+  };
 
   // --- Aussuchen: Jeder Tipp gilt sofort ---
 
@@ -378,11 +403,11 @@ function AppShell() {
   };
   const choose = (task) => {
     const have = pickedFor(base).length;
-    if (have >= MAX_PICKED) return;
     const res = store.updateTask(task.id, planPatch(task, base, today));
     if (!res) return;
     beforePick.current.set(task.id, res.previous);
-    if (have + 1 >= MAX_PICKED) finishChoosing();
+    // Mit der dritten geht es von selbst zu. Wer danach noch einmal öffnet, darf mehr
+    if (have + 1 === MAX_PICKED) finishChoosing();
     else setChoosing(base);
   };
   const unchoose = (task) => {
@@ -393,10 +418,8 @@ function AppShell() {
   };
   const chooseNew = (title) => {
     const have = pickedFor(base).length;
-    const free = have < MAX_PICKED;
-    const created = store.addTask({ title, status: 'next', ...(free ? { isFocus: true, focusDate: base } : {}) });
-    if (!free) showToast(addedText(created, today, base), { undoAction: () => store.deleteTask(created.id) });
-    else if (have + 1 >= MAX_PICKED) finishChoosing();
+    store.addTask({ title, status: 'next', isFocus: true, focusDate: base });
+    if (have + 1 === MAX_PICKED) finishChoosing();
     else setChoosing(base);
   };
   const endChoosing = () => {
@@ -420,8 +443,6 @@ function AppShell() {
     refocus(pageRef.current);
     store.updateSettings({ dayClosedAt: today });
     setPeekToday(false);
-    setSel('');
-    setWide(false);
     beforePick.current.clear();
     const have = pickedFor(tomorrow).length;
     setChoosing(have < MAX_PICKED ? tomorrow : '');
@@ -440,9 +461,9 @@ function AppShell() {
   const handlePlanWeek = (plans, dropped) => {
     const changes = [
       ...dropped.map((id) => [id, { isFocus: false, focusDate: '' }]),
-      ...plans.map(({ id, date, whenWhere }) => {
+      ...plans.map(({ id, date }) => {
         const task = data.tasks.find((t) => t.id === id);
-        return [id, task && { ...(importantDay(task, today) === date ? {} : planPatch(task, date, today)), whenWhere: whenWhere.trim() }];
+        return [id, task && importantDay(task, today) !== date ? planPatch(task, date, today) : {}];
       })
     ].filter(([id, patch]) => {
       const task = data.tasks.find((t) => t.id === id);
@@ -505,11 +526,8 @@ function AppShell() {
   };
 
   const handleAddTask = (partial) => {
-    // Sind für den Tag schon drei ausgesucht, liegt sie erst einmal in der Liste, und die App fragt nach
-    const full = partial.isFocus && pickedFor(base).length >= MAX_PICKED;
-    const created = store.addTask({ ...partial, isFocus: partial.isFocus && !full });
-    if (full) askToSwap(created, base);
-    else showToast(addedText(created, today, base), { undoAction: () => store.deleteTask(created.id) });
+    const created = store.addTask(partial);
+    showToast(addedText(created, today, base), { undoAction: () => store.deleteTask(created.id) });
     return created;
   };
 
@@ -518,10 +536,14 @@ function AppShell() {
   const synced = syncLine(syncStatus, data.settings.nextcloud?.lastSyncAt);
   const openSettings = () => setSettingsOpen(true);
   const gear = <Gear working={working} failed={Boolean(syncStatus.error)} onClick={openSettings} />;
-  const home = view === 'today' && day === base;
   const word = base === today ? 'Heute' : 'Morgen';
   // „Neu“ auf einem späteren Tag meint diesen Tag
-  const addNew = () => openCapture(view === 'today' && day !== base ? { startDate: day, eventDate: day } : null);
+  const addNew = () => openCapture(page === 'day' ? { startDate: day, eventDate: day } : null);
+  const tabs = [
+    { id: 'today', label: word, sign: <DaySign day={base} />, go: goHome },
+    { id: 'calendar', label: 'Kalender', sign: <CalendarDays size={25} strokeWidth={STROKE} aria-hidden="true" />, go: goCalendar },
+    { id: 'list', label: 'Liste', sign: <List size={25} strokeWidth={STROKE} aria-hidden="true" />, go: goList }
+  ];
   const navItem = 'flex min-h-[48px] w-full items-center gap-3 rounded-[13px] px-3 text-left';
 
   const notice = 'mt-3 px-4 py-3 rounded-[18px] bg-elevated text-danger leading-snug';
@@ -537,14 +559,12 @@ function AppShell() {
             {working && <RefreshCw size={17} className="animate-spin" strokeWidth={STROKE} aria-label="Gleicht ab" />}
           </p>
           <nav>
-            <button type="button" onClick={goHome} aria-current={home ? 'page' : undefined} className={`${navItem} tab !justify-start ${home ? 'tab-on' : ''}`}>
-              <DaySign day={base} />
-              {word}
-            </button>
-            <button type="button" onClick={goList} aria-current={view === 'list' ? 'page' : undefined} className={`${navItem} tab !justify-start ${view === 'list' ? 'tab-on' : ''}`}>
-              <List size={25} strokeWidth={STROKE} aria-hidden="true" />
-              Liste
-            </button>
+            {tabs.map(({ id, label, sign, go }) => (
+              <button key={id} type="button" onClick={go} aria-current={view === id ? 'page' : undefined} className={`${navItem} font-semibold ${view === id ? 'tab-on' : 'text-muted'}`}>
+                {sign}
+                {label}
+              </button>
+            ))}
           </nav>
           <button type="button" onClick={addNew} className="btn btn-primary mt-4 w-full">
             <Plus size={20} strokeWidth={2.2} aria-hidden="true" />
@@ -558,9 +578,9 @@ function AppShell() {
 
       <main className="min-w-0 flex-1">
         <div ref={pageRef} className="page">
-          <div className={`when ${view === 'today' && wide ? 'when-wide' : ''}`}>
-            {view === 'today' ? (
-              <DayHead events={events} tasks={tasks} day={day} base={base} today={today} wide={wide} onDay={goDay} onToggleWide={() => setWide((v) => !v)}>
+          <div className={`when ${page === 'calendar' ? 'when-long' : ''}`}>
+            {view !== 'list' ? (
+              <DayHead events={events} tasks={tasks} day={day} base={base} today={today} wide={page === 'calendar'} onDay={goDay}>
                 {gear}
               </DayHead>
             ) : (
@@ -610,7 +630,9 @@ function AppShell() {
               </div>
             )}
 
-            {view === 'today' ? (
+            {page === 'calendar' ? (
+              <Agenda tasks={tasks} events={events} day={base} onSelectEvent={selectEvent} onSelectTask={selectItem} onMenu={openMenu} onPlanWeek={() => setWeekPlanOpen(true)} />
+            ) : view !== 'list' ? (
               <DayView
                 tasks={tasks}
                 events={events}
@@ -633,7 +655,6 @@ function AppShell() {
                 onAddPicked={chooseNew}
                 onFinishChoosing={endChoosing}
                 onCloseDay={handleCloseDay}
-                onPlanWeek={() => setWeekPlanOpen(true)}
                 onAdd={(date) => openCapture({ startDate: date, eventDate: date })}
                 onOpenDay={goDay}
                 onOpenSettings={openSettings}
@@ -642,6 +663,7 @@ function AppShell() {
                 onSnoozeBackup={() => store.updateSettings({ backupSnoozedAt: today })}
                 onSelectEvent={selectEvent}
                 onSelectTask={selectItem}
+                onMenu={openMenu}
                 onToggleDone={handleToggleDone}
               />
             ) : (
@@ -651,6 +673,8 @@ function AppShell() {
                 query={query}
                 day={base}
                 onSelectTask={selectItem}
+                onMenu={openMenu}
+                onAdd={(title) => openCapture({ title })}
                 onToggleDone={handleToggleDone}
                 onAddToProject={handleAddToProject}
                 onNewProject={() => openCapture({ status: 'projects' })}
@@ -658,7 +682,7 @@ function AppShell() {
             )}
 
             <footer className="mt-auto pt-6 text-center">
-              {closed && home && (
+              {closed && view === 'today' && (
                 <button type="button" onClick={() => goDay(dayClosed ? today : addDays(today, 1))} className="word">
                   {dayClosed ? 'Zurück zu heute' : 'Weiter zu morgen'}
                 </button>
@@ -712,19 +736,17 @@ function AppShell() {
         </div>
       )}
 
-      {/* Handy: Navigation mit „Neu“ an festem Platz, damit nichts über den Zeilen schwebt */}
+      {/* Handy: links die drei Seiten, rechts beim Daumen „Neu“, an festem Platz, damit nichts über den Zeilen schwebt */}
       {!hideBottomChrome && (
         <nav className="tabs sm:hidden">
-          <button type="button" onClick={goHome} aria-current={home ? 'page' : undefined} className={`tab ${home ? 'tab-on' : ''}`}>
-            <DaySign day={base} />
-            {word}
-          </button>
+          {tabs.map(({ id, label, sign, go }) => (
+            <button key={id} type="button" onClick={go} aria-current={view === id ? 'page' : undefined} className={`tab ${view === id ? 'tab-on' : ''}`}>
+              {sign}
+              {label}
+            </button>
+          ))}
           <button type="button" onClick={addNew} aria-label="Neu" className="plus">
             <Plus size={27} strokeWidth={2.1} aria-hidden="true" />
-          </button>
-          <button type="button" onClick={goList} aria-current={view === 'list' ? 'page' : undefined} className={`tab ${view === 'list' ? 'tab-on' : ''}`}>
-            <List size={25} strokeWidth={STROKE} aria-hidden="true" />
-            Liste
           </button>
         </nav>
       )}
@@ -806,6 +828,7 @@ function AppShell() {
           onSelectTask={selectItem}
           onDeleteProject={handleDeleteProject}
           onCompleteProject={handleCompleteProject}
+          onMenu={openMenu}
           onMakeTask={(p) => handleMove(p, { status: 'next' }, 'Aufgabe in der Liste')}
         />
       )}
@@ -824,55 +847,20 @@ function AppShell() {
             setSelectedTaskId(null);
             handleToggleDone(t);
           }}
-          onPick={(t) => handlePick(t)}
           day={base}
         />
       )}
 
-      {/* Höchstens drei: als Fenster, damit es auch über der Aufgabe sichtbar ist */}
-      <Sheet
-        open={Boolean(focusNudge)}
-        onClose={() => setFocusNudge(null)}
-        title={`Für ${focusNudge?.day > today ? 'morgen' : 'heute'} sind schon drei ausgesucht`}
-        subtitle="Welche soll dafür in die Liste?"
-        size="sm"
-        footer={
-          <div className="grid grid-cols-2 gap-2.5">
-            <button type="button" onClick={() => setFocusNudge(null)} className="btn btn-secondary !px-3">
-              So lassen
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                pick(focusNudge.task, focusNudge.day);
-                setFocusNudge(null);
-              }}
-              className="btn btn-secondary !px-3"
-            >
-              Trotzdem dazu
-            </button>
-          </div>
-        }
-      >
-        <Box className="plain-box">
-          {focusNudge &&
-            pickedFor(focusNudge.day).map((ft) => (
-              <button
-                key={ft.id}
-                type="button"
-                onClick={() => {
-                  const swapped = [store.updateTask(ft.id, { isFocus: false, focusDate: '' }), store.updateTask(focusNudge.task.id, planPatch(focusNudge.task, focusNudge.day, today))];
-                  setFocusNudge(null);
-                  showToast('Getauscht', { undoAction: () => swapped.forEach((x) => x && store.restoreTask(x.previous)) });
-                }}
-                className="field press gap-3"
-              >
-                <span className="min-w-0 flex-[1_1_9rem] break-words">{ft.title}</span>
-                <span className="shrink-0 font-semibold">Tauschen</span>
-              </button>
-            ))}
-        </Box>
-      </Sheet>
+      <TaskMenu
+        key={menuTaskId}
+        task={menuTask}
+        day={base}
+        onClose={() => setMenuTaskId(null)}
+        onWhen={handleWhen}
+        onNotOn={handleNotOn}
+        onMoveOnce={handleMoveTask}
+        onDelete={handleDeleteTask}
+      />
 
       <SettingsSheet
         open={Boolean(settingsOpen)}

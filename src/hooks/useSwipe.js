@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { isSheetOpen } from '../components/ui/Sheet';
 
 const FAR = 70; // quer, in Punkten
 const DOWN = 45; // längs
@@ -7,7 +8,7 @@ const EDGE = 24; // vom Rand her wischt das Handy selbst zurück
 /**
  * Wischen auf der Tagesseite. Hört nur zu und hält nichts auf: Scrollen bleibt, wie es ist.
  * onSwipe(direction, inHead)   direction: 'left' | 'right' | 'up' | 'down', `inHead`: im Kopf mit der Woche begonnen
- * Längs zählt nur im Kopf und nur, wenn sich dabei die Seite nicht bewegt hat.
+ * Ist inzwischen ein Fenster offen (langer Druck), zählt es nicht. Längs zählt nur im Kopf und nur, wenn sich dabei die Seite nicht bewegt hat.
  */
 export function useSwipe(ref, active, onSwipe) {
   const fn = useRef(onSwipe);
@@ -22,7 +23,7 @@ export function useSwipe(ref, active, onSwipe) {
       from = e.touches.length === 1 && !edge && !e.target.closest('input, textarea, select') ? { x: t.clientX, y: t.clientY, top: window.scrollY, head: Boolean(e.target.closest('.when')) } : null;
     };
     const end = (e) => {
-      if (!from || e.touches.length > 0) return;
+      if (!from || e.touches.length > 0 || isSheetOpen()) return;
       const { x, y, top, head } = from;
       from = null;
       const dx = e.changedTouches[0].clientX - x;

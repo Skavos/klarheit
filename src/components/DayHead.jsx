@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ChevronDown, ChevronUp, RefreshCw, Settings } from 'lucide-react';
+import { RefreshCw, Settings } from 'lucide-react';
 import MonthGrid from './ui/MonthGrid';
 import { STROKE } from './ui/Icons';
 import { dayHeading, dayParts, daysBetween } from '../utils/dates';
@@ -15,29 +15,23 @@ export function Gear({ working, failed, onClick }) {
   );
 }
 
-/** Kopf der Tagesseite: der Tag und seine Woche, aufgezogen vier Wochen */
-export default function DayHead({ events, tasks, day, base, today, wide, onDay, onToggleWide, children }) {
+/** Der graue Kopf sagt, wann: ein Tag und seine Woche, im Kalender (`wide`) vier Wochen */
+export default function DayHead({ events, tasks, day, base, today, wide, onDay, children }) {
   const days = useMemo(() => calendarDays(events, tasks, base, today), [events, tasks, base, today]);
-  const { title, line } = dayHeading(day, today);
-  const Arrow = wide ? ChevronUp : ChevronDown;
+  const weeks = [days[0], days.at(-1)].map((d) => dayParts(d.date).week);
+  const { title, line } = wide ? { title: 'Kalender', line: `Woche ${weeks[0]} bis ${weeks[1]}` } : dayHeading(day, today);
   return (
     <>
       <header className="top">
         <div className="min-w-0 flex-1">
           <h1 className="page-title">{title}</h1>
-          <p className="page-sub">
-            {line}
-            {wide && <span className="ml-3">Woche {dayParts(day).week}</span>}
-          </p>
+          <p className="page-sub">{line}</p>
         </div>
         {children}
       </header>
-      <div className="mt-3">
+      <div className="mb-2.5 mt-3">
         <MonthGrid days={days} today={today} selected={day} from={today} week={wide ? null : Math.floor(daysBetween(days[0].date, day) / 7)} label="Kalender" onPick={onDay} />
       </div>
-      <button type="button" onClick={onToggleWide} aria-expanded={wide} aria-label={wide ? 'Nur eine Woche zeigen' : 'Vier Wochen zeigen'} className="pull">
-        <Arrow size={20} strokeWidth={STROKE} aria-hidden="true" />
-      </button>
     </>
   );
 }

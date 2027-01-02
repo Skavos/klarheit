@@ -217,7 +217,7 @@ export default function EventSheet({ open, event, restored = null, onClose, onDi
     >
       <EventFields eventDraft={eventDraft} calendars={calendars} nextcloudConnected={nextcloudConnected} calendarLocked lockedCalendarName={event.calendarName} />
       {event.deletable && onDeleteEvent && (
-        <button type="button" onClick={handleDelete} className="danger-row mt-4">
+        <button type="button" onClick={handleDelete} className="end-row danger-row mt-4">
           Termin löschen
         </button>
       )}

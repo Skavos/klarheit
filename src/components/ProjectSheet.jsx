@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { CircleCheck, Undo2 } from 'lucide-react';
+import { CircleCheck } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import NameFields from './ui/NameFields';
 import AddRow from './ui/AddRow';
@@ -13,7 +13,7 @@ import { toISODate } from '../utils/dates';
 import { groupTasks } from '../utils/today';
 
 /** Ein Projekt: Titel, Notiz, Frist und seine Aufgaben, was zuerst dran ist oben. */
-export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped }) {
+export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddTask, onToggleDone, onSelectTask, onDeleteProject, onCompleteProject, onMakeTask, onAddTyped, onMenu }) {
   const confirm = useConfirm();
   const [title, setTitle, titleBefore] = useLiveText(project?.id, project?.title);
   const [details, setDetails] = useLiveText(project?.id, project?.details);
@@ -65,7 +65,7 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
   };
 
   // Rechts steht wie beim Suchen, wann oder wo. Die Frist vom Projekt steht schon oben
-  const row = (t) => <TaskRow key={t.id} task={t} search showList above={project.dueDate} onToggleDone={onToggleDone} onSelect={onSelectTask} />;
+  const row = (t) => <TaskRow key={t.id} task={t} search showList above={project.dueDate} onToggleDone={onToggleDone} onSelect={onSelectTask} onMenu={onMenu} />;
 
   return (
     <Sheet open page onClose={close} title="Projekt">
@@ -86,10 +86,8 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
       />
 
       <Box>
-        <DateRow icon="flag" label="Fertig bis" empty="Keine Frist" none="Keine Frist" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
+        <DateRow icon="flag" label="Frist" gone empty="Keine" none="Keine Frist" value={project.dueDate} onChange={(v) => save({ dueDate: v })} />
         <ActRow icon={CircleCheck} label="Projekt abschließen" onClick={() => onCompleteProject(project)} />
-        {/* Ein Vertipper bei „Liegt in“ lässt sich auch später noch zurücknehmen */}
-        {linked.length === 0 && <ActRow icon={Undo2} label="Doch nur eine Aufgabe" onClick={() => onMakeTask(project)} />}
       </Box>
 
       <Section as="h3" title="Aufgaben">
@@ -104,9 +102,16 @@ export default function ProjectSheet({ project, tasks, onClose, onUpdate, onAddT
         </Disclosure>
       )}
 
-      <button type="button" onClick={handleDelete} className="danger-row mt-5">
-        Projekt löschen
-      </button>
+      <div className="mt-5">
+        {linked.length === 0 && (
+          <button type="button" onClick={() => onMakeTask(project)} className="end-row">
+            In eine Aufgabe umwandeln
+          </button>
+        )}
+        <button type="button" onClick={handleDelete} className="end-row danger-row">
+          Projekt löschen
+        </button>
+      </div>
     </Sheet>
   );
 }

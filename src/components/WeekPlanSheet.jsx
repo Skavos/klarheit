@@ -1,12 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, MapPin } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import { useDraft } from '../hooks/useDraft';
 import PickRow from './ui/PickRow';
 import AddRow from './ui/AddRow';
-import { Box, TextRow } from './ui/Rows';
 import { STROKE } from './ui/Icons';
-import { WHEN_WHERE_HINT } from './TaskFields';
 import {
   toISODate,
   buildDays,
@@ -28,15 +26,14 @@ const SHORT_LIST = 6;
 
 /**
  * Woche planen: aussuchen, was fertig werden soll, dann jedem einen Tag geben. Die Termine stehen beim Tag dabei.
- * An dem Tag steht sie ausgesucht auf „Heute“; die Frist ändert sich nie. Höchstens drei am Tag, wie überall.
- * Wochenplanung und „Wann und wo“: siehe docs/ENTSCHEIDUNGEN.md.
+ * An dem Tag steht sie ausgesucht auf „Heute“; die Frist ändert sich nie. Vorgeschlagen werden höchstens drei am Tag.
  */
 export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard, from, tasks, events, projectNames, onAddTask, onPlan }) {
   const today = toISODate();
   const [step, setStep] = useState(0);
   const [picks, setPicks] = useState([]);
   const [initial, setInitial] = useState([]);
-  const [plans, setPlans] = useState({}); // id → { date, whenWhere }
+  const [plans, setPlans] = useState({}); // id → Tag
   const [added, setAdded] = useState([]);
   const [text, setText] = useDraft('wochenplanung');
   const [showAll, setShowAll] = useState(false);
@@ -74,19 +71,16 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
 
   // Unterwegs geöffnet und abgehakt oder gelöscht? Dann ist es auch hier nicht mehr dabei
   const picked = picks.map((id) => tasks.find((t) => t.id === id && t.status !== 'done')).filter(Boolean);
-  const full = picked.length >= weekDates.length * MAX_PICKED;
   const toggle = (id) => setPicks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  const setPlan = (id, patch) => setPlans((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
-  const countOn = (date) => picked.filter((t) => plans[t.id]?.date === date).length;
 
   const addTyped = () => {
     const title = text.trim();
     if (!title) return null;
     const created = onAddTask({ title, status: 'next' });
     setAdded((prev) => [...prev, created.id]);
-    if (!full) setPicks((prev) => [...prev, created.id]);
+    setPicks((prev) => [...prev, created.id]);
     setText('');
-    return full ? null : created;
+    return created;
   };
 
   const planned = step === 1 || picks.length !== initial.length || picks.some((id) => !initial.includes(id));
@@ -97,7 +91,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
 
   const finish = () =>
     onPlan(
-      picked.map((t) => ({ id: t.id, date: plans[t.id].date, whenWhere: plans[t.id].whenWhere })),
+      picked.map((t) => ({ id: t.id, date: plans[t.id] })),
       initial.filter((id) => !picks.includes(id))
     );
 
@@ -108,10 +102,10 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
     const chosen = typed ? [...picked, typed] : picked;
     if (chosen.length === 0) return finish();
     // Schon gewählte Tage bleiben beim Vor und Zurück; der Vorschlag rechnet sie mit
-    const placed = chosen.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id].date, startDate: '' } : t));
+    const placed = chosen.map((t) => (plans[t.id] ? { ...t, isFocus: true, focusDate: plans[t.id], startDate: '' } : t));
     const booked = Object.fromEntries(buildDays(events, weekDates[0], weekDates.length).map((d) => [d.date, d.bookedMinutes]));
     const suggested = suggestDays(placed, weekDates, { today, booked, max: MAX_PICKED });
-    setPlans((prev) => Object.fromEntries(chosen.map((t) => [t.id, prev[t.id] || { date: suggested[t.id], whenWhere: t.whenWhere || '' }])));
+    setPlans((prev) => Object.fromEntries(chosen.map((t) => [t.id, prev[t.id] || suggested[t.id]])));
     setStep(1);
   };
 
@@ -145,7 +139,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
       {step === 0 && (
         <div className="rows px-4">
           {visible.map((t) => (
-            <PickRow key={t.id} task={t} today={today} projectName={projectNames[t.projectId]} picked={picks.includes(t.id)} disabled={full && !picks.includes(t.id)} onToggle={() => toggle(t.id)} />
+            <PickRow key={t.id} task={t} today={today} projectName={projectNames[t.projectId]} picked={picks.includes(t.id)} onToggle={() => toggle(t.id)} />
           ))}
           {visible.length < candidates.length && (
             <button type="button" onClick={() => setShowAll(true)} className="row press act [--cut:0px]">
@@ -161,13 +155,12 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
 
       {step === 1 && (
         <div className="flex flex-col gap-6">
-          <p className="note px-4">An diesem Tag steht sie auf „Heute“, höchstens drei am Tag.</p>
           {picked.map((t) => {
-            const { date, whenWhere = '' } = plans[t.id] || {};
+            const date = plans[t.id];
             const deadline = deadlineOf(t);
             const notes = [
               inWords[date] && `Termine: ${inWords[date]}`,
-              deadline && deadline < date && `Die Frist${t.dueDate ? '' : ' vom Projekt'} ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today)}.`
+              deadline && deadline < date && `Die Frist${t.dueDate ? '' : ' vom Projekt'} ${deadline < today ? 'war' : 'ist'} schon ${dayInWords(deadline, today).replace(/\.$/, '')}.`
             ].filter(Boolean);
             return (
               <section key={t.id}>
@@ -182,8 +175,7 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
                         type="button"
                         aria-pressed={active}
                         aria-label={`${weekday}, ${day}.`}
-                        disabled={!active && countOn(d) >= MAX_PICKED}
-                        onClick={() => setPlan(t.id, { date: d })}
+                        onClick={() => setPlans((prev) => ({ ...prev, [t.id]: d }))}
                         className={`choice ${active ? 'choice-on' : ''}`}
                       >
                         <small>{weekday.slice(0, 2)}</small>
@@ -197,9 +189,6 @@ export default function WeekPlanSheet({ open, resume = false, onClose, onDiscard
                     {n}
                   </p>
                 ))}
-                <Box className="mt-2">
-                  <TextRow icon={MapPin} label="Wann und wo" value={whenWhere} placeholder={WHEN_WHERE_HINT} onChange={(v) => setPlan(t.id, { whenWhere: v })} />
-                </Box>
               </section>
             );
           })}

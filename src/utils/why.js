@@ -1,5 +1,5 @@
 import { formatDate, dayInWords, dayLabel, dayWords, daysBetween, addDays, deadlineOf, isActiveFocusToday, toISODate } from './dates.js';
-import { LIST_NAMES, fixedOn, groupOf, inList, nextOnToday } from './today.js';
+import { LIST_NAMES, fixedOn, groupOf, inList, nextOnToday, whenOf } from './today.js';
 import { RECURRENCE_OPTIONS } from './caldav.js';
 
 /*
@@ -12,22 +12,23 @@ const on = (date, today) => {
   return /^\D*$/.test(words) ? words : `am ${words}`;
 };
 
-/** Ein Satz in der geöffneten Aufgabe, aus denselben Regeln berechnet, die auch die Seite bauen */
+/**
+ * Ein Satz in der geöffneten Aufgabe, aber nur, wenn „Wann“ und „Frist“ es nicht schon sagen. Berechnet aus denselben
+ * Regeln, die auch die Seite bauen. '' heißt: Was dasteht, stimmt so.
+ */
 export function whyHere(task, today = toISODate(), day = today) {
-  if (task.status === 'done') return '';
-  const [word, Word] = day === today ? ['heute', 'Heute'] : ['morgen', 'Morgen'];
-  if (isActiveFocusToday(task, day)) return `Für ${word} ausgesucht.`;
-  const reason = fixedOn(task, day);
-  if (reason === 'due') return `${Word} ist die Frist.`;
-  if (reason === 'start') return `${Word} ist der feste Tag.`;
-  if (reason === 'series') return `Wiederholt sich, ${word} ist es wieder so weit.`;
-  if (task.status === 'someday') return 'Bleibt in „Irgendwann“, bis du sie herausholst.';
-  // „12. Dez.“ bringt seinen Punkt schon mit
-  const missed = task.dueDate && task.dueDate <= day ? `Die Frist ${task.dueDate >= today ? 'ist' : 'war'} ${on(task.dueDate, today).replace(/\.$/, '')}. ` : '';
+  if (task.status === 'done' || task.status === 'someday') return '';
+  const word = day === today ? 'heute' : 'morgen';
+  const shown = [whenOf(task, today), task.dueDate];
+  if (isActiveFocusToday(task, day)) {
+    const next = nextOnToday({ ...task, isFocus: false }, addDays(day, 1));
+    return next && next !== task.dueDate ? `Bleibt sie offen, kommt sie ${on(next, today)} wieder.` : '';
+  }
+  if (fixedOn(task, day)) return shown.includes(day) ? '' : `Wiederholt sich, ${word} ist es wieder so weit.`;
+  const away = task.skipped?.includes(day) ? `Für ${word} weggelegt. ` : '';
   const next = nextOnToday(task, addDays(day, 1));
-  if (!next) return `${missed}Kommt auf „Heute“, wenn du sie aussuchst.`;
-  if (task.isFocus && task.focusDate === next) return `${missed}Für ${dayInWords(next, today)} ausgesucht.`;
-  return `${missed}Kommt ${on(next, today)} von selbst auf „Heute“${next === task.dueDate ? ', dann ist die Frist' : ''}.`;
+  if (next && next === task.dueDate) return `${away}Steht spätestens ${on(next, today)} auf „Heute“.`;
+  return `${away}${next && (away || !shown.includes(next)) ? `Kommt ${on(next, today)} auf „Heute“.` : ''}`.trim();
 }
 
 /** „Anderer Tag“: was sich ändert und was nicht */

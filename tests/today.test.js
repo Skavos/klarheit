@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAYS_AHEAD, addDays, deadlineOf, importantPatch, movePatch, parkPatch, planPatch, withGoalDates } from '../src/utils/dates.js';
-import { MAX_PICKED, SUGGESTED, addSkip, anyDue, calendarDays, calendarEnd, groupTasks, leftFrom, listByProject, nextUp, onDay, overdue, pageTasks, plannedLater, suggestions, withSkips } from '../src/utils/today.js';
+import { MAX_PICKED, SUGGESTED, addSkip, agenda, anyDue, calendarDays, calendarEnd, groupTasks, leftFrom, listByProject, nextUp, onDay, overdue, pageTasks, plannedLater, suggestions, withSkips } from '../src/utils/today.js';
 
 const today = '2026-12-14'; // Montag
 const yesterday = '2026-12-13';
@@ -180,7 +180,7 @@ test('Zufällige Listen: nichts fehlt, nichts steht doppelt, Fristen der Reihe n
 });
 
 const event = (title, date, startTime = '10:00') => ({ id: title + date, title, date, startTime, endTime: '', allDay: !startTime });
-const ahead = (list, { day = today, events = [] } = {}) => nextUp(events, list, day, today);
+const ahead = (list, { day = today, events = [] } = {}) => nextUp(events, list, day);
 const rowsOf = (list, opts) => ahead(list, opts).rows.map((r) => `${r.date.slice(5)} ${(r.event || r.task).title}${r.reason === 'due' ? ' Frist' : ''}`);
 const late = (list, day = today) => overdue(list, day).map((t) => t.id);
 
@@ -294,7 +294,7 @@ test('Keine Frist fehlt, und beim Aussuchen erreicht man alles', () => {
       })
     ]);
     const days = Object.fromEntries(calendarDays([], list, today, today).map((d) => [d.date, d]));
-    const { rows } = nextUp([], list, today, today);
+    const { rows } = nextUp([], list, today);
     const missed = overdue(list, today);
     const open = list.filter((x) => x.dueDate && !['done', 'someday'].includes(x.status));
     for (const t of open) {
@@ -318,4 +318,33 @@ test('Keine Frist fehlt, und beim Aussuchen erreicht man alles', () => {
     assert.ok(comes.every((d) => d > today));
     assert.deepEqual(comes, [...comes].sort());
   }
+});
+
+test('Übersicht: jeder Tag mit Fahne oder Punkt hat Zeilen, jeder andere keine, und was später kommt, steht am Ende', () => {
+  const list = [
+    task('Frist und fester Tag', { startDate: '2026-12-16', dueDate: '2026-12-18' }),
+    task('ausgesucht', { isFocus: true, focusDate: '2026-12-15' }),
+    task('wöchentlich', { startDate: '2026-12-15', hasRecurrence: true, rrule: 'FREQ=WEEKLY' }),
+    task('irgendwann', { status: 'someday', dueDate: '2026-12-17' }),
+    task('im Februar', { dueDate: '2027-02-20' }),
+    task('ohne Tag'),
+    { ...task('Projekt', { dueDate: '2026-12-31' }), status: 'projects' }
+  ];
+  const events = [
+    { id: 'e2', title: 'spät', date: '2026-12-16', startTime: '18:00', endTime: '19:00' },
+    { id: 'e1', title: 'früh', date: '2026-12-16', startTime: '08:00', endTime: '09:00' }
+  ];
+  const { days, later } = agenda(events, list, today);
+  assert.deepEqual(
+    days.map((d) => [d.date, d.rows.map((r) => `${(r.event || r.task).title}${r.reason === 'due' ? ', Frist' : ''}`)]),
+    [
+      ['2026-12-15', ['ausgesucht', 'wöchentlich']],
+      ['2026-12-16', ['früh', 'spät', 'Frist und fester Tag']],
+      ['2026-12-18', ['Frist und fester Tag, Frist']],
+      ['2026-12-31', ['Projekt, Frist']]
+    ]
+  );
+  assert.deepEqual(later.map((r) => [r.task.title, r.date]), [['im Februar', '2027-02-20']]);
+  const marked = calendarDays(events, list, today, today).filter((d) => d.due || d.entered).map((d) => d.date);
+  assert.deepEqual(days.map((d) => d.date), marked);
 });

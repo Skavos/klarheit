@@ -3,7 +3,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import AutoTextarea from './AutoTextarea';
 import DatePage from './DatePage';
 import { Flag, STROKE } from './Icons';
-import { dayLabel } from '../../utils/dates';
+import { dayLabel, dayWords, toISODate } from '../../utils/dates';
+import { LIST_NAMES } from '../../utils/today';
 
 /*
  * Angaben als Zeilen in einer Gruppe: links Zeichen und Name, rechts der Wert, ein Tipp ändert ihn.
@@ -25,18 +26,26 @@ function Lead({ icon: Icon }) {
 
 const Hint = ({ children }) => (children ? <p className="note -mt-1.5 pb-3 pl-[var(--lead)]">{children}</p> : null);
 
-export function DateRow({ icon, label, value, onChange, clearable = true, empty, none, hint = '', min }) {
+/**
+ * Ein Datum.  someday   nur bei „Wann“: ob sie in „Irgendwann“ liegt
+ *             gone      Vergangenes heißt „War Samstag“, sonst läse es sich wie der nächste
+ */
+export function DateRow({ icon, label, value, onChange, clearable = true, empty, none, hint = '', min, someday, gone = false }) {
   const [open, setOpen] = useState(false);
+  const today = toISODate();
+  const past = gone && value && value < today;
+  const text = someday ? LIST_NAMES.someday : value ? (past ? `War ${dayWords(value, today)}` : dayLabel(value, today)) : empty;
+  const look = icon === 'flag' && value && value <= today ? 'hot' : someday || (value && !past) ? 'value-set' : '';
   return (
     <div>
       <button type="button" onClick={() => setOpen(true)} className="field press">
         <Lead icon={icon} />
         <span className="shrink-0">{label}</span>
-        <span className={`value ${value ? 'value-set' : ''}`}>{value ? dayLabel(value) : empty}</span>
+        <span className={`value ${look}`}>{text}</span>
         <ChevronRight size={16} strokeWidth={2} className="ml-1.5 shrink-0 text-muted" aria-hidden="true" />
       </button>
       <Hint>{hint}</Hint>
-      <DatePage open={open} onClose={() => setOpen(false)} title={label} value={value} min={min} none={clearable ? none : ''} onChange={onChange} />
+      <DatePage open={open} onClose={() => setOpen(false)} title={label} value={someday ? '' : value} someday={someday} min={min} none={clearable ? none : ''} onChange={onChange} />
     </div>
   );
 }

@@ -1,9 +1,9 @@
-import { addDays, buildDays, byDate, dayParts, daysBetween, deadlineOf, formatDate, isActiveFocusToday, isDeferred, isUpcomingFocus, parseISO, seriesLead, toISODate } from './dates.js';
+import { addDays, buildDays, byDate, dayParts, daysBetween, deadlineOf, formatDate, importantDay, isActiveFocusToday, isDeferred, isUpcomingFocus, parseISO, seriesLead, toISODate } from './dates.js';
 import { seriesDayAfter } from './caldav.js';
 
 /*
  * Was auf „Heute“ steht und was in der Liste liegt. Jeder Tag fängt frisch an:
- *   ausgesucht   höchstens drei, gelten für genau diesen Tag
+ *   ausgesucht   gilt für genau diesen Tag, drei sind ein Richtwert
  *   von selbst   Frist an diesem Tag, fester Tag, oder ein Tag der Wiederholung. Auch das nur an diesem Tag.
  * Alles andere liegt in der Liste. Jede offene Aufgabe steht damit immer an genau einer Stelle (`groupOf`, Test).
  * Was an einem Tag offen blieb, steht am nächsten einmal oben in den Vorschlägen und danach nur noch in der Liste.
@@ -79,15 +79,26 @@ export function nextOnToday(task, from = toISODate()) {
   return days.filter((d) => onDay(task, d)).sort()[0] || '';
 }
 
+/** Was bei „Wann“ steht: 'someday', ein Tag oder '' (kein Tag). Bei einer Serie ist es das nächste Mal. */
+export function whenOf(task, today = toISODate()) {
+  if (task.status === 'someday') return 'someday';
+  const picked = importantDay(task, today);
+  if (picked || !task.startDate) return picked;
+  const away = task.skipped?.includes(task.startDate);
+  // Mit Frist gilt der Tag einer Serie nur für dieses Mal
+  const next = task.hasRecurrence && !task.dueDate && (away || task.startDate < today) ? nextOnToday(task, today) : '';
+  return next || (away ? '' : task.startDate);
+}
+
 /**
  * Aufgaben eines kommenden Tages: [{ task, reason }], Ausgesuchtes zuerst. Eine Wiederholung steht nur beim
- * nächsten Mal da, sonst wäre jeder Tag voll davon.
+ * nächsten Mal da, sonst wäre jeder Tag voll davon. Gezählt ab `from`, dem Tag, den die erste Seite zeigt.
  */
-export function tasksOnDay(tasks, date, today = toISODate()) {
+export function tasksOnDay(tasks, date, from = toISODate()) {
   const rank = { important: 0, due: 1, start: 2, series: 3 };
   return tasks
     .map((task) => ({ task, reason: isActiveFocusToday(task, date) ? 'important' : fixedOn(task, date) }))
-    .filter(({ task, reason }) => reason && (reason !== 'series' || task.startDate === date || nextOnToday(task, today) === date))
+    .filter(({ task, reason }) => reason && (reason !== 'series' || task.startDate === date || nextOnToday(task, from) === date))
     .sort((a, b) => rank[a.reason] - rank[b.reason]);
 }
 
@@ -125,7 +136,7 @@ export const calendarEnd = (day = toISODate()) => addDays(day, CALENDAR_WEEKS * 
 export function calendarDays(events, tasks, day = toISODate(), today = toISODate()) {
   return buildDays(events, addDays(day, -fromMonday(day)), CALENDAR_WEEKS * 7).map(({ date, events: dayEvents }) => {
     const past = date < day;
-    const onIt = past ? [] : tasksOnDay(tasks, date, today);
+    const onIt = past ? [] : tasksOnDay(tasks, date, day);
     const due = onIt.some(({ task }) => task.dueDate === date);
     const entered = !past && (dayEvents.length > 0 || onIt.some(({ task }) => task.dueDate !== date));
     const number = Number(date.slice(8));
@@ -147,13 +158,13 @@ const AHEAD = 4;
  * „Danach“: was am nächsten Tag ansteht, dann die nächsten Fristen, der Reihe nach. { rows: [{ key, date, event? , task?, reason? }], more }
  * Vier Zeilen. Fristen am nächsten Tag und die nächste danach fehlen nie. `more`: so viel steht am nächsten Tag noch.
  */
-export function nextUp(events, tasks, day = toISODate(), today = toISODate()) {
+export function nextUp(events, tasks, day = toISODate()) {
   const next = addDays(day, 1);
   const rows = [];
   const there = (task) => rows.some((r) => r.task?.id === task.id);
   const open = otherDeadlines(tasks, day);
   for (const event of buildDays(events, next, 1)[0].events) rows.push({ key: event.id, date: next, event });
-  for (const { task, reason } of tasksOnDay(tasks, next, today)) {
+  for (const { task, reason } of tasksOnDay(tasks, next, day)) {
     if (!there(task)) rows.push({ key: task.id, date: next, task, reason: task.dueDate === next ? 'due' : reason, must: Boolean(task.dueDate) });
   }
   const later = open.filter((t) => t.dueDate > next && !there(t));
@@ -164,6 +175,33 @@ export function nextUp(events, tasks, day = toISODate(), today = toISODate()) {
   let free = Math.max(0, AHEAD - rows.filter((r) => r.must).length);
   const kept = rows.filter((r) => r.must || free-- > 0);
   return { rows: kept.map(({ must, ...r }) => r), more: rows.filter((r) => r.date === next && !kept.includes(r)).length };
+}
+
+/**
+ * Der Kalender als Reihe: jeder Tag ab `day`, an dem etwas ist, und was erst danach kommt.
+ * { days: [{ date, rows: [{ key, date, event?, task?, reason? }] }], later: [{ key, date, task, reason }] }
+ * Dieselben Regeln wie die Zeichen darüber: Wo eine Fahne oder ein Punkt steht, steht hier auch eine Zeile, sonst nicht.
+ */
+export function agenda(events, tasks, day = toISODate()) {
+  const end = calendarEnd(day);
+  const days = buildDays(events, day, daysBetween(day, end) + 1)
+    .map(({ date, events: dayEvents }) => ({
+      date,
+      rows: [
+        ...dayEvents.map((event) => ({ key: `${event.id}-${date}`, date, event })),
+        // Fristen zuerst, wie auf „Heute“
+        ...tasksOnDay(tasks, date, day)
+          .map(({ task, reason }) => ({ key: `${task.id}-${date}`, date, task, reason: task.dueDate === date ? 'due' : reason }))
+          .sort((a, b) => (b.reason === 'due') - (a.reason === 'due'))
+      ]
+    }))
+    .filter(({ rows }) => rows.length > 0);
+  const later = tasks
+    .map((task) => ({ key: task.id, date: nextOnToday(task, day), task }))
+    .filter(({ date }) => date > end)
+    .map((r) => ({ ...r, reason: r.task.dueDate === r.date ? 'due' : 'start' }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return { days, later };
 }
 
 /** Kommende Tage in Worten: [{ date, day: 'Mi 16', events: '8:30 Seminar, 10:00 Übung', tasks: 'Miete überweisen' }] */
@@ -185,7 +223,7 @@ export function daysInWords(events, tasks, fromIso, count = 3, today = toISODate
 
 /**
  * Gruppen der Liste und der Aufgaben eines Projekts. Jede Aufgabe steht in genau einer.
- *   Geplant: hat einen kommenden Tag. Dort muss man nicht hineinschauen, sie erscheint an ihrem Tag.
+ *   Geplant: hat einen kommenden Tag. Sie steht im Kalender und nicht in der Liste.
  */
 export const LIST_GROUPS = [
   { id: 'today', label: 'Heute' },
@@ -263,7 +301,7 @@ export function leftFrom(task, day, since = dayBefore(day)) {
 
 const NEAR = 7;
 export const SUGGESTED = 5;
-/** So viel sucht man sich für einen Tag aus */
+/** So viel sucht man sich für einen Tag aus. Ein Richtwert: Danach geht das Aussuchen von selbst zu, mehr geht trotzdem. */
 export const MAX_PICKED = 3;
 
 /**

@@ -5,7 +5,7 @@ export default function Section({ title, as: Heading = 'h2', aside, action, onAc
   return (
     <section className={className} {...rest}>
       <div className="flex min-h-[44px] flex-wrap items-center gap-x-3">
-        <Heading className="section-title min-w-0 flex-1">{title}</Heading>
+        <Heading className="section-title min-w-0 max-w-full flex-auto">{title}</Heading>
         {aside && <span className="text-[0.9375rem] tabular-nums text-muted">{aside}</span>}
         {action && (
           <button type="button" onClick={onAction} className="word" {...actionProps}>

@@ -5,17 +5,17 @@ Tagesplan, Aufgaben und Termine, abgeglichen mit der eigenen Nextcloud. Eine ruh
 
 ## Was Klarheit kann
 
-- **Heute:** Termine, höchstens drei ausgesuchte Aufgaben, was genau heute dran ist, und was danach kommt. Ein Tipp auf eine Aufgabe öffnet sie und sagt, warum sie dasteht.
+- **Heute:** Termine, was man sich ausgesucht hat, was genau heute dran ist, und was danach kommt. Oben steht die Woche, ein Tipp auf einen Tag zeigt ihn.
 - **Jeder Tag fängt frisch an:** Was offen bleibt, geht über Nacht in die Liste und wird am nächsten Tag einmal wieder vorgeschlagen. Morgens stehen fünf Vorschläge da.
-- **Kalender:** Oben steht immer die Woche. Ein Tipp zeigt den Tag, Wischen blättert, nach unten ziehen zeigt vier Wochen. Fahne heißt Frist, Punkt heißt, dass etwas eingetragen ist.
-- **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Notiz, Frist, ein fester Tag, Wann und wo, Projekt und Wiederholung.
-  - **Fertig bis:** bis wann es wirklich fertig sein muss. An diesem Tag steht sie von selbst auf „Heute“.
-  - **Machen am:** nur, wenn sie an genau diesem Tag dran ist.
+- **Kalender:** vier Wochen und darunter Tag für Tag Fristen, Termine und Aufgaben. Fahne heißt Frist, Punkt heißt, dass etwas eingetragen ist. Hier plant man auch die **Woche**: aussuchen, was fertig werden soll, und jedem einen Tag geben.
+- **Eine Aufgabe ist einfach:** ein Titel genügt. Bei Bedarf Notiz, Wann, Frist, Projekt, Wiederholung und Ort.
+  - **Wann:** heute, an einem bestimmten Tag, irgendwann oder ohne Tag.
+  - **Frist:** bis wann es wirklich fertig sein muss. An diesem Tag steht sie von selbst auf „Heute“.
   - **Heute nicht:** ein Tipp legt sie für heute weg, ohne dass man einen anderen Tag nennen muss.
 - **Tag abschließen** (ab 18 Uhr, nach dem letzten Termin): Erledigtes ansehen und aussuchen, was morgen zählt. Danach sucht man auch in der Liste für morgen aus.
-- **Woche planen:** aussuchen, was fertig werden soll, und jedem einen Tag geben.
-- **Eine Liste:** oben mit Frist, darunter ohne, Projekte mit ihren Aufgaben zusammen. Geplant, Warten, Irgendwann und Erledigt liegen am Ende hinter je einer Zeile. Neues landet dort ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
-- **Schnell erfassen:** lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“.
+- **Liste:** alles Offene ohne Tag, oben mit Frist, darunter ohne, Projekte mit ihren Aufgaben zusammen. Warten, Irgendwann und Erledigt liegen am Ende hinter je einer Zeile. Neues landet hier ohne Einsortieren. **Suchen** geht über alles, auch über Erledigtes. **Aufräumen** zeigt nur, was eine Entscheidung braucht.
+- **Schnell erfassen:** das Plus unten, lange auf das App-Symbol drücken, oder aus anderen Apps über „Teilen“. Steht im Titel „bis Freitag“ oder „am 20.1.“, bietet Klarheit den Tag gleich an.
+- **Schnell umplanen:** lange auf eine Aufgabe drücken.
 - **Abgleich in beide Richtungen** mit den Aufgabenlisten und Kalendern in Nextcloud, passend zu Tasks.org und jeder Kalender-App. Offline geht alles weiter. Haben zwei Geräte dieselbe Aufgabe geändert, werden die Änderungen zusammengeführt.
 - **Sicherung aller Apps:** Klarheit, Kilo, Dagobert, Looping und Am Zug legen ihren Stand von selbst in die Nextcloud, siehe [unten](#sicherung-aller-apps).
 
@@ -54,13 +54,13 @@ npm run build    # fertige App in dist/
 ```
 
 Ein Push auf `main` testet und veröffentlicht über `.github/workflows/deploy.yml`.
-Am Computer: `N` neue Aufgabe, `E` neuer Termin, `R` abgleichen, `1` `2` Ansichten, `Esc` Fenster schließen.
+Am Computer: `N` neue Aufgabe, `E` neuer Termin, `R` abgleichen, `1` `2` `3` Seiten, `Esc` Fenster schließen.
 
 ```text
 src/
 ├── components/  Seiten und Fenster, gemeinsame Bausteine in ui/
 ├── hooks/       Datenspeicher, Entwürfe, Tastatur, Zurück-Geste, Sicherung
-├── utils/       Logik ohne Oberfläche: dates und today (Tageslogik), why (Sätze dazu), sync, merge, caldav, cloudBackup, apps
+├── utils/       Logik ohne Oberfläche: dates und today (Tageslogik), why (Sätze dazu), typedDay (Tage im Titel), sync, merge, caldav, cloudBackup, apps
 ├── data/        Beispieldaten
 ├── index.css    Farben, Schriften, Regeln der Gestaltung
 └── sichern.js   die unsichtbare Seite für die anderen Apps

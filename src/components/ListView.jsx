@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, Calendar, ChevronRight, CircleCheck, Hourglass, Plus } from 'lucide-react';
+import { Archive, ChevronRight, CircleCheck, Hourglass, Plus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import TaskRow from './TaskRow';
 import Section from './ui/Section';
@@ -15,9 +15,17 @@ const DONE_STEP = 20;
 const MAX_RESULTS = 40;
 
 /** Was die Suche findet, auch Erledigtes. */
-function Results({ tasks, query, row }) {
+function Results({ tasks, query, row, onAdd }) {
   const results = useMemo(() => searchTasks(tasks, query), [tasks, query]);
-  if (results.length === 0) return <p className="empty">Nichts gefunden</p>;
+  if (results.length === 0)
+    return (
+      <>
+        <p className="empty !pb-5">{`Nichts zu „${query.trim()}“ gefunden`}</p>
+        <button type="button" onClick={() => onAdd(query.trim())} className="btn btn-secondary">
+          Als neue Aufgabe
+        </button>
+      </>
+    );
   return (
     <div className="rows">
       {results.slice(0, MAX_RESULTS).map((task) => row(task, { search: true, showList: true }))}
@@ -76,18 +84,17 @@ function Drawer({ icon: Icon, label, tasks, onOpen }) {
 }
 
 const DRAWERS = [
-  { id: 'comes', label: 'Geplant', icon: Calendar },
   { id: 'waiting', label: LIST_NAMES.waiting, icon: Hourglass },
   { id: 'someday', label: LIST_NAMES.someday, icon: Archive },
   { id: 'done', label: 'Erledigt', icon: CircleCheck }
 ];
 
 /**
- * Die Liste: alles, was nicht auf der ersten Seite steht. Fristen oben, der Rest darunter, alles offen, Projekte mit
+ * Die Liste: alles, was keinen Tag hat. Was einen hat, steht im Kalender und an seinem Tag auf „Heute“. Fristen oben, der Rest darunter, alles offen, Projekte mit
  * ihren Aufgaben zusammen. Seltenes liegt am Ende hinter je einer Zeile. Eingang und „Next Actions“ aus Nextcloud
  * stehen hier zusammen. Steht oben etwas im Suchfeld, zeigt die Seite stattdessen, was dazu passt.
  */
-export default function ListView({ tasks, projectNames, query, day, onSelectTask, onToggleDone, onAddToProject, onNewProject }) {
+export default function ListView({ tasks, projectNames, query, day, onSelectTask, onMenu, onToggleDone, onAddToProject, onNewProject, onAdd }) {
   const [drawer, setDrawer] = useState(''); // was gerade als Fenster offen ist
   const [doneLimit, setDoneLimit] = useState(DONE_STEP);
   const today = toISODate();
@@ -112,9 +119,9 @@ export default function ListView({ tasks, projectNames, query, day, onSelectTask
     return Object.fromEntries(Object.entries(count).map(([id, c]) => [id, c.done / c.all]));
   }, [tasks]);
 
-  const row = (task, extra) => <TaskRow key={task.id} task={task} day={day} projectName={projectNames[task.projectId] || ''} onSelect={onSelectTask} onToggleDone={onToggleDone} {...extra} />;
+  const row = (task, extra) => <TaskRow key={task.id} task={task} day={day} projectName={projectNames[task.projectId] || ''} onSelect={onSelectTask} onMenu={onMenu} onToggleDone={onToggleDone} {...extra} />;
 
-  if (query.trim()) return <Results tasks={tasks} query={query} row={row} />;
+  if (query.trim()) return <Results tasks={tasks} query={query} row={row} onAdd={onAdd} />;
 
   const rows = (id) =>
     lists[id].map(({ task, project, steps, next }) =>

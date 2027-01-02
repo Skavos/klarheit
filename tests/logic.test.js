@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeNextRecurrence, parseVtodoToTask, serializeTaskToVtodoIcs, parseVevents, serializeEventToVeventIcs } from '../src/utils/caldav.js';
-import { addDays, movePatch, startPatch, importantPatch, importantText, planPatch, planWeekDays, suggestDays, importantDay, parkPatch, projectPatch, projectText, isDeferred, withGoalDates, isActiveFocusToday, isUpcomingFocus, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
-import { groupTasks, nextOnToday, onDay, pageTasks, restingDays, suggestions, tasksOnDay, tidyGroups } from '../src/utils/today.js';
+import { addDays, movePatch, startPatch, importantPatch, importantText, planPatch, planWeekDays, suggestDays, importantDay, parkPatch, projectPatch, projectText, whenPatch, isDeferred, withGoalDates, isActiveFocusToday, isUpcomingFocus, deadlineOf, byDate, eventTimeState, calcBookedMinutes, formatTimeRange, buildDays } from '../src/utils/dates.js';
+import { groupTasks, nextOnToday, onDay, pageTasks, restingDays, suggestions, tasksOnDay, tidyGroups, whenOf } from '../src/utils/today.js';
 import { movedText } from '../src/utils/why.js';
 import { eventsByDay, withEndDate } from '../src/utils/events.js';
 import { mergeEdits, TASK_FIELDS } from '../src/utils/merge.js';
@@ -117,6 +117,50 @@ test('Fester Tag geändert: ausgesucht kann sie nicht für früher sein', () => 
   assert.equal(isActiveFocusToday(back, today), true);
   assert.deepEqual(startPatch(task({}), '2026-12-28', today), { startDate: '2026-12-28' });
   assert.deepEqual(startPatch(task({ startDate: today }), '', today), { startDate: '' });
+});
+
+test('„Wann“ hat genau eine Antwort, und was man wählt, steht danach da', () => {
+  const tomorrow = addDays(today, 1);
+  const set = (t, value, day = today) => ({ ...t, ...whenPatch(t, value, { today, day }) });
+  const start = [
+    task({}),
+    task({ isFocus: true, focusDate: today }),
+    task({ startDate: '2026-12-28', dueDate: '2026-12-31' }),
+    task({ isFocus: true, focusDate: '2026-12-24', startDate: '2026-12-28' }),
+    task({ status: 'someday', startDate: '2026-12-28' }),
+    task({ status: 'waiting', startDate: '2026-12-01' }),
+    task({ hasRecurrence: true, rrule: 'FREQ=WEEKLY', startDate: '2026-12-22', dueDate: '2026-12-24' }),
+    task({ hasRecurrence: true, rrule: 'FREQ=WEEKLY', startDate: '2026-12-01' }),
+    task({ hasRecurrence: true, rrule: 'FREQ=WEEKLY', startDate: today, skipped: [today] })
+  ];
+  for (const t of start)
+    for (const day of [today, tomorrow])
+      for (const value of [today, tomorrow, '2026-12-30', 'someday', '']) {
+        const after = set(t, value, day);
+        const where = JSON.stringify([t, value, day]);
+        assert.equal(whenOf(after, today), value, where);
+        assert.equal(after.dueDate, t.dueDate, where);
+        if (value && value !== 'someday') {
+          assert.equal(onDay(after, value), true, where);
+          assert.notEqual(after.status, 'someday', where);
+        }
+        if (t.status === 'waiting' && value !== 'someday') assert.equal(after.status, 'waiting', where);
+        if (value === 'someday') for (let i = 0; i < 20; i++) assert.equal(onDay(after, addDays(today, i)), false, where);
+      }
+  // Heute ausgesucht, der spätere Tag bleibt; „kein Tag“ nimmt beides weg
+  const both = set(task({ startDate: '2026-12-28' }), today);
+  assert.deepEqual([both.startDate, nextOnToday(both, tomorrow)], ['2026-12-28', '2026-12-28']);
+  assert.deepEqual([set(both, '').startDate, set(both, '').isFocus], ['', false]);
+});
+
+test('„Wann“ bei einer Serie ist das nächste Mal', () => {
+  const weekly = { hasRecurrence: true, rrule: 'FREQ=WEEKLY' };
+  const in7 = addDays(today, 7);
+  assert.equal(whenOf(task({ ...weekly, startDate: today }), today), today);
+  assert.equal(whenOf(task({ ...weekly, startDate: today, skipped: [today] }), today), in7, 'heute weggelegt');
+  assert.equal(whenOf(task({ ...weekly, startDate: addDays(today, -10) }), today), addDays(today, 4), 'das letzte Mal verpasst');
+  // Mit Frist steht der Tag nur für dieses Mal: weggelegt hat sie keinen mehr, die Frist steht darunter
+  assert.equal(whenOf(task({ ...weekly, startDate: today, dueDate: addDays(today, 3), skipped: [today] }), today), '');
 });
 
 test('Nichts verschwindet: nach jeder Folge von Änderungen steht jede offene Aufgabe in genau einer Gruppe ihrer Liste', () => {
@@ -462,7 +506,7 @@ test('Projekt: nimmt keine Angaben mit, die man dort nicht sieht; seine Frist gi
   const project = { ...important, ...projectPatch() };
   assert.equal(isActiveFocusToday(project, today), false, 'belegt keinen Platz auf „Heute“');
   assert.deepEqual([project.startDate, project.rrule, project.projectId, project.dueDate], ['', '', '', today]);
-  assert.equal(projectText(important), 'Ist jetzt ein Projekt, ohne festen Tag und Wiederholung');
+  assert.equal(projectText(important), 'Ist jetzt ein Projekt, ohne Tag und Wiederholung');
   assert.equal(projectText(task({})), 'Ist jetzt ein Projekt');
   // Aus Tasks.org kann ein Projekt trotzdem einen Start haben: Er versteckt die Frist nicht
   const other = task({ status: 'projects', startDate: '2026-12-28', dueDate: today });

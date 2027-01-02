@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, X } from 'lucide-react';
 import { STROKE } from './Icons';
 import { useKeyboard } from '../../hooks/useKeyboard';
+import { useDragDown } from '../../hooks/useDragDown';
 
 // Stapel offener Sheets: Esc schließt nur das oberste, Scroll-Lock solange eines offen ist.
 const stack = [];
@@ -28,7 +29,7 @@ const SIZES = {
 
 /**
  * Das einzige Fenster der App, in zwei Formen:
- *   Blatt von unten   Fenster mit × oben rechts; Rückfragen haben stattdessen zwei Knöpfe
+ *   Blatt von unten   Fenster mit × oben rechts; Rückfragen haben stattdessen zwei Knöpfe. Nach unten ziehen schließt es auch
  *   `page`            ganze Seite wie „Heute“ und „Liste“: grauer Kopf, Pfeil zurück, weißes Blatt. Für alles, was man bearbeitet
  * Die Fußleiste liegt beim Daumen und bleibt über der Tastatur. `head` steht bei einer Seite im Kopf unter dem Titel.
  */
@@ -54,6 +55,7 @@ export default function Sheet({
   const dialogRef = useRef(null);
   const [z, setZ] = useState(50);
   const { inset } = useKeyboard();
+  useDragDown(dialogRef, open && !page, onClose);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 

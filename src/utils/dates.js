@@ -80,6 +80,9 @@ const longDate = (isoDate, today) => {
   return `${dt.getDate()}. ${MONTHS_LONG[dt.getMonth()]}${year}`;
 };
 
+/** Ganz ausgeschrieben: 'Freitag, 29. Januar' */
+export const fullDay = (isoDate, today = toISODate()) => `${WEEKDAYS_LONG[parseISO(isoDate).getDay()]}, ${longDate(isoDate, today)}`;
+
 /** Mitten im Satz: 'heute', 'morgen', 'gestern', 'Mittwoch', '29. Januar' */
 export function dayWords(isoDate, today = toISODate()) {
   const diff = daysBetween(today, isoDate);
@@ -185,7 +188,7 @@ export function byDate(a, b) {
 
 /*
  * Eine Aufgabe hat höchstens zwei Tage und eine Markierung. Alle drei sind freiwillig.
- *   Heute       (isFocus + focusDate) für einen Tag ausgesucht, höchstens drei. Ändert nie einen der beiden Tage.
+ *   Heute       (isFocus + focusDate) für einen Tag ausgesucht. Ändert nie einen der beiden Tage.
  *   Fester Tag  (startDate)  nur, wenn sie an genau diesem Tag dran ist.
  *   Frist       (dueDate)    bis wann sie wirklich fertig sein muss. Ändert sich nur, wenn man sie selbst ändert.
  * Was davon wann auf „Heute“ steht, steht in today.js.
@@ -311,13 +314,27 @@ export function parkPatch() {
   return { status: 'someday', isFocus: false, focusDate: '' };
 }
 
+/*
+ * „Wann“ ist eine Frage mit einer Antwort: heute, ein anderer Tag, irgendwann oder kein Tag. Gespeichert bleibt es, wie
+ * Nextcloud und Tasks.org es kennen: heute = ausgesucht, ein anderer Tag = fester Tag, irgendwann = die Liste dort.
+ */
+
+/** „Wann“ geändert. `day` ist der Tag, den die erste Seite zeigt. Heute ausgesucht lässt einen späteren festen Tag stehen: Bleibt sie offen, kommt sie dann trotzdem. */
+export function whenPatch(task, value, { today = toISODate(), day = today } = {}) {
+  if (value === 'someday') return parkPatch();
+  if (!value) return { ...wakes(task), ...startPatch(task, '', today), isFocus: false, focusDate: '' };
+  // Eine Serie zählt ab dem neuen Tag, auch wenn er heute ist. Für heute weggelegt und doch wieder heute: nur dieses Mal
+  if ((!task.hasRecurrence || task.skipped?.includes(value)) && (value === today || value === day)) return planPatch(task, value, today);
+  return { ...wakes(task), ...startPatch(task, value, today) };
+}
+
 /** Aus einer Aufgabe wird ein Projekt: Was es dort nicht gibt, bliebe sonst unsichtbar bestehen (und belegte z. B. einen Platz auf „Heute“). */
 export function projectPatch() {
   return { status: 'projects', isFocus: false, focusDate: '', startDate: '', projectId: '', hasRecurrence: false, rrule: '', series: '' };
 }
 
 export function projectText(task) {
-  const lost = [task.startDate && 'festen Tag', task.hasRecurrence && 'Wiederholung'].filter(Boolean);
+  const lost = [task.startDate && 'Tag', task.hasRecurrence && 'Wiederholung'].filter(Boolean);
   return `Ist jetzt ein Projekt${lost.length > 0 ? `, ohne ${lost.join(' und ')}` : ''}`;
 }
 

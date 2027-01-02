@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarClock } from 'lucide-react';
+import { CalendarClock, CalendarMinus } from 'lucide-react';
 import Sheet from './ui/Sheet';
 import NameFields from './ui/NameFields';
 import TaskCheck from './ui/TaskCheck';
@@ -7,15 +7,15 @@ import DatePage from './ui/DatePage';
 import { ActRow } from './ui/Rows';
 import TaskFields from './TaskFields';
 import { useLiveText } from '../hooks/useLiveText';
-import { toISODate, dayInWords, importantDay, parkPatch, projectPatch, projectText, startPatch } from '../utils/dates';
-import { fixedOn } from '../utils/today';
+import { toISODate, projectPatch, projectText, whenPatch } from '../utils/dates';
+import { onDay } from '../utils/today';
 import { whyHere } from '../utils/why';
 
 /**
  * Eine Aufgabe auf ihrer eigenen Seite. Alles wird sofort gespeichert, der Pfeil führt nur zurück.
- * Oben sagt ein Satz, warum sie auf „Heute“ steht oder wann sie kommt: Man muss der Logik trauen können.
+ * Sagen „Wann“ und „Frist“ nicht genug, steht darunter ein Satz, wann sie kommt: Man muss der Logik trauen können.
  */
-export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onMoveTask, onNotOn, onToggleDone, onPick, day }) {
+export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDelete, onMove, onMoveTask, onNotOn, onToggleDone, day }) {
   const [title, setTitle, titleBefore] = useLiveText(task?.id, task?.title);
   const [details, setDetails] = useLiveText(task?.id, task?.details);
   const [whenWhere, setWhenWhere] = useLiveText(task?.id, task?.whenWhere);
@@ -26,8 +26,7 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
   const today = toISODate();
   const save = (patch) => onUpdate(task.id, patch);
   const isDone = task.status === 'done';
-  const important = importantDay(task, day);
-  const why = important ? '' : whyHere(task, today, day); // dass sie ausgesucht ist, sagt schon der Schalter
+  const why = whyHere(task, today, day);
 
   return (
     <Sheet open page onClose={onClose} title="Aufgabe">
@@ -53,49 +52,42 @@ export default function TaskSheet({ task, projects = [], onClose, onUpdate, onDe
         value={{ ...task, whenWhere }}
         done={isDone}
         projects={projects}
-        picked={Boolean(important)}
-        pickedLabel={`Für ${dayInWords(important || day, today)} ausgesucht`}
-        onPicked={(on) => (on ? onPick(task) : save({ isFocus: false, focusDate: '' }))}
+        onWhen={(v) => save(whenPatch(task, v, { today, day }))}
         onDue={(v) => save({ dueDate: v })}
-        onStart={(v) => save(startPatch(task, v, today))}
-        onWhenWhere={(v) => {
+        onProject={(v) => save({ projectId: v })}
+        // Eine Serie braucht einen Tag, ab dem sie zählt; er steht dann oben bei „Wann“
+        onRepeat={(v) => save({ rrule: v, hasRecurrence: Boolean(v), series: '', ...(v && !task.startDate && !task.dueDate ? { startDate: today } : {}) })}
+        onPlace={(v) => {
           setWhenWhere(v);
           save({ whenWhere: v });
         }}
-        onProject={(v) => save({ projectId: v })}
-        // Eine Serie braucht einen Tag, ab dem sie zählt; er steht dann oben bei „Machen am“
-        onRepeat={(v) => save({ rrule: v, hasRecurrence: Boolean(v), series: '', ...(v && !task.startDate && !task.dueDate ? { startDate: today } : {}) })}
-        onStatus={(v) => {
-          // Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war
-          if (v === 'projects') onMove(task, projectPatch(), projectText(task));
-          else save(v === 'someday' ? parkPatch() : { status: v });
-        }}
+        onWaiting={(on) => save({ status: on ? 'waiting' : 'next' })}
       >
+        {onDay(task, day) && <ActRow icon={CalendarMinus} label={day === today ? 'Heute nicht' : 'Morgen nicht'} onClick={() => onNotOn(task, day)} />}
         {task.hasRecurrence && !isDone && <ActRow icon={CalendarClock} label="Nur dieses Mal verschieben" onClick={() => setMoving(true)} />}
       </TaskFields>
 
-      {why && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 px-4">
-          <p className="note min-w-0 flex-[1_1_12rem] py-2">{why}</p>
-          {fixedOn(task, day) && (
-            <button type="button" onClick={() => onNotOn(task, day)} className="word">
-              {day === today ? 'Heute nicht' : 'Morgen nicht'}
-            </button>
-          )}
-        </div>
-      )}
+      {why && <p className="note px-4 pt-3">{why}</p>}
       {task.otherCategories?.length > 0 && <p className="note px-4 py-2">Schlagwörter in Tasks.org: {task.otherCategories.join(', ')}</p>}
 
-      <button
-        type="button"
-        onClick={() => {
-          onClose();
-          onDelete(task);
-        }}
-        className="danger-row mt-3"
-      >
-        Aufgabe löschen
-      </button>
+      <div className="mt-4">
+        {/* Wird sofort zur Projektansicht: mit Rückweg, falls es ein Vertipper war */}
+        {!isDone && (
+          <button type="button" onClick={() => onMove(task, projectPatch(), projectText(task))} className="end-row">
+            In ein Projekt umwandeln
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onDelete(task);
+          }}
+          className="end-row danger-row"
+        >
+          Aufgabe löschen
+        </button>
+      </div>
 
       <DatePage open={moving} onClose={() => setMoving(false)} title="Dieses Mal am" onChange={(d) => onMoveTask(task, d)} />
     </Sheet>
